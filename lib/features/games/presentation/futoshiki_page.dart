@@ -69,9 +69,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
       final saved = await _sessions.latest(
         gameId: _engine.gameId,
         stageId: stageId,
-        userId: _userId,
-      stageNumber: widget.stageNumber,
-      );
+        userId: _userId,);
       if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {
         final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;

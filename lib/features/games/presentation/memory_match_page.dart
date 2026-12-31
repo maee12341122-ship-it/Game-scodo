@@ -59,9 +59,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
       final saved = await _sessions.latest(
         gameId: _engine.gameId,
         stageId: _stageId,
-        userId: _userId,
-      stageNumber: widget.stageNumber,
-      );
+        userId: _userId,);
       if (!mounted) return;
       if (saved != null) {
         final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;

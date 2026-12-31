@@ -67,9 +67,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
       final saved = await _localSessions.latest(
         gameId: _engine.gameId,
         stageId: stageId,
-        userId: _userId,
-      stageNumber: widget.stageNumber,
-      );
+        userId: _userId,);
       if (!mounted || _stage.stageId != stageId) return;
       if (saved == null) {
         setState(() {
