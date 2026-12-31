@@ -1,6 +1,6 @@
 # MIND ORBIT — verified implementation status
 
-Last verified: 2026-12-31
+Last verified: 2027-01-01
 
 ## Connected resources
 - GitHub: `maee12341122-ship-it/Game-scodo`, branch `main`.
@@ -8,7 +8,7 @@ Last verified: 2026-12-31
 - Existing free-tier project is reused. No paid service, replacement project, Node server, Edge Function or Firebase messaging integration was introduced.
 
 ## Supabase — verified state
-- Migrations `202612310001` through `202612310039` are applied.
+- Migrations `202612310001` through `202612310041` and `202701010001` are applied.
 - 44 public application tables and 2 private validation tables exist; RLS is enabled on all 46.
 - 50 public RLS policies are present.
 - 12 games each have 501 published stages (500 generated plus the original starter stage): **6,012 published stages in total**.
@@ -18,8 +18,8 @@ Last verified: 2026-12-31
 - Private answer/validation tables remain default-deny to API roles. Authenticated users can call the protected verification RPC; anonymous users cannot. Client roles cannot directly update XP, level, wallets, inventory, challenge results or challenge events.
 - Public schema currently has zero SECURITY DEFINER functions; privileged logic is in the private schema with public invoker wrappers where an RPC is required.
 - Daily challenge rewards are issued by a private trigger only after a matching verified-stage result. Entry state and reward changes commit atomically and are idempotent.
-- Friend-challenge results are created only from verified stage results and server-recorded correct attempts. Acceptance backfills a creator's earlier verified result; the challenge closes when both accepted participants have submitted verified results.
-- Structural RLS/security assertions, synthetic two-user business workflow, content-pack integrity, and the friend-challenge backfill/winner test all completed successfully (empty result set; no raised assertion).
+- Friend challenges select a stage in the active game pack that neither participant has completed. Results are created only from verified stage results and the corresponding successful server-recorded attempts. The challenge closes after both accepted participants submit results; winner scoring supports first-correct, fewest errors, fewest moves and a composite score. Acceptance can also backfill a previously verified result where applicable.
+- Structural RLS/security assertions, synthetic two-user business workflow (including full friend-challenge completion and fewest-moves winner selection), and content-pack integrity assertions all completed successfully (empty result set; no raised assertion).
 - Shop, achievement, badge, task, companion and social catalogs/RPC foundations are present. Store items use in-game coins; real-money platform billing is not implemented.
 
 ## Content packs
@@ -52,7 +52,7 @@ Important content-quality qualifications:
 ## Build verification
 - GitHub Actions pins JDK 17 and passes the public Supabase URL/publishable key to Android and Web builds. Codemagic defines Debug APK, signed Release APK, AAB and Web workflows.
 - Earlier CI completed Flutter analysis, tests, Web release build, Android debug APK assembly and artifact upload successfully, before the latest changes.
-- The newest revision still needs a completed CI run showing dependency resolution, Drift generation, format check, analysis, all tests, Web release, Android debug APK assembly and artifact upload. Do not treat a queued/in-progress run as green.
+- The newest checked CI run is still in progress after dependency resolution and Drift generation; analysis, tests, Web release, Android debug APK assembly and artifact upload have not yet completed on that run. Do not treat it as green.
 - No signed Release APK/AAB has been produced through Codemagic in this work.
 
 ## Remaining production work
