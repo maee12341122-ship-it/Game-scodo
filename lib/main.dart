@@ -79,7 +79,10 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/battleships',
-          builder: (context, state) => const BattleshipsPage(),
+          builder: (context, state) => BattleshipsPage(
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                .clamp(1, 500),
+          ),
         ),
         GoRoute(
           path: 'games/skyscrapers',

@@ -3,18 +3,22 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/battleships_engine.dart';
+import '../content/battleships_stage_generator.dart';
 
 class BattleshipsPage extends StatefulWidget {
-  const BattleshipsPage({super.key});
+  const BattleshipsPage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
   @override
   State<BattleshipsPage> createState() => _BattleshipsPageState();
 }
 
 class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingObserver {
-  static const stageId = 'battleships.fleet.4x4.demo';
+  late final String stageId;
   late final BattleshipsEngine engine;
   late final BattleshipsPuzzle puzzle;
   late final LocalSessionRepository sessions;
@@ -32,13 +36,11 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     engine = BattleshipsEngine();
-    puzzle = BattleshipsPuzzle(
-      width: 4,
-      height: 4,
-      fleet: const [2],
-      rowCounts: const [2, 0, 0, 0],
-      columnCounts: const [1, 1, 0, 0],
-    );
+    final generatedStage = BattleshipsStageGenerator()
+        .generatePack(count: widget.stageNumber)
+        .last;
+    stageId = generatedStage.stageId;
+    puzzle = generatedStage.puzzle;
     sessions = LocalSessionRepository(AppBootstrap.database);
     userId = AppBootstrap.isSupabaseInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
     sessionId = const Uuid().v4();
@@ -144,7 +146,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Battleships'),
+      title: Text('Battleships · ${widget.stageNumber}/500'),
       actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
     ),
     body: Center(
@@ -155,19 +157,19 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('أعداد الصفوف: 2 · 0 · 0 · 0'),
+              Text('أعداد الصفوف: ${puzzle.rowCounts.join(' · ')}'),
               const SizedBox(height: 4),
-              const Text('أعداد الأعمدة: 1 · 1 · 0 · 0'),
+              Text('أعداد الأعمدة: ${puzzle.columnCounts.join(' · ')}'),
               const SizedBox(height: 16),
               AspectRatio(
                 aspectRatio: 1,
                 child: GridView.builder(
                   physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 3, crossAxisSpacing: 3),
-                  itemCount: 16,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: puzzle.width, mainAxisSpacing: 3, crossAxisSpacing: 3),
+                  itemCount: puzzle.width * puzzle.height,
                   itemBuilder: (context, index) {
-                    final row = index ~/ 4;
-                    final col = index % 4;
+                    final row = index ~/ puzzle.width;
+                    final col = index % puzzle.width;
                     final selected = selectedRow == row && selectedColumn == col;
                     return InkWell(
                       onTap: () => setState(() { selectedRow = row; selectedColumn = col; }),
@@ -196,7 +198,35 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
               FilledButton(onPressed: restoring || session.placements.isNotEmpty ? null : placeShip, child: const Text('ضع السفينة بطول 2')),
               const SizedBox(height: 12),
               Text(status, textAlign: TextAlign.center),
-              if (restoring) const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator()),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: widget.stageNumber <= 1
+                        ? null
+                        : () => context.go(
+                              '/games/battleships?stage=${widget.stageNumber - 1}',
+                            ),
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('السابق'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: widget.stageNumber >= 500
+                        ? null
+                        : () => context.go(
+                              '/games/battleships?stage=${widget.stageNumber + 1}',
+                            ),
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('التالي'),
+                  ),
+                ],
+              ),
+              if (restoring)
+                const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: CircularProgressIndicator(),
+                ),
             ],
           ),
         ),
