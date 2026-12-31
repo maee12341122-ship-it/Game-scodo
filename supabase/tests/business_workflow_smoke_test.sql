@@ -1,0 +1,227 @@
+-- Transactional business-flow smoke test.
+-- Creates isolated synthetic Auth users, exercises protected RPCs, then removes
+-- only those two synthetic users. If an assertion fails, the DO block rolls back.
+do $$
+declare
+  v_user_a uuid := gen_random_uuid();
+  v_user_b uuid := gen_random_uuid();
+  v_email_a text := 'mind-orbit-test-' || gen_random_uuid()::text || '@example.invalid';
+  v_email_b text := 'mind-orbit-test-' || gen_random_uuid()::text || '@example.invalid';
+  v_friend_code text;
+  v_friend_request uuid;
+  v_challenge uuid;
+  v_task_id uuid;
+  v_balance_before bigint;
+  v_balance_after bigint;
+  v_stage_result jsonb;
+  v_duplicate_result jsonb;
+  v_task_claim jsonb;
+  v_task_claim_duplicate jsonb;
+  v_achievement_claim jsonb;
+  v_achievement_duplicate jsonb;
+  v_purchase jsonb;
+  v_equipped jsonb;
+  v_count integer;
+  v_answer jsonb := jsonb_build_array(
+    jsonb_build_array(1,2,3,4),
+    jsonb_build_array(3,4,1,2),
+    jsonb_build_array(2,1,4,3),
+    jsonb_build_array(4,3,2,1)
+  );
+begin
+  insert into auth.users(
+    id,aud,role,email,encrypted_password,email_confirmed_at,
+    raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+  ) values
+  (
+    v_user_a,'authenticated','authenticated',v_email_a,'test-only',now(),
+    jsonb_build_object('provider','email','providers',jsonb_build_array('email')),
+    jsonb_build_object('display_name','MIND ORBIT QA A'),now(),now()
+  ),
+  (
+    v_user_b,'authenticated','authenticated',v_email_b,'test-only',now(),
+    jsonb_build_object('provider','email','providers',jsonb_build_array('email')),
+    jsonb_build_object('display_name','MIND ORBIT QA B'),now(),now()
+  );
+
+  -- The Auth trigger must create the essential account records and starter avatar.
+  if not exists (select 1 from public.profiles where id=v_user_a)
+     or not exists (select 1 from public.player_wallets where user_id=v_user_a)
+     or not exists (select 1 from public.user_settings where user_id=v_user_a)
+     or not exists (select 1 from public.player_statistics where user_id=v_user_a)
+     or not exists (select 1 from public.player_companions where user_id=v_user_a) then
+    raise exception 'Auth bootstrap did not create the complete starter profile';
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_user_a::text,true);
+  v_stage_result := public.ensure_player_challenges();
+  if coalesce((v_stage_result ->> 'success')::boolean,false) is not true then
+    raise exception 'Daily/weekly task assignment failed: %',v_stage_result;
+  end if;
+  if (select count(*) from public.user_tasks
+      where user_id=v_user_a and status='assigned') < 6 then
+    raise exception 'Daily and weekly task templates were not assigned';
+  end if;
+  if not exists (
+    select 1 from public.daily_challenge_entries e
+    join public.daily_challenges d using(daily_challenge_id)
+    where e.user_id=v_user_a and d.challenge_date=(now() at time zone 'UTC')::date
+  ) then
+    raise exception 'Daily challenge entry was not assigned';
+  end if;
+
+  v_balance_before := (select available_balance from public.player_wallets where user_id=v_user_a);
+  v_stage_result := public.complete_verified_stage(
+    'sudoku.classic.4x4.demo',
+    v_answer,
+    gen_random_uuid(),
+    null,
+    65,14,0,0
+  );
+  if coalesce((v_stage_result ->> 'success')::boolean,false) is not true
+     or coalesce((v_stage_result ->> 'reward_granted')::boolean,false) is not true then
+    raise exception 'Verified stage completion failed: %',v_stage_result;
+  end if;
+  v_balance_after := (select available_balance from public.player_wallets where user_id=v_user_a);
+  if v_balance_after <> v_balance_before + 2 then
+    raise exception 'Stage reward was not applied exactly once';
+  end if;
+
+  v_duplicate_result := public.complete_verified_stage(
+    'sudoku.classic.4x4.demo',
+    v_answer,
+    gen_random_uuid(),
+    null,
+    65,14,0,0
+  );
+  if coalesce((v_duplicate_result ->> 'already_completed')::boolean,false) is not true
+     or (select available_balance from public.player_wallets where user_id=v_user_a) <> v_balance_after then
+    raise exception 'Repeated stage completion duplicated rewards: %',v_duplicate_result;
+  end if;
+
+  select user_task_id into v_task_id
+  from public.user_tasks
+  where user_id=v_user_a and task_template_id='daily_play_sudoku'
+    and status='completed';
+  if v_task_id is null then
+    raise exception 'Verified stage did not complete the matching daily task';
+  end if;
+
+  v_task_claim := public.claim_task_reward(v_task_id,gen_random_uuid());
+  if coalesce((v_task_claim ->> 'success')::boolean,false) is not true
+     or coalesce((v_task_claim ->> 'already_processed')::boolean,false) is true then
+    raise exception 'Task reward claim failed: %',v_task_claim;
+  end if;
+  v_balance_after := (select available_balance from public.player_wallets where user_id=v_user_a);
+  v_task_claim_duplicate := public.claim_task_reward(v_task_id,gen_random_uuid());
+  if coalesce((v_task_claim_duplicate ->> 'already_processed')::boolean,false) is not true
+     or (select available_balance from public.player_wallets where user_id=v_user_a) <> v_balance_after then
+    raise exception 'Task reward was claimed more than once';
+  end if;
+
+  v_achievement_claim := public.claim_achievement('first_victory');
+  if coalesce((v_achievement_claim ->> 'success')::boolean,false) is not true
+     or coalesce((v_achievement_claim ->> 'already_claimed')::boolean,false) is true then
+    raise exception 'Achievement reward claim failed: %',v_achievement_claim;
+  end if;
+  v_balance_after := (select available_balance from public.player_wallets where user_id=v_user_a);
+  v_achievement_duplicate := public.claim_achievement('first_victory');
+  if coalesce((v_achievement_duplicate ->> 'already_claimed')::boolean,false) is not true
+     or (select available_balance from public.player_wallets where user_id=v_user_a) <> v_balance_after then
+    raise exception 'Achievement reward was claimed more than once';
+  end if;
+  if not exists (
+    select 1 from public.user_badges
+    where user_id=v_user_a and badge_id='first_victory'
+  ) then
+    raise exception 'Verified achievement did not award its mapped badge';
+  end if;
+
+  -- Set a synthetic starting balance as test fixture, then exercise purchase
+  -- and equip transactions. This update is performed by the privileged SQL test,
+  -- not through the client API, and disappears when the synthetic user is deleted.
+  update public.player_wallets set available_balance=1000 where user_id=v_user_a;
+  v_purchase := public.purchase_cosmetic('sakin_companion',gen_random_uuid());
+  if coalesce((v_purchase ->> 'success')::boolean,false) is not true then
+    raise exception 'Companion purchase failed: %',v_purchase;
+  end if;
+  if not exists (
+    select 1 from public.player_inventory
+    where user_id=v_user_a and item_id='sakin_companion'
+  ) or not exists (
+    select 1 from public.player_companions
+    where user_id=v_user_a and companion_id='sakin'
+  ) then
+    raise exception 'Companion ownership was not granted atomically';
+  end if;
+  if public.equip_companion('sakin') is not true then
+    raise exception 'Owned companion could not be equipped';
+  end if;
+
+  v_purchase := public.purchase_cosmetic('orbit_blue_hat',gen_random_uuid());
+  if coalesce((v_purchase ->> 'success')::boolean,false) is not true then
+    raise exception 'Cosmetic purchase failed: %',v_purchase;
+  end if;
+  v_equipped := public.equip_cosmetic('orbit_blue_hat');
+  if coalesce((v_equipped ->> 'success')::boolean,false) is not true then
+    raise exception 'Owned cosmetic could not be equipped: %',v_equipped;
+  end if;
+  v_equipped := public.update_companion_preferences(true,1.25,0.75,0.65);
+  if coalesce((v_equipped ->> 'success')::boolean,false) is not true then
+    raise exception 'Companion preferences could not be saved';
+  end if;
+
+  select friend_code into v_friend_code
+  from public.profiles where id=v_user_b;
+  v_friend_request := public.create_friend_request(v_friend_code);
+  if v_friend_request is null then
+    raise exception 'Friend request was not created';
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_user_b::text,true);
+  v_equipped := public.respond_friend_request(v_friend_request,true);
+  if coalesce((v_equipped ->> 'status')='accepted',false) is not true then
+    raise exception 'Friend request could not be accepted: %',v_equipped;
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_user_a::text,true);
+  if not exists (
+    select 1 from public.friendships
+    where user_low=least(v_user_a,v_user_b)
+      and user_high=greatest(v_user_a,v_user_b)
+  ) then
+    raise exception 'Friendship relation was not created';
+  end if;
+
+  v_challenge := public.create_friend_challenge(
+    v_user_b,'sudoku','sudoku.classic.4x4.demo','fewest_moves',now()+interval '1 day'
+  );
+  perform set_config('request.jwt.claim.sub',v_user_b::text,true);
+  v_equipped := public.respond_friend_challenge(v_challenge,true);
+  if coalesce((v_equipped ->> 'status')='accepted',false) is not true then
+    raise exception 'Friend challenge was not accepted: %',v_equipped;
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_user_a::text,true);
+  perform public.block_user(v_user_b);
+  if exists (
+    select 1 from public.friendships
+    where user_low=least(v_user_a,v_user_b)
+      and user_high=greatest(v_user_a,v_user_b)
+  ) then
+    raise exception 'Blocking a user did not remove the friendship';
+  end if;
+  select count(*) into v_count
+  from public.search_players(v_friend_code,10);
+  if v_count <> 0 then
+    raise exception 'Blocked player was still discoverable';
+  end if;
+
+  if (select count(*) from public.get_leaderboard(50,null)) < 1 then
+    raise exception 'Leaderboard RPC returned no players';
+  end if;
+
+  -- Clean up only these generated QA accounts; all dependent QA records cascade.
+  delete from auth.users where id in (v_user_a,v_user_b);
+end;
+$$;
