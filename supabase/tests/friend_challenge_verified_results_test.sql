@@ -14,12 +14,8 @@ declare
   v_challenge jsonb;
   v_winner uuid;
   v_result_count integer;
-  v_answer jsonb := jsonb_build_array(
-    jsonb_build_array(1,2,3,4),
-    jsonb_build_array(3,4,1,2),
-    jsonb_build_array(2,1,4,3),
-    jsonb_build_array(4,3,2,1)
-  );
+  v_challenge_stage_id text;
+  v_answer jsonb;
 begin
   insert into auth.users(
     id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -49,17 +45,36 @@ begin
   end if;
 
   perform set_config('request.jwt.claim.sub',v_user_a::text,true);
+  select s.stage_id, k.answer_payload
+  into v_challenge_stage_id, v_answer
+  from public.game_stage_catalog s
+  join public.game_content_versions cv
+    on cv.game_id = s.game_id
+   and cv.content_version = s.content_version
+   and cv.is_current
+  join private.stage_answer_keys k
+    on k.stage_id = s.stage_id
+   and k.content_version = s.content_version
+  where s.game_id = 'sudoku'
+    and s.stage_number = 1
+    and s.validation_status = 'published'
+  limit 1;
+
+  if v_challenge_stage_id is null or v_answer is null then
+    raise exception 'No current Sudoku stage with private answer key is available';
+  end if;
+
   v_challenge_id := public.create_friend_challenge(
     v_user_b,
     'sudoku',
-    'sudoku.classic.4x4.demo',
+    v_challenge_stage_id,
     'fewest_moves',
     now() + interval '1 day'
   );
 
   -- The creator solves the challenged stage before the recipient accepts.
   v_response := public.complete_verified_stage(
-    'sudoku.classic.4x4.demo',v_answer,gen_random_uuid(),null,45,12,0,0
+    v_challenge_stage_id,v_answer,gen_random_uuid(),null,45,12,0,0
   );
   if coalesce((v_response ->> 'success')::boolean,false) is not true then
     raise exception 'Creator stage verification failed: %',v_response;
@@ -88,7 +103,7 @@ begin
 
   -- The recipient solves the same stage in fewer moves.
   v_response := public.complete_verified_stage(
-    'sudoku.classic.4x4.demo',v_answer,gen_random_uuid(),null,30,5,0,0
+    v_challenge_stage_id,v_answer,gen_random_uuid(),null,30,5,0,0
   );
   if coalesce((v_response ->> 'success')::boolean,false) is not true then
     raise exception 'Recipient stage verification failed: %',v_response;

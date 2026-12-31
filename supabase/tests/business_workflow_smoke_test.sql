@@ -275,8 +275,37 @@ begin
     raise exception 'Friendship relation was not created';
   end if;
 
+  select s.stage_id into v_challenge_stage_id
+  from public.game_stage_catalog s
+  join public.game_content_versions cv
+    on cv.game_id=s.game_id
+   and cv.content_version=s.content_version
+   and cv.is_current
+  where s.game_id='sudoku'
+    and s.validation_status='published'
+    and not exists (
+      select 1 from public.stage_results sr
+      where sr.stage_id=s.stage_id
+        and sr.user_id in (v_user_a,v_user_b)
+        and sr.verified is true
+    )
+    and not exists (
+      select 1 from public.friend_challenges fc
+      join public.challenge_participants cp
+        on cp.challenge_id=fc.challenge_id
+      where fc.stage_id=s.stage_id
+        and fc.status in ('pending','accepted','in_progress')
+        and cp.user_id in (v_user_a,v_user_b)
+    )
+  order by s.stage_number
+  limit 1;
+
+  if v_challenge_stage_id is null then
+    raise exception 'No uncompleted current Sudoku stage is available for the friend challenge';
+  end if;
+
   v_challenge := public.create_friend_challenge(
-    v_user_b,'sudoku','sudoku.classic.4x4.demo','fewest_moves',now()+interval '1 day'
+    v_user_b,'sudoku',v_challenge_stage_id,'fewest_moves',now()+interval '1 day'
   );
   perform set_config('request.jwt.claim.sub',v_user_b::text,true);
   select stage_id into v_challenge_stage_id
