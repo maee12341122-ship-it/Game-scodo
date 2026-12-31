@@ -43,10 +43,14 @@ Important content-quality qualifications:
 - Engine tests cover game rules, movements and snapshots. Generated-pack tests validate the 500-stage packs and their seeded solution conditions.
 - Every game persists/restores a local session. Guest stage progress stays local and is deduplicated by player/stage; authenticated completion is queued for server verification.
 - Sessions save the active content version, so stage-session sync targets the published version rather than a hard-coded version 1.
-- Drift schema v4 upgrades local installations from v1, v2 and v3; dedicated migration tests preserve sessions and account-owned purchases while isolating unowned legacy purchase requests as local-only. These tests are present in the Flutter suite; the latest CI run has not yet completed them.
+- Drift schema v4 upgrades local installations from v1, v2 and v3; dedicated migration tests preserve sessions and account-owned purchases while isolating unowned legacy purchase requests as local-only. These migration tests are part of the Flutter test suite.
 - The shop caches the latest catalog, wallet display and owned/equipped state for offline viewing. Offline purchases are requests only: they do not grant ownership or spend currency until the signed-in account is checked by the server's protected `purchase_cosmetic` RPC. Foreground purchases persist a stable idempotency key before the RPC; an uncertain response is retried with the same key. The server binds each key to one item and rechecks it after locking the wallet, preventing duplicate debits under concurrent retries or key reuse for a different item.
 - Authentication UI supports email/password sign-up, sign-in, password recovery and guest play. Recovery redirect URLs still need allow-listing and end-to-end email delivery verification.
 - Player dashboard shows profile, wallet, statistics, tasks, achievements and badges. Shop and equipment actions call protected RPCs.
+- The player dashboard caches the last successfully loaded account snapshot locally and restores it when the network is unavailable. Cached wallet values remain informational; the client does not spend or grant cloud currency offline.
+- Completed task reward requests can be queued locally with a stable UUID, deduplicated by task, bound to the creating account and sent through the existing protected claim_task_reward RPC. Unlocked achievement reward claims are also queued and verified through the existing idempotent claim_achievement RPC. The UI displays pending, verified and rejected states; no local XP or coins are granted before server confirmation.
+- All twelve game screens now expose a shared hint action. Release builds do not show a mock ad or grant free hints. Debug builds contain only a mock rewarded-ad dialog. Sokoban and Rush Hour use bounded search for a first solution move; Futoshiki, Kakuro and Skyscrapers derive candidates from their constraints; Laser Lab checks mirror orientation; Memory Match can identify a pair; other games provide their current engine guidance.
+- Settings now persist theme mode and accessible text scale locally. Theme mode can sync to the account's user_settings row when signed in; text scale stays device-local.
 - Social screens provide player search, friend requests, block/remove, friend challenges across the 12 games, verified challenge results, winner display, daily/weekly challenge summaries and leaderboard data.
 - Daily challenge assignment and verified completion/rewards are connected to Supabase.
 - In-app notifications are inserted server-side for friend requests and responses, challenge invitations/acceptances/completions, daily challenge completion, achievement unlocks and task reward claims. Notification preferences are enforced before insertion; notification events are deduplicated. Push notifications are not implemented.
@@ -54,7 +58,7 @@ Important content-quality qualifications:
 ## Build verification
 - GitHub Actions pins JDK 17 and passes the public Supabase URL/publishable key to Android and Web builds. Codemagic defines Debug APK, signed Release APK, AAB and Web workflows.
 - Earlier CI completed Flutter analysis, tests, Web release build, Android debug APK assembly and artifact upload successfully, before the latest changes.
-- Latest CI run is associated with commit `eb2f4804746a325cc19447cba18132179961f776`; at the last check it was queued. The preceding run was cancelled by the newer push before analysis/tests/build. Do not treat CI as green until analysis, tests, Web release, Android debug APK assembly and artifact upload all complete successfully.
+- Latest CI result must be read from the Actions run for the current main commit. A successful analyzer/test/Web build is not a complete green run until Android Debug APK assembly and both artifact uploads also finish.
 - No signed Release APK/AAB has been produced through Codemagic in this work.
 
 ## Remaining production work
@@ -63,7 +67,7 @@ Important content-quality qualifications:
 - The full tournament lifecycle and richer real-time social updates/notifications are incomplete.
 - Full companion artwork, animated companions, cosmetic artwork and a draggable companion overlay are not included.
 - Guest-to-account progress merge and cross-device conflict resolution are not implemented.
-- Offline processors cover sessions, verified stage completions and account-scoped cosmetic purchase requests. Offline synchronization for tasks, achievements, notification read state, social changes and inventory projections remains incomplete.
+- Offline processors cover sessions, verified stage completions, account-scoped cosmetic purchase requests, task reward claims and unlocked achievement reward claims. Offline notification read state, social changes, local achievement progress and general inventory projections remain incomplete.
 - Time/streak challenges need stronger server-side activity evidence.
 - Google Play/App Store billing, refunds and real-money purchases are not implemented.
 - Email confirmation, SMTP delivery and native password-recovery deep links need end-to-end verification.

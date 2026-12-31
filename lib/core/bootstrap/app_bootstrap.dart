@@ -48,5 +48,9 @@ class AppBootstrap {
     }
   }
 
+  static Future<void> syncPending() async {
+    await _syncManager?.syncPending();
+  }
+
   static bool get isSupabaseInitialized => _supabaseReady;
 }

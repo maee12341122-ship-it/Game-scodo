@@ -140,6 +140,12 @@ class SyncManager {
       case 'purchase_cosmetic':
         await _processPurchase(event);
         return;
+      case 'claim_task_reward':
+        await _processTaskRewardClaim(event);
+        return;
+      case 'claim_achievement':
+        await _processAchievementClaim(event);
+        return;
       default:
         await _markOutboxStatus(event, 'rejected', 'unsupported_operation_type');
         return;
@@ -333,6 +339,151 @@ class SyncManager {
     } catch (error, stackTrace) {
       await _recordFailure(event, error.toString());
       debugPrint('MIND ORBIT purchase processing failed: $error\\n$stackTrace');
+    }
+  }
+
+  Future<void> _processTaskRewardClaim(SyncOutboxData event) async {
+    try {
+      final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
+      final currentUserId = _supabase.auth.currentUser?.id;
+      if (currentUserId == null) return;
+
+      final userId = payload['userId']?.toString();
+      final userTaskId = payload['userTaskId']?.toString();
+      if (userId != currentUserId ||
+          userTaskId == null ||
+          userTaskId != event.entityId) {
+        await (_database.update(_database.localTaskEvents)
+              ..where((row) => row.eventId.equals(event.operationId)))
+            .write(
+          const LocalTaskEventsCompanion(
+            verificationStatus: Value('local_only'),
+          ),
+        );
+        await _markOutboxStatus(event, 'local_only', 'task_claim_owner_mismatch');
+        return;
+      }
+      if (!await _claim(event)) return;
+
+      try {
+        final response = await _supabase.rpc<dynamic>(
+          'claim_task_reward',
+          params: <String, Object?>{
+            'p_user_task_id': userTaskId,
+            'p_idempotency_key': event.operationId,
+          },
+        );
+        if (response is! Map || response['success'] != true) {
+          final rejection = response is Map
+              ? (response['error']?.toString() ?? 'task_reward_claim_rejected')
+              : 'invalid_task_claim_response';
+          await (_database.update(_database.localTaskEvents)
+                ..where((row) => row.eventId.equals(event.operationId)))
+              .write(
+            const LocalTaskEventsCompanion(
+              verificationStatus: Value('rejected'),
+            ),
+          );
+          await _markOutboxStatus(event, 'rejected', rejection);
+          return;
+        }
+
+        await (_database.update(_database.localTaskEvents)
+              ..where((row) => row.eventId.equals(event.operationId)))
+            .write(
+          const LocalTaskEventsCompanion(
+            verificationStatus: Value('verified'),
+          ),
+        );
+        await _markOutboxStatus(event, 'synced', null);
+      } on PostgrestException catch (error, stackTrace) {
+        const permanentCodes = <String>{
+          '28000',
+          '22023',
+          '42501',
+          'P0001',
+          'P0002',
+          '23505',
+        };
+        if (error.code != null && permanentCodes.contains(error.code)) {
+          await (_database.update(_database.localTaskEvents)
+                ..where((row) => row.eventId.equals(event.operationId)))
+              .write(
+            const LocalTaskEventsCompanion(
+              verificationStatus: Value('rejected'),
+            ),
+          );
+          await _markOutboxStatus(event, 'rejected', error.message);
+        } else {
+          await _recordFailure(event, error.message);
+          debugPrint('MIND ORBIT task reward sync failed: $error\\n$stackTrace');
+        }
+      }
+    } catch (error, stackTrace) {
+      await _recordFailure(event, error.toString());
+      debugPrint('MIND ORBIT task reward processing failed: $error\\n$stackTrace');
+    }
+  }
+
+  Future<void> _processAchievementClaim(SyncOutboxData event) async {
+    try {
+      final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
+      final currentUserId = _supabase.auth.currentUser?.id;
+      if (currentUserId == null) return;
+
+      final userId = payload['userId']?.toString();
+      final achievementId = payload['achievementId']?.toString();
+      if (userId != currentUserId ||
+          achievementId == null ||
+          achievementId != event.entityId) {
+        await _markOutboxStatus(
+          event,
+          'local_only',
+          'achievement_claim_owner_mismatch',
+        );
+        return;
+      }
+      if (!await _claim(event)) return;
+
+      try {
+        final response = await _supabase.rpc<dynamic>(
+          'claim_achievement',
+          params: <String, Object?>{
+            'p_achievement_id': achievementId,
+          },
+        );
+        if (response is! Map || response['success'] != true) {
+          final rejection = response is Map
+              ? (response['error']?.toString() ??
+                  'achievement_reward_claim_rejected')
+              : 'invalid_achievement_claim_response';
+          await _markOutboxStatus(event, 'rejected', rejection);
+          return;
+        }
+        await _markOutboxStatus(event, 'synced', null);
+      } on PostgrestException catch (error, stackTrace) {
+        const permanentCodes = <String>{
+          '28000',
+          '22023',
+          '42501',
+          'P0001',
+          'P0002',
+          '23505',
+        };
+        if (error.code != null && permanentCodes.contains(error.code)) {
+          await _markOutboxStatus(event, 'rejected', error.message);
+        } else {
+          await _recordFailure(event, error.message);
+          debugPrint(
+            'MIND ORBIT achievement reward sync failed: $error\\n$stackTrace',
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      await _recordFailure(event, error.toString());
+      debugPrint(
+        'MIND ORBIT achievement reward processing failed: $error\\n$stackTrace',
+      );
     }
   }
 

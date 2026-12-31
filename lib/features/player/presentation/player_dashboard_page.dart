@@ -1,12 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../../../core/database/app_database.dart';
 import '../../auth/data/local_guest_repository.dart';
+import '../../tasks/data/local_task_claim_repository.dart';
+import '../../achievements/data/local_achievement_claim_repository.dart';
 
 class PlayerDashboardPage extends StatefulWidget {
   const PlayerDashboardPage({super.key});
@@ -31,6 +33,9 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
   List<Map<String, dynamic>> badges = [];
   List<Map<String, dynamic>> badgeCatalog = [];
   List<Map<String, dynamic>> localProgress = [];
+  Set<String> pendingTaskClaims = <String>{};
+  Set<String> pendingAchievementClaims = <String>{};
+  Set<String> claimedAchievementIds = <String>{};
 
   int number(dynamic value) =>
       value is num ? value.toInt() : int.tryParse('$value') ?? 0;
@@ -59,6 +64,9 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
             'experience': guest.experience,
             'local_coins': guest.localCoins,
           };
+          pendingTaskClaims = <String>{};
+          pendingAchievementClaims = <String>{};
+          claimedAchievementIds = <String>{};
           localProgress = progress.map((row) => {
             'game_id': row.gameId,
             'current_stage_number': row.currentStageNumber,
@@ -84,9 +92,48 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         client.from('achievement_catalog').select().eq('is_active', true),
         client.from('user_badges').select().eq('user_id', uid),
         client.from('badge_catalog').select().eq('is_active', true),
+        client.from('achievement_reward_claims').select('achievement_id')
+            .eq('user_id', uid),
       ]);
+      final pendingClaims = await LocalTaskClaimRepository(
+        AppBootstrap.database,
+      ).pendingClaimsForUser(uid);
+      final pendingAchievements = await LocalAchievementClaimRepository(
+        AppBootstrap.database,
+      ).pendingClaimsForUser(uid);
+      try {
+        final cachePayload = jsonEncode(<String, Object?>{
+          'profile': result[0] ?? <String, Object?>{},
+          'wallet': result[1] ?? <String, Object?>{},
+          'stats': result[2] ?? <String, Object?>{},
+          'tasks': result[3] ?? <Object?>[],
+          'templates': result[4] ?? <Object?>[],
+          'achievements': result[5] ?? <Object?>[],
+          'achievementCatalog': result[6] ?? <Object?>[],
+          'badges': result[7] ?? <Object?>[],
+          'badgeCatalog': result[8] ?? <Object?>[],
+          'achievementClaims': result[9] ?? <Object?>[],
+        });
+        await AppBootstrap.database.into(
+          AppBootstrap.database.localUserSettings,
+        ).insertOnConflictUpdate(
+          LocalUserSettingsCompanion.insert(
+            settingKey: 'player_dashboard_cache:$uid',
+            settingValue: cachePayload,
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+      } catch (error, stackTrace) {
+        debugPrint('MIND ORBIT dashboard cache write deferred: $error\\n$stackTrace');
+      }
       if (!mounted) return;
       setState(() {
+        pendingTaskClaims = pendingClaims;
+        pendingAchievementClaims = pendingAchievements;
+        claimedAchievementIds = (result[9] as List)
+            .map((row) => valueOf((row as Map)['achievement_id'], ''))
+            .where((id) => id.isNotEmpty)
+            .toSet();
         profile = Map<String, dynamic>.from(result[0] as Map? ?? {});
         wallet = Map<String, dynamic>.from(result[1] as Map? ?? {});
         stats = Map<String, dynamic>.from(result[2] as Map? ?? {});
@@ -105,6 +152,59 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         loading = false;
       });
     } catch (_) {
+      if (signedIn) {
+        try {
+          final uid = Supabase.instance.client.auth.currentUser!.id;
+          final cached = await (AppBootstrap.database.select(
+            AppBootstrap.database.localUserSettings,
+          )..where(
+              (row) => row.settingKey.equals('player_dashboard_cache:$uid'),
+            ))
+              .getSingleOrNull();
+          if (cached != null) {
+            final data = jsonDecode(cached.settingValue) as Map<String, dynamic>;
+            final pending = await LocalTaskClaimRepository(
+              AppBootstrap.database,
+            ).pendingClaimsForUser(uid);
+            final pendingAchievements = await LocalAchievementClaimRepository(
+              AppBootstrap.database,
+            ).pendingClaimsForUser(uid);
+            List<Map<String, dynamic>> rows(String key) =>
+                (data[key] as List? ?? <Object?>[])
+                    .map((row) => Map<String, dynamic>.from(row as Map))
+                    .toList();
+            if (!mounted) return;
+            setState(() {
+              profile = Map<String, dynamic>.from(
+                data['profile'] as Map? ?? <String, dynamic>{},
+              );
+              wallet = Map<String, dynamic>.from(
+                data['wallet'] as Map? ?? <String, dynamic>{},
+              );
+              stats = Map<String, dynamic>.from(
+                data['stats'] as Map? ?? <String, dynamic>{},
+              );
+              tasks = rows('tasks');
+              templates = rows('templates');
+              achievements = rows('achievements');
+              achievementCatalog = rows('achievementCatalog');
+              badges = rows('badges');
+              badgeCatalog = rows('badgeCatalog');
+              pendingTaskClaims = pending;
+              pendingAchievementClaims = pendingAchievements;
+              claimedAchievementIds = rows('achievementClaims')
+                  .map((row) => valueOf(row['achievement_id'], ''))
+                  .where((id) => id.isNotEmpty)
+                  .toSet();
+              loading = false;
+              message = 'تعذر الاتصال. نعرض آخر نسخة محفوظة؛ المكافآت لا تُعتمد قبل المزامنة.';
+            });
+            return;
+          }
+        } catch (_) {
+          // Fall through to the normal offline/error state.
+        }
+      }
       if (mounted) setState(() {
         loading = false;
         message = 'تعذر تحميل الملف. تحقق من الاتصال ثم حدّث الصفحة.';
@@ -122,16 +222,72 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
 
   Future<void> claimTask(String taskId) async {
     if (!signedIn || busy) return;
+    final task = findBy(tasks, 'user_task_id', taskId);
+    if (task == null || task['status'] != 'completed') {
+      setState(() => message = 'لا يمكن استلام هذه المهمة قبل اكتمالها.');
+      return;
+    }
+    final taskTemplateId = valueOf(task['task_template_id'], '');
+    if (taskTemplateId.isEmpty) {
+      setState(() => message = 'تعذر تحديد تعريف المهمة.');
+      return;
+    }
+
+    final userId = Supabase.instance.client.auth.currentUser!.id;
     setState(() { busy = true; message = null; });
     try {
-      await Supabase.instance.client.rpc<dynamic>('claim_task_reward', params: {
-        'p_user_task_id': taskId,
-        'p_idempotency_key': const Uuid().v4(),
-      });
-      await load();
+      final queued = await LocalTaskClaimRepository(
+        AppBootstrap.database,
+      ).queueClaim(
+        userId: userId,
+        userTaskId: taskId,
+        taskTemplateId: taskTemplateId,
+      );
+      await AppBootstrap.syncPending();
+      final repository = LocalTaskClaimRepository(AppBootstrap.database);
+      final pending = await repository.pendingClaimsForUser(userId);
+      final claimStatus = await repository.claimStatusForUser(
+        userId: userId,
+        userTaskId: taskId,
+      );
+
+      if (claimStatus == 'verified') {
+        await load();
+        if (mounted) {
+          setState(() {
+            pendingTaskClaims = pending;
+            message = 'أكد الخادم استلام المكافأة وتم تحديث الحساب.';
+          });
+        }
+      } else if (claimStatus == 'rejected') {
+        await load();
+        if (mounted) {
+          setState(() {
+            pendingTaskClaims = pending;
+            message = 'لم يعتمد الخادم استلام المكافأة. تحقق من حالة المهمة وحاول مجدداً.';
+          });
+        }
+      } else if (claimStatus == 'local_only') {
+        if (mounted) {
+          setState(() {
+            pendingTaskClaims = pending;
+            message = 'الطلب مرتبط بحساب آخر؛ لم يتم صرف أي مكافأة لهذا الحساب.';
+          });
+        }
+      } else if (mounted) {
+        setState(() {
+          pendingTaskClaims = pending;
+          message = queued
+              ? 'حُفظ طلب استلام المكافأة على الجهاز. سيُعتمَد عند عودة الاتصال.'
+              : 'طلب استلام هذه المهمة موجود بالفعل وينتظر المزامنة.';
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() =>
-          message = 'لم تُعتمد المكافأة. تأكد من اكتمال المهمة.');
+      if (mounted) {
+        setState(() {
+          message = 'تعذر حفظ طلب المكافأة محلياً. لم يتغير رصيدك.';
+        });
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -154,16 +310,62 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
 
   Future<void> claimAchievement(String id) async {
     if (!signedIn || busy) return;
+    final unlocked = findBy(achievements, 'achievement_id', id);
+    if (unlocked == null || unlocked['unlocked_at'] == null) {
+      if (mounted) setState(() => message = 'أكمل متطلبات الإنجاز قبل استلام مكافأته.');
+      return;
+    }
+
+    final userId = Supabase.instance.client.auth.currentUser!.id;
     setState(() { busy = true; message = null; });
     try {
-      await Supabase.instance.client.rpc<dynamic>(
-        'claim_achievement',
-        params: {'p_achievement_id': id},
+      final repository = LocalAchievementClaimRepository(AppBootstrap.database);
+      final queued = await repository.queueClaim(
+        userId: userId,
+        achievementId: id,
       );
-      await load();
+      await AppBootstrap.syncPending();
+      final status = await repository.claimStatusForUser(
+        userId: userId,
+        achievementId: id,
+      );
+      final pending = await repository.pendingClaimsForUser(userId);
+
+      if (status == 'synced') {
+        await load();
+        if (mounted) {
+          setState(() {
+            pendingAchievementClaims = pending;
+            message = 'أكد الخادم استلام مكافأة الإنجاز.';
+          });
+        }
+      } else if (status == 'rejected') {
+        await load();
+        if (mounted) {
+          setState(() {
+            pendingAchievementClaims = pending;
+            message = 'لم يعتمد الخادم استلام مكافأة الإنجاز. تحقق من حالة الإنجاز.';
+          });
+        }
+      } else if (status == 'local_only') {
+        if (mounted) {
+          setState(() {
+            pendingAchievementClaims = pending;
+            message = 'طلب المكافأة مرتبط بحساب آخر؛ لم يتم صرف أي شيء.';
+          });
+        }
+      } else if (mounted) {
+        setState(() {
+          pendingAchievementClaims = pending;
+          message = queued
+              ? 'حُفظ طلب مكافأة الإنجاز وسيتم التحقق منه عند عودة الاتصال.'
+              : 'طلب مكافأة هذا الإنجاز موجود بالفعل وينتظر المزامنة.';
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() =>
-          message = 'تعذر استلام مكافأة الإنجاز الآن.');
+      if (mounted) {
+        setState(() => message = 'تعذر حفظ طلب المكافأة محلياً. لم يتغير رصيدك.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -192,6 +394,8 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     final target = number(row['target_value']);
     final current = number(row['current_value']);
     final completed = row['status'] == 'completed';
+    final taskId = valueOf(row['user_task_id'], '');
+    final pendingClaim = pendingTaskClaims.contains(taskId);
     final ratio = target <= 0 ? 0.0 : (current / target).clamp(0.0, 1.0).toDouble();
     final title = template == null
         ? 'مهمة اللاعب'
@@ -214,10 +418,11 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         Row(children: [
           Expanded(child: Text(reward,
               style: Theme.of(context).textTheme.labelSmall)),
-          if (completed)
+          if (pendingClaim)
+            const Chip(label: Text('بانتظار المزامنة'))
+          else if (completed)
             FilledButton.tonal(
-              onPressed: busy ? null :
-                  () => claimTask(valueOf(row['user_task_id'], '')),
+              onPressed: busy ? null : () => claimTask(taskId),
               child: const Text('استلام'),
             )
           else if (row['status'] == 'claimed')
@@ -236,6 +441,8 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     final target = number(definition['target_value']);
     final current = number(row['progress_value']);
     final unlocked = row['unlocked_at'] != null;
+    final claimed = claimedAchievementIds.contains(id);
+    final pendingClaim = pendingAchievementClaims.contains(id);
     final ratio = target <= 0 ? 0.0 : (current / target).clamp(0.0, 1.0).toDouble();
     final reward = '+' + number(definition['reward_xp']).toString() +
         ' XP · +' + number(definition['reward_coins']).toString() + ' عملة';
@@ -250,11 +457,17 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         LinearProgressIndicator(value: ratio),
         Text(current.toString() + ' / ' + target.toString() + ' · ' + reward),
       ]),
-      trailing: unlocked ? IconButton(
-        tooltip: 'استلام المكافأة',
-        onPressed: busy ? null : () => claimAchievement(id),
-        icon: const Icon(Icons.redeem),
-      ) : null,
+      trailing: !unlocked
+          ? null
+          : claimed
+              ? const Chip(label: Text('تم الاستلام'))
+              : pendingClaim
+                  ? const Chip(label: Text('بانتظار المزامنة'))
+                  : IconButton(
+                      tooltip: 'استلام المكافأة',
+                      onPressed: busy ? null : () => claimAchievement(id),
+                      icon: const Icon(Icons.redeem),
+                    ),
     ));
   }
 
