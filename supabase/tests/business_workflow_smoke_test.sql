@@ -37,6 +37,7 @@ declare
   v_purchase jsonb;
   v_equipped jsonb;
   v_count integer;
+  v_notification_count integer;
   v_answer jsonb := jsonb_build_array(
     jsonb_build_array(1,2,3,4),
     jsonb_build_array(3,4,1,2),
@@ -141,6 +142,14 @@ begin
   ) then
     raise exception 'Verified daily stage did not complete its challenge entry';
   end if;
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id=v_user_a
+    and notification_type='daily_challenge_completed'
+    and payload ->> 'daily_challenge_id'=v_daily_challenge_id::text;
+  if v_notification_count <> 1 then
+    raise exception 'Daily challenge notification was not delivered';
+  end if;
 
   select count(*) into v_daily_ledger_count
   from public.wallet_ledger
@@ -218,6 +227,14 @@ begin
   ) then
     raise exception 'Verified achievement did not award its mapped badge';
   end if;
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id=v_user_a
+    and notification_type='achievement_unlocked'
+    and payload ->> 'achievement_id'='first_victory';
+  if v_notification_count <> 1 then
+    raise exception 'Achievement notification was not delivered';
+  end if;
 
   -- Set a synthetic starting balance as test fixture, then exercise purchase
   -- and equip transactions. This update is performed by the privileged SQL test,
@@ -259,11 +276,27 @@ begin
   if v_friend_request is null then
     raise exception 'Friend request was not created';
   end if;
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id=v_user_b
+    and notification_type='friend_request'
+    and payload ->> 'request_id'=v_friend_request::text;
+  if v_notification_count <> 1 then
+    raise exception 'Friend request notification was not delivered exactly once';
+  end if;
 
   perform set_config('request.jwt.claim.sub',v_user_b::text,true);
   v_equipped := public.respond_friend_request(v_friend_request,true);
   if coalesce((v_equipped ->> 'status')='accepted',false) is not true then
     raise exception 'Friend request could not be accepted: %',v_equipped;
+  end if;
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id=v_user_a
+    and notification_type='friend_request_accepted'
+    and payload ->> 'request_id'=v_friend_request::text;
+  if v_notification_count <> 1 then
+    raise exception 'Friend request acceptance notification was not delivered';
   end if;
 
   perform set_config('request.jwt.claim.sub',v_user_a::text,true);
@@ -321,11 +354,27 @@ begin
   if v_challenge_stage_id is null or v_challenge_answer is null then
     raise exception 'Friend challenge did not select a published stage with a private answer';
   end if;
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id=v_user_b
+    and notification_type='friend_challenge_invitation'
+    and payload ->> 'challenge_id'=v_challenge::text;
+  if v_notification_count <> 1 then
+    raise exception 'Friend challenge invitation notification was not delivered';
+  end if;
 
   perform set_config('request.jwt.claim.sub',v_user_b::text,true);
   v_equipped := public.respond_friend_challenge(v_challenge,true);
   if coalesce((v_equipped ->> 'status') in ('accepted','in_progress'),false) is not true then
     raise exception 'Friend challenge was not accepted or started: %',v_equipped;
+  end if;
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id=v_user_a
+    and notification_type='friend_challenge_accepted'
+    and payload ->> 'challenge_id'=v_challenge::text;
+  if v_notification_count <> 1 then
+    raise exception 'Challenge acceptance notification was not delivered';
   end if;
 
   -- The invitee finishes first. The trigger must register the verified result
@@ -375,6 +424,14 @@ begin
   where challenge ->> 'challenge_id' = v_challenge::text;
   if v_challenge_winner is distinct from v_user_a then
     raise exception 'Social overview did not expose the verified challenge winner';
+  end if;
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id in (v_user_a,v_user_b)
+    and notification_type='friend_challenge_completed'
+    and payload ->> 'challenge_id'=v_challenge::text;
+  if v_notification_count <> 2 then
+    raise exception 'Friend challenge completion notifications were not delivered to both players';
   end if;
 
   perform public.block_user(v_user_b);
