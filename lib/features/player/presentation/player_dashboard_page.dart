@@ -338,6 +338,11 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                     ]),
                   )),
                 if (signedIn) ...[
+                  FilledButton.tonalIcon(
+                    onPressed: () => context.go('/shop'),
+                    icon: const Icon(Icons.storefront_outlined),
+                    label: const Text('فتح المتجر'),
+                  ),
                   heading('إحصاءات اللعب'),
                   GridView.count(
                     crossAxisCount: 2,
