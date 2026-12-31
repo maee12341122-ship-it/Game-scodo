@@ -107,6 +107,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      stageNumber: _stage.stageNumber,
       contentVersion: 3,
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,

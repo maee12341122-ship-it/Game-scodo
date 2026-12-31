@@ -130,6 +130,7 @@ class _SokobanPageState extends State<SokobanPage>
       stageId: _stageId,
       state: _session.isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      stageNumber: widget.stageNumber,
       contentVersion: 2,
       moveCount: snapshot.moves,
       completionAnswer: <String, Object?>{

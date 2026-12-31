@@ -116,6 +116,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      stageNumber: widget.stageNumber,
       contentVersion: 2,
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,

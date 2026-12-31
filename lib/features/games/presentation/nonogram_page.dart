@@ -113,6 +113,7 @@ class _NonogramPageState extends State<NonogramPage>
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      stageNumber: widget.stageNumber,
       contentVersion: 2,
       moveCount: snapshot.moves,
       completionAnswer: snapshot.board
