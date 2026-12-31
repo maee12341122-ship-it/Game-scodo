@@ -1,7 +1,7 @@
 @echo off
 setlocal
 set "APP_HOME=%~dp0"
-set "GRADLE_VERSION=8.11.1"
+set "GRADLE_VERSION=9.3.1"
 if "%GRADLE_USER_HOME%"=="" set "GRADLE_USER_HOME=%USERPROFILE%\.gradle"
 set "GRADLE_INSTALL_ROOT=%GRADLE_USER_HOME%\mind-orbit"
 set "GRADLE_HOME=%GRADLE_INSTALL_ROOT%\gradle-%GRADLE_VERSION%"
