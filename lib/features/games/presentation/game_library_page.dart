@@ -25,7 +25,16 @@ class GameLibraryPage extends StatelessWidget {
     return Directionality(
       textDirection: isArabic ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
-        appBar: AppBar(title: const Text('MIND ORBIT')),
+        appBar: AppBar(
+          title: const Text('MIND ORBIT'),
+          actions: <Widget>[
+            IconButton(
+              tooltip: isArabic ? 'الحساب' : 'Account',
+              onPressed: () => context.go('/account'),
+              icon: const Icon(Icons.account_circle_outlined),
+            ),
+          ],
+        ),
         body: LayoutBuilder(
           builder: (context, constraints) {
             final columns = constraints.maxWidth >= 1100

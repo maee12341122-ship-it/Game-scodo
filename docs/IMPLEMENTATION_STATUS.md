@@ -1,31 +1,43 @@
-# MIND ORBIT — Implementation status
+# MIND ORBIT — current implementation status
 
-Last verified: 2026-12-31
+Last repository update: 2026-12-31
 
-## GitHub
-- Repository: maee12341122-ship-it/Game-scodo
-- Default branch: main
-- Repository was empty before initialization.
-- Android Gradle project files and Codemagic workflows are being added in this phase.
+## Connected resources
+- GitHub: `maee12341122-ship-it/Game-scodo`, default branch `main`.
+- Supabase project: `culfutvnfyouaibyphtu` (Game scode).
+- No new repository or Supabase project was created.
 
-## Supabase
-- Exact target ref: culfutvnfyouaibyphtu (Game scode)
-- Status: ACTIVE_HEALTHY
-- Public/private application schemas were inspected and contained no application tables.
-- Migration history was empty.
-- No Supabase application schema existed before this implementation.
-- Supabase-managed extensions were inspected and left unchanged.
-- Initial migrations create application tables, policies, core functions and catalog definitions.
+## Verified Supabase state
+- 35 original public application tables, with RLS enabled.
+- 2 private answer/validation tables, with RLS enabled and no API-role policies.
+- Migrations 001–008 are stored in GitHub; migrations 001–006 and 008 were applied successfully. Migration 007 social/sync RPCs was applied after correcting the privacy-settings table reference.
+- 12 game catalog entries, 6 companion catalog entries, 12 achievement definitions and 6 task templates.
+- Core purchase and task-reward functions, verified-stage completion, social RPCs, leaderboard RPC and session-sync RPC are defined.
+- The first 4x4 Sudoku sample stage and its answer key are published.
+- No real user accounts, wallet balances, full stage packs or game results were seeded.
 
-## Explicitly not complete yet
-- Validated 6,000 puzzle stages and generator/validator pipeline.
-- Twelve fully playable production game engines and dedicated interactive boards.
-- Drift database and end-to-end offline session persistence.
-- Sync outbox, conflict resolution and guest-account merge.
-- All social/matchmaking and competitive anti-cheat RPCs.
-- Character artwork, animation files and finished store assets.
-- Android, iOS and Web runtime tests.
-- Release signing and final store-ready APK/AAB.
+## Flutter implementation present
+- Flutter project structure and Android project.
+- GoRouter routes for library, Sudoku practice and account.
+- Arabic-first app shell with Material 3 themes.
+- Twelve independent puzzle-engine classes and test files.
+- A playable 4x4 Sudoku sample screen.
+- Drift tables for local guest profile, settings, game progress, sessions, stage results, task events, achievements, inventory, pending purchases, outbox, conflicts, content packs and local notifications.
+- A basic SyncManager that probes Supabase connectivity, retries authenticated session sync with backoff and leaves guest sessions local.
+- Email sign-up, sign-in, password-reset request and local guest entry UI.
 
-## Environment validation
-The current execution container has Java but does not have Flutter or Dart. Flutter package resolution, analysis, Dart tests and Android builds must run in Codemagic. A successful build is not claimed until a workflow has actually completed.
+## Not yet release-complete
+- Exactly 500 validated stages per game (6,000 total), pack builder, uniqueness proof and difficulty calibration.
+- Full interactive screens and stage packs for all twelve games.
+- All advanced Sudoku variants and educational solver strategies.
+- Full guest-to-account merge and conflict resolution for all entities.
+- Complete task/achievement progress assignment and reward event processing.
+- Complete cosmetic store UI, final companion artwork and animation assets.
+- Complete game-specific anti-cheat and authoritative multiplayer result verification.
+- Full social, leaderboard, Realtime and daily/weekly challenge screens and workflows.
+- Native deep-link verification and end-to-end email confirmation/recovery tests.
+- Android/iOS/Web device runtime tests.
+- Signed release APK/AAB; requires a persistent signing identity in Codemagic.
+- A green latest CI run and actual Android build have not yet been confirmed.
+
+Do not treat a generated stage count, a schema migration, or a source file as proof that the corresponding end-user feature is complete.

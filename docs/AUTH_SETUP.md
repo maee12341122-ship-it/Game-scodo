@@ -2,25 +2,30 @@
 
 Project ref: `culfutvnfyouaibyphtu`
 
-## Flutter client
-The Flutter bootstrap reads only these public client configuration values:
+## Current app flows
+The app now contains email/password sign-up, email/password sign-in, password-reset request and local guest entry. The database Auth trigger creates a profile, settings, wallet, player statistics and a starter companion for each new Supabase Auth user.
 
+## Public client configuration
 - `SUPABASE_URL=https://culfutvnfyouaibyphtu.supabase.co`
-- `SUPABASE_PUBLISHABLE_KEY`: the project's publishable key, supplied via Codemagic environment or a local untracked environment file.
+- `SUPABASE_PUBLISHABLE_KEY`: supply the project's publishable key through the local build environment or Codemagic.
 
-Never add a service-role key, secret key, database password or SMTP credentials to a client build.
+Only the publishable key belongs in Flutter. Never put service-role keys, secret keys, database passwords, SMTP credentials or signing secrets in client code.
 
-## Supabase dashboard configuration
+## Supabase dashboard configuration still required
 In Authentication → URL Configuration:
-- Add the deployed Web origin to Site URL / Redirect URLs.
-- Add the production Web callback URL.
-- For local development, add only the local callback URLs actually used.
-- Keep callback URLs restricted to the app's controlled origins.
+- Add the deployed Web origin to Site URL and Redirect URLs.
+- Add the actual production Web callback URL.
+- For Android, decide the final verified App Link domain and publish its Digital Asset Links association, then add that exact HTTPS callback URL.
+- For iOS, add the final Universal Link URL after the bundle id and associated domain have been established.
 
-For native Android deep links, the current package is `com.maeentech.mindorbit`. Before enabling email callbacks, decide the final Android App Link domain and its Digital Asset Links association, then add that exact HTTPS callback URL to Supabase Redirect URLs. Do not use a guessed domain.
+Do not guess a production domain or configure a callback the app does not own.
 
 ## Email delivery
-Enable Email provider and email confirmation according to the desired account policy. The built-in email service may be rate-limited and is not evidence of reliable public delivery. For production confirmation and password recovery, configure a verified custom SMTP provider in the Supabase dashboard. SMTP secrets belong only in Supabase's protected settings, never in Flutter, GitHub, or Codemagic build variables.
+Enable the Email provider and choose the email-confirmation policy. The built-in email service may be rate-limited; it is not proof of reliable public email delivery. For production confirmation and recovery, configure a verified custom SMTP provider in Supabase. SMTP credentials belong only in protected Supabase settings.
 
-## Current implementation status
-The Flutter Supabase client bootstrap is configured, and the database trigger creates the initial profile, settings, wallet, statistics and starter companion when an Auth user is inserted. Signup, login, email confirmation, recovery deep-link handling, guest account linking and a complete Auth UI are not yet implemented or tested. Do not claim public email sign-up is operational until SMTP and end-to-end verification are complete.
+## Verification still required
+- Confirm sign-up and email confirmation end-to-end using a real external mailbox.
+- Test password recovery through final Android, iOS and Web callbacks.
+- Test expired and reused recovery links.
+- Test session restore after app restart and token refresh.
+- Complete guest profile merge with conflicts before claiming cross-device guest migration.

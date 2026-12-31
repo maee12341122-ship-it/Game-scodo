@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/bootstrap/app_bootstrap.dart';
+import 'features/auth/presentation/auth_page.dart';
 import 'features/games/presentation/game_library_page.dart';
 import 'features/games/presentation/sudoku_practice_page.dart';
 
@@ -24,6 +25,10 @@ final GoRouter _router = GoRouter(
           builder: (context, state) => const SudokuPracticePage(),
         ),
       ],
+    ),
+    GoRoute(
+      path: '/account',
+      builder: (context, state) => const AuthPage(),
     ),
   ],
 );
