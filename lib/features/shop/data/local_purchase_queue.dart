@@ -10,14 +10,14 @@ class LocalPurchaseQueue {
 
   final AppDatabase _database;
 
-  Future<List<LocalPendingPurchasesData>> forUser(String userId) {
+  Future<List<LocalPendingPurchase>> forUser(String userId) {
     final query = _database.select(_database.localPendingPurchases)
       ..where((row) => row.userId.equals(userId))
       ..orderBy([(row) => OrderingTerm.desc(row.createdAt)]);
     return query.get();
   }
 
-  Future<LocalPendingPurchasesData?> pendingForItem({
+  Future<LocalPendingPurchase?> pendingForItem({
     required String userId,
     required String itemId,
   }) {
@@ -31,7 +31,7 @@ class LocalPurchaseQueue {
     return query.getSingleOrNull();
   }
 
-  Future<LocalPendingPurchasesData> enqueue({
+  Future<LocalPendingPurchase> enqueue({
     required String userId,
     required String itemId,
     required String category,
@@ -54,9 +54,9 @@ class LocalPurchaseQueue {
       await _database.into(_database.localPendingPurchases).insert(
             LocalPendingPurchasesCompanion.insert(
               purchaseRequestId: requestId,
-              userId: userId,
+              userId: Value(userId),
               itemId: itemId,
-              category: category,
+              category: Value(category),
               requestState: const Value('pending'),
               createdAt: now,
             ),
