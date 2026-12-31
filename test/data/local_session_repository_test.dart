@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,4 +99,35 @@ void main() {
     expect(cloudCompletions.single.syncStatus, 'pending');
     expect(guestProgress, isEmpty);
   });
+  test('session sync outbox keeps the active stage content version', () async {
+    await sessions.save(
+      sessionId: 'futoshiki-session-v3',
+      gameId: 'futoshiki',
+      stageId: 'futoshiki.classic.generated.v3.001',
+      state: 'in_progress',
+      userId: 'account-user',
+      contentVersion: 3,
+      snapshot: const <String, Object?>{
+        'board': <List<int>>[
+          <int>[0, 2, 0, 0],
+          <int>[3, 4, 0, 2],
+          <int>[2, 3, 4, 0],
+          <int>[0, 0, 2, 3],
+        ],
+      },
+    );
+
+    final local = await (database.select(database.localGameSessions)
+          ..where((row) => row.sessionId.equals('futoshiki-session-v3')))
+        .getSingle();
+    final event = await (database.select(database.syncOutbox)
+          ..where((row) => row.operationType.equals('sync_game_session')))
+        .getSingle();
+    final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
+
+    expect(local.contentVersion, 3);
+    expect(payload['contentVersion'], 3);
+    expect(event.syncStatus, 'pending');
+  });
+
 }
