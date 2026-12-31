@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../../../core/database/app_database.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
