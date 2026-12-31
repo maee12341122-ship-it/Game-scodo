@@ -38,80 +38,85 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'games/sudoku',
           builder: (context, state) => SudokuPracticePage(
-            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+            key: ValueKey('sudoku-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/sokoban',
           builder: (context, state) => SokobanPage(
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
-                .clamp(1, 500),
+            key: ValueKey('sokoban-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/nonogram',
           builder: (context, state) => NonogramPage(
-            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+            key: ValueKey('nonogram-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/memory_match',
           builder: (context, state) => MemoryMatchPage(
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
-                .clamp(1, 500),
+            key: ValueKey('memory_match-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/futoshiki',
           builder: (context, state) => FutoshikiPage(
-            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+            key: ValueKey('futoshiki-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/kakuro',
           builder: (context, state) => KakuroPage(
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
-                .clamp(1, 500),
+            key: ValueKey('kakuro-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/shikaku',
           builder: (context, state) => ShikakuPage(
-            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+            key: ValueKey('shikaku-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/battleships',
           builder: (context, state) => BattleshipsPage(
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
-                .clamp(1, 500),
+            key: ValueKey('battleships-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/skyscrapers',
           builder: (context, state) => SkyscrapersPage(
-            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+            key: ValueKey('skyscrapers-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/rush_hour',
           builder: (context, state) => RushHourPage(
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
-                .clamp(1, 500),
+            key: ValueKey('rush_hour-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/laser_lab',
           builder: (context, state) => LaserLabPage(
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
-                .clamp(1, 500),
+            key: ValueKey('laser_lab-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/tangram',
           builder: (context, state) => TangramPage(
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
-                .clamp(1, 500),
+            key: ValueKey('tangram-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
           ),
         ),
       ],

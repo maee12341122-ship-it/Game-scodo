@@ -108,7 +108,7 @@ class GameLibraryPage extends StatelessWidget {
                                       Expanded(
                                         child: Text(
                                           game.ready
-                                              ? (isArabic ? 'محرك أولي متاح' : 'Prototype engine available')
+                                              ? (isArabic ? '500 مرحلة متاحة' : '500 stages available')
                                               : (isArabic ? 'قيد التطوير' : 'In development'),
                                           style: Theme.of(context).textTheme.bodySmall,
                                         ),
