@@ -430,17 +430,28 @@ class _SocialPageState extends State<SocialPage> {
                 if (daily != null) ...[
                   section('تحدي اليوم'),
                   Card(child: ListTile(
-                    leading: const Icon(Icons.today),
-                    title: Text(textValue(daily!['game_id'])),
-                    subtitle: Text('الحالة: ' +
-                        textValue(daily!['entry_status'], 'غير مشترك') +
-                        ' · المكافأة ' +
-                        number(daily!['reward_xp']).toString() + ' XP'),
-                    trailing: FilledButton.tonal(
-                      onPressed: () => context.go(
-                          '/games/' + textValue(daily!['game_id'])),
-                      child: const Text('العب'),
+                    leading: Icon(
+                      daily!['entry_status'] == 'completed' ||
+                              daily!['entry_status'] == 'claimed'
+                          ? Icons.verified
+                          : Icons.today,
                     ),
+                    title: Text(textValue(daily!['game_id'])),
+                    subtitle: Text(
+                      'الحالة: ' +
+                          textValue(daily!['entry_status'], 'غير مشترك') +
+                          ' · المكافأة ' +
+                          number(daily!['reward_xp']).toString() + ' XP و' +
+                          number(daily!['reward_coins']).toString() + ' عملة',
+                    ),
+                    trailing: daily!['entry_status'] == 'completed' ||
+                            daily!['entry_status'] == 'claimed'
+                        ? const Chip(label: Text('مكتمل'))
+                        : FilledButton.tonal(
+                            onPressed: () => context.go(
+                                '/games/' + textValue(daily!['game_id'])),
+                            child: const Text('العب'),
+                          ),
                   )),
                 ],
                 if (weekly != null) ...[
