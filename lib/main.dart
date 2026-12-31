@@ -67,7 +67,9 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/shikaku',
-          builder: (context, state) => const ShikakuPage(),
+          builder: (context, state) => ShikakuPage(
+            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+          ),
         ),
         GoRoute(
           path: 'games/battleships',

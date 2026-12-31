@@ -1,144 +1,315 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/shikaku_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/shikaku_engine.dart';
 
 class ShikakuPage extends StatefulWidget {
-  const ShikakuPage({super.key});
+  const ShikakuPage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
+
   @override
   State<ShikakuPage> createState() => _ShikakuPageState();
 }
 
-class _ShikakuPageState extends State<ShikakuPage> with WidgetsBindingObserver {
-  static const stageId = 'shikaku.rectangles.3x2.demo';
-  late final ShikakuEngine engine;
-  late final ShikakuPuzzle puzzle;
-  late final LocalSessionRepository sessions;
-  late final String? userId;
-  late ShikakuSession session;
-  late String sessionId;
-  Offset? dragStart;
-  Offset? dragEnd;
-  bool restoring = true;
-  String status = 'اسحب لرسم مستطيل يحتوي رقماً واحداً ومساحته تساوي الرقم.';
+class _ShikakuPageState extends State<ShikakuPage>
+    with WidgetsBindingObserver {
+  static const List<Color> _rectangleColors = <Color>[
+    Color(0xFFBBD5FF),
+    Color(0xFFFFD8B8),
+    Color(0xFFBDE7D0),
+    Color(0xFFE3CEF8),
+    Color(0xFFFFE5A8),
+    Color(0xFFF5C8D8),
+    Color(0xFFC7E8ED),
+    Color(0xFFDAD7C5),
+  ];
+
+  late final ShikakuEngine _engine;
+  late final LocalSessionRepository _sessions;
+  late final String? _userId;
+  late final List<GeneratedShikakuStage> _stages;
+  late int _stageIndex;
+  late GeneratedShikakuStage _stage;
+  late ShikakuSession _session;
+  late String _sessionId;
+
+  ShikakuCell? _dragStart;
+  ShikakuCell? _dragEnd;
+  bool _restoring = true;
+  bool _switching = false;
+  String _status = 'اسحب لرسم مستطيل يحتوي رقماً واحداً ومساحته تساوي الرقم.';
+
+  String get _stageId => _stage.stageId;
+  ShikakuPuzzle get _puzzle => _stage.puzzle;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    engine = ShikakuEngine();
-    puzzle = ShikakuPuzzle(width: 3, height: 2, clues: const [
-      ShikakuClue(cell: ShikakuCell(0, 1), area: 3),
-      ShikakuClue(cell: ShikakuCell(1, 1), area: 3),
-    ]);
-    sessions = LocalSessionRepository(AppBootstrap.database);
-    userId = AppBootstrap.isSupabaseInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
-    sessionId = const Uuid().v4();
-    session = engine.createSession(puzzle);
-    unawaited(restore());
+    _engine = ShikakuEngine();
+    _sessions = LocalSessionRepository(AppBootstrap.database);
+    _stages = const ShikakuStageGenerator().generatePack();
+    _stageIndex = widget.stageNumber.clamp(1, _stages.length).toInt() - 1;
+    _stage = _stages[_stageIndex];
+    _userId = AppBootstrap.isSupabaseInitialized
+        ? Supabase.instance.client.auth.currentUser?.id
+        : null;
+    _sessionId = const Uuid().v4();
+    _session = _engine.createSession(_puzzle);
+    unawaited(_restore());
   }
 
-  Future<void> restore() async {
+  String _difficultyLabel(String difficulty) => switch (difficulty) {
+        'beginner' => 'مبتدئ',
+        'easy' => 'سهل',
+        'medium' => 'متوسط',
+        'advanced' => 'متقدم',
+        'expert' => 'خبير',
+        _ => difficulty,
+      };
+
+  Future<void> _restore() async {
+    final stage = _stage;
+    final stageId = stage.stageId;
     try {
-      final saved = await sessions.latest(gameId: engine.gameId, stageId: stageId, userId: userId);
-      if (!mounted) return;
+      final saved = await _sessions.latest(
+        gameId: _engine.gameId,
+        stageId: stageId,
+        userId: _userId,
+      );
+      if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {
         final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;
-        final rectangles = (data['rectangles'] as List).map((item) {
-          final v = (item as List).cast<int>();
-          if (v.length != 4) throw const FormatException('Bad rectangle');
-          return ShikakuRectangle(top: v[0], left: v[1], height: v[2], width: v[3]);
-        }).toList();
-        session = engine.restoreSession(ShikakuSnapshot(puzzle: puzzle, rectangles: rectangles, moves: data['moves'] as int));
-        sessionId = saved.sessionId;
+        final rectangles = (data['rectangles'] as List)
+            .map((item) {
+              final values = (item as List).cast<int>();
+              if (values.length != 4) {
+                throw const FormatException('Bad Shikaku rectangle.');
+              }
+              return ShikakuRectangle(
+                top: values[0],
+                left: values[1],
+                height: values[2],
+                width: values[3],
+              );
+            })
+            .toList();
+        _session = _engine.restoreSession(
+          ShikakuSnapshot(
+            puzzle: stage.puzzle,
+            rectangles: rectangles,
+            moves: data['moves'] as int,
+          ),
+        );
+        _sessionId = saved.sessionId;
       }
-      setState(() { restoring = false; status = 'تم استعادة التقدم المحلي.'; });
+      setState(() {
+        _restoring = false;
+        _status = _engine.validate(_session).isComplete
+            ? 'تم استعادة مرحلة مكتملة.'
+            : 'تم استعادة تقدمك المحلي.';
+      });
     } catch (error, stack) {
       debugPrint('Shikaku restore failed: $error\n$stack');
-      if (mounted) setState(() { restoring = false; status = 'بدأت مرحلة جديدة.'; });
+      if (mounted && _stage.stageId == stageId) {
+        setState(() {
+          _restoring = false;
+          _status = 'بدأت مرحلة محلية جديدة.';
+        });
+      }
     }
   }
 
-  Future<void> persist() async {
-    final s = engine.saveSession(session);
-    await sessions.save(
-      sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
-      state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
-      userId: userId, moveCount: s.moves,
-      completionAnswer: s.rectangles
-          .map((rectangle) => <String, int>{
-                'top': rectangle.top,
-                'left': rectangle.left,
-                'height': rectangle.height,
-                'width': rectangle.width,
-              })
-          .toList()
-        ..sort((a, b) {
-          final rowOrder = a['top']!.compareTo(b['top']!);
-          return rowOrder != 0 ? rowOrder : a['left']!.compareTo(b['left']!);
-        }),
-      snapshot: {
-        'moves': s.moves,
-        'rectangles': s.rectangles.map((r) => [r.top, r.left, r.height, r.width]).toList(),
+  List<Map<String, int>> _answerPayload() {
+    final snapshot = _engine.saveSession(_session);
+    return snapshot.rectangles
+        .map((rectangle) => <String, int>{
+              'top': rectangle.top,
+              'left': rectangle.left,
+              'height': rectangle.height,
+              'width': rectangle.width,
+            })
+        .toList()
+      ..sort((a, b) {
+        final rowOrder = a['top']!.compareTo(b['top']!);
+        return rowOrder != 0 ? rowOrder : a['left']!.compareTo(b['left']!);
+      });
+  }
+
+  Future<void> _persist() async {
+    final snapshot = _engine.saveSession(_session);
+    await _sessions.save(
+      sessionId: _sessionId,
+      gameId: _engine.gameId,
+      stageId: _stageId,
+      state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
+      userId: _userId,
+      moveCount: snapshot.moves,
+      completionAnswer: _answerPayload(),
+      snapshot: <String, Object?>{
+        'moves': snapshot.moves,
+        'rectangles': snapshot.rectangles
+            .map((rectangle) => <int>[
+                  rectangle.top,
+                  rectangle.left,
+                  rectangle.height,
+                  rectangle.width,
+                ])
+            .toList(),
+        'stageNumber': _stage.stageNumber,
       },
     );
   }
 
-  void persistQuietly() {
-    unawaited(persist().catchError((Object error, StackTrace stack) {
+  void _persistQuietly() {
+    unawaited(_persist().catchError((Object error, StackTrace stack) {
       debugPrint('Shikaku save failed: $error\n$stack');
-      if (mounted) setState(() => status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => _status = 'تعذر حفظ التقدم محلياً.');
     }));
   }
 
-  void finishDrag(Size size) {
-    if (dragStart == null || dragEnd == null || restoring) return;
-    final start = dragStart!;
-    final end = dragEnd!;
-    final startCol = (start.dx / (size.width / puzzle.width)).floor().clamp(0, puzzle.width - 1);
-    final startRow = (start.dy / (size.height / puzzle.height)).floor().clamp(0, puzzle.height - 1);
-    final endCol = (end.dx / (size.width / puzzle.width)).floor().clamp(0, puzzle.width - 1);
-    final endRow = (end.dy / (size.height / puzzle.height)).floor().clamp(0, puzzle.height - 1);
-    final top = startRow < endRow ? startRow : endRow;
-    final left = startCol < endCol ? startCol : endCol;
-    final height = (startRow - endRow).abs() + 1;
-    final width = (startCol - endCol).abs() + 1;
-    final result = engine.applyMove(session, ShikakuMove(top: top, left: left, height: height, width: width));
-    final validation = engine.validate(session);
-    setState(() {
-      dragStart = null;
-      dragEnd = null;
-      status = result.accepted
-          ? (validation.isComplete ? 'ممتاز! غطيت اللوحة كاملة.' : 'تم اعتماد المستطيل.')
-          : 'المستطيل لا يطابق مساحة الرقم أو يتداخل مع مستطيل آخر.';
-    });
-    if (result.accepted) persistQuietly();
+  ShikakuCell _cellAt(Offset position, Size size) {
+    final column = (position.dx / (size.width / _puzzle.width))
+        .floor()
+        .clamp(0, _puzzle.width - 1)
+        .toInt();
+    final row = (position.dy / (size.height / _puzzle.height))
+        .floor()
+        .clamp(0, _puzzle.height - 1)
+        .toInt();
+    return ShikakuCell(row, column);
   }
 
-  bool covered(int row, int col) => session.rectangles.any((r) => r.contains(ShikakuCell(row, col)));
-  int? clueAt(int row, int col) {
-    for (final clue in puzzle.clues) {
-      if (clue.cell.row == row && clue.cell.column == col) return clue.area;
+  void _startDrag(DragStartDetails details, Size size) {
+    if (_restoring || _switching ||
+        _engine.validate(_session).isComplete) {
+      return;
+    }
+    final cell = _cellAt(details.localPosition, size);
+    setState(() {
+      _dragStart = cell;
+      _dragEnd = cell;
+    });
+  }
+
+  void _updateDrag(DragUpdateDetails details, Size size) {
+    if (_dragStart == null || _switching) return;
+    setState(() => _dragEnd = _cellAt(details.localPosition, size));
+  }
+
+  void _finishDrag() {
+    final start = _dragStart;
+    final end = _dragEnd;
+    if (start == null || end == null || _restoring || _switching) return;
+
+    final top = start.row < end.row ? start.row : end.row;
+    final left = start.column < end.column ? start.column : end.column;
+    final height = (start.row - end.row).abs() + 1;
+    final width = (start.column - end.column).abs() + 1;
+
+    final result = _engine.applyMove(
+      _session,
+      ShikakuMove(
+        top: top,
+        left: left,
+        height: height,
+        width: width,
+      ),
+    );
+    final validation = _engine.validate(_session);
+    setState(() {
+      _dragStart = null;
+      _dragEnd = null;
+      _status = result.accepted
+          ? (validation.isComplete
+              ? 'ممتاز! غطيت اللوحة في المرحلة ${_stage.stageNumber}.'
+              : 'تم اعتماد المستطيل.')
+          : 'المستطيل لا يطابق مساحة الرقم أو يحتوي رقماً آخر أو يتداخل.';
+    });
+    if (result.accepted) _persistQuietly();
+  }
+
+  int? _clueAt(int row, int column) {
+    for (final clue in _puzzle.clues) {
+      if (clue.cell.row == row && clue.cell.column == column) {
+        return clue.area;
+      }
     }
     return null;
   }
 
-  void restart() {
+  int _rectangleIndexAt(int row, int column) {
+    for (var index = 0; index < _session.rectangles.length; index++) {
+      if (_session.rectangles[index].contains(ShikakuCell(row, column))) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  bool _isInPreview(int row, int column) {
+    final start = _dragStart;
+    final end = _dragEnd;
+    if (start == null || end == null) return false;
+    final top = start.row < end.row ? start.row : end.row;
+    final bottom = start.row > end.row ? start.row : end.row;
+    final left = start.column < end.column ? start.column : end.column;
+    final right = start.column > end.column ? start.column : end.column;
+    return row >= top && row <= bottom && column >= left && column <= right;
+  }
+
+  Future<void> _switchStage(int number) async {
+    if (_switching || number < 1 || number > _stages.length) return;
+    if (number == _stage.stageNumber) return;
+    setState(() => _switching = true);
+    try {
+      await _persist();
+      if (!mounted) return;
+      setState(() {
+        _stageIndex = number - 1;
+        _stage = _stages[_stageIndex];
+        _sessionId = const Uuid().v4();
+        _session = _engine.createSession(_puzzle);
+        _dragStart = null;
+        _dragEnd = null;
+        _status = 'يتم تحميل المرحلة $number…';
+      });
+      await _restore();
+    } catch (error, stack) {
+      debugPrint('Shikaku stage switch failed: $error\n$stack');
+      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة.');
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
+  void _restart() {
+    if (_switching) return;
     setState(() {
-      session = engine.createSession(puzzle);
-      sessionId = const Uuid().v4();
-      status = 'أعيدت المرحلة.';
+      _session = _engine.createSession(_puzzle);
+      _sessionId = const Uuid().v4();
+      _dragStart = null;
+      _dragEnd = null;
+      _status = 'أعيدت المرحلة.';
     });
-    persistQuietly();
+    _persistQuietly();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.detached) persistQuietly();
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _persistQuietly();
+    }
   }
 
   @override
@@ -148,58 +319,161 @@ class _ShikakuPageState extends State<ShikakuPage> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Shikaku'),
-      actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
-    ),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('المستطيلات: ' + session.rectangles.length.toString() + '/2'),
-              const SizedBox(height: 16),
-              AspectRatio(
-                aspectRatio: 3 / 2,
-                child: LayoutBuilder(builder: (context, constraints) {
-                  final size = Size(constraints.maxWidth, constraints.maxHeight);
-                  return GestureDetector(
-                    onPanStart: (d) => setState(() { dragStart = d.localPosition; dragEnd = d.localPosition; }),
-                    onPanUpdate: (d) => setState(() => dragEnd = d.localPosition),
-                    onPanEnd: (_) => finishDrag(size),
-                    child: GridView.builder(
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 3, crossAxisSpacing: 3),
-                      itemCount: 6,
-                      itemBuilder: (context, index) {
-                        final row = index ~/ 3;
-                        final col = index % 3;
-                        final clue = clueAt(row, col);
-                        final filled = covered(row, col);
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: filled ? Theme.of(context).colorScheme.primaryContainer : Theme.of(context).colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+  Widget build(BuildContext context) {
+    final solved = _engine.validate(_session).isComplete;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Shikaku 5×5'),
+        actions: [
+          IconButton(
+            tooltip: 'المرحلة السابقة',
+            onPressed: _switching || _stageIndex == 0
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber - 1)),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Center(
+            child: Text(
+              '${_stage.stageNumber}/${_stages.length}',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          IconButton(
+            tooltip: 'المرحلة التالية',
+            onPressed: _switching || _stageIndex == _stages.length - 1
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber + 1)),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
+            onPressed: _switching ? null : _restart,
+            icon: const Icon(Icons.restart_alt),
+            tooltip: 'إعادة',
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('المرحلة ${_stage.stageNumber}'),
+                    Chip(label: Text(_difficultyLabel(_stage.difficulty))),
+                    Text('${_session.rectangles.length}/${_puzzle.clues.length}'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'اسحب من خلية إلى أخرى لرسم مستطيل. يجب أن يحتوي رقماً واحداً فقط ومساحته تساوي الرقم.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 14),
+                AspectRatio(
+                  aspectRatio: _puzzle.width / _puzzle.height,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final size = Size(
+                        constraints.maxWidth,
+                        constraints.maxHeight,
+                      );
+                      return GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanStart: (details) => _startDrag(details, size),
+                        onPanUpdate: (details) => _updateDrag(details, size),
+                        onPanEnd: (_) => _finishDrag(),
+                        onPanCancel: () => setState(() {
+                          _dragStart = null;
+                          _dragEnd = null;
+                        }),
+                        child: GridView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 5,
+                            mainAxisSpacing: 1,
+                            crossAxisSpacing: 1,
                           ),
-                          child: Center(child: clue == null ? (filled ? const Icon(Icons.check) : const Icon(Icons.crop_square_outlined)) : Text(clue.toString(), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold))),
-                        );
-                      },
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 14),
-              Text(status, textAlign: TextAlign.center),
-              if (restoring) const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator()),
-            ],
+                          itemCount: 25,
+                          itemBuilder: (context, index) {
+                            final row = index ~/ 5;
+                            final column = index % 5;
+                            final clue = _clueAt(row, column);
+                            final rectangleIndex =
+                                _rectangleIndexAt(row, column);
+                            final inPreview = _isInPreview(row, column);
+                            final background = rectangleIndex >= 0
+                                ? _rectangleColors[
+                                    rectangleIndex % _rectangleColors.length]
+                                : inPreview
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest;
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: background,
+                                border: Border.all(
+                                  color: inPreview
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .outlineVariant,
+                                  width: inPreview ? 2 : 0.8,
+                                ),
+                              ),
+                              child: Center(
+                                child: clue == null
+                                    ? (rectangleIndex >= 0
+                                        ? const Icon(Icons.check, size: 18)
+                                        : null)
+                                    : Text(
+                                        clue.toString(),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                      ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(_status, textAlign: TextAlign.center),
+                if (_restoring || _switching) ...[
+                  const SizedBox(height: 12),
+                  const CircularProgressIndicator(),
+                ],
+                if (solved && _stageIndex < _stages.length - 1) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _switching
+                        ? null
+                        : () => unawaited(
+                              _switchStage(_stage.stageNumber + 1),
+                            ),
+                    icon: const Icon(Icons.arrow_forward),
+                    label: const Text('المرحلة التالية'),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
