@@ -166,11 +166,14 @@ class SyncManager {
       }
 
       final currentUserId = _supabase.auth.currentUser?.id;
-      // Guest data is never attached to an unrelated signed-in account.
-      if (currentUserId == null || localSession.userId != currentUserId) {
-        await _markOutboxStatus(event, 'local_only', null);
+      if (currentUserId == null) return;
+      // A guest session remains device-local. A session owned by another
+      // account stays pending until that account signs in again.
+      if (localSession.userId == null) {
+        await _markOutboxStatus(event, 'local_only', 'guest_session_is_device_local');
         return;
       }
+      if (localSession.userId != currentUserId) return;
       if (!await _claim(event)) return;
 
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
@@ -526,7 +529,7 @@ class SyncManager {
             .eq('notification_id', notificationId)
             .eq('user_id', currentUserId)
             .select('notification_id');
-        if (response is! List || response.isEmpty) {
+        if (response.isEmpty) {
           await _markOutboxStatus(
             event,
             'rejected',
@@ -578,7 +581,7 @@ class SyncManager {
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
       // Older v2 outbox rows used the session UUID as their result entity ID.
       final sessionId = payload['sessionId']?.toString() ?? event.entityId;
-      if (sessionId == null || sessionId.isEmpty) {
+      if (sessionId.isEmpty) {
         await _markOutboxStatus(
           event,
           'rejected',
@@ -593,14 +596,31 @@ class SyncManager {
       final sessionQuery = _database.select(_database.localGameSessions)
         ..where((row) => row.sessionId.equals(sessionId));
       final localSession = await sessionQuery.getSingleOrNull();
-      if (localSession == null ||
-          localSession.userId != currentUserId ||
-          localSession.stageId != localResult.stageId ||
-          localSession.gameId != localResult.gameId) {
+      if (localSession == null) {
+        await _markOutboxStatus(
+          event,
+          'rejected',
+          'local_session_not_found',
+        );
+        return;
+      }
+      // Guest results are never attached to an account. Results belonging to
+      // another authenticated user wait until their owner signs back in.
+      if (localSession.userId == null) {
         await _markOutboxStatus(
           event,
           'local_only',
-          'local_session_owner_or_stage_mismatch',
+          'guest_progress_is_device_local',
+        );
+        return;
+      }
+      if (localSession.userId != currentUserId) return;
+      if (localSession.stageId != localResult.stageId ||
+          localSession.gameId != localResult.gameId) {
+        await _markOutboxStatus(
+          event,
+          'rejected',
+          'local_session_stage_or_game_mismatch',
         );
         return;
       }
