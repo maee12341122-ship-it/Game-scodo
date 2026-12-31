@@ -73,6 +73,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
         gameId: _engine.gameId,
         stageId: stageId,
         userId: _userId,
+      contentVersion: 2,
       );
       if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {

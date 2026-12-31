@@ -75,7 +75,8 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
     await sessions.save(
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
-      userId: userId, moveCount: s.moves,
+      userId: userId,
+      contentVersion: 2, moveCount: s.moves,
       completionAnswer: <String, Object?>{
         'finalVehicles': <String, List<int>>{
           'red': <int>[

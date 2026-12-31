@@ -78,7 +78,8 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
     await sessions.save(
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
-      userId: userId, moveCount: s.moves,
+      userId: userId,
+      contentVersion: 2, moveCount: s.moves,
       completionAnswer: <String, Object?>{
         'placements': <String, List<Object>>{
           for (final entry in s.placements.entries)

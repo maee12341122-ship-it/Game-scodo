@@ -80,7 +80,8 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
     await sessions.save(
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
-      userId: userId, moveCount: s.rotations,
+      userId: userId,
+      contentVersion: 2, moveCount: s.rotations,
       completionAnswer: <String, Object?>{
         'mirrors': s.mirrors.entries
             .map((entry) => <String, Object>{
