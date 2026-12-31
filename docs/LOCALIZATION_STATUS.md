@@ -1,9 +1,9 @@
-# Arabic and English UI status
+# Arabic and English localization status
 
-The application now stores the selected app language locally as an app preference. Arabic and English are the supported language codes. The selected locale drives MaterialApp directionality and the language-aware labels in the game library, settings screen, and stage map.
+The app language preference is stored locally and controls MaterialApp locale and text direction. Arabic and English are supported. The settings screen and stage map labels are translated. The language preference is currently device-local and is not synchronized through the user_settings table.
 
-The stage map reads each published stage's difficulty from the current content version in Supabase and stores the returned stage-to-difficulty map in local settings. When network access is unavailable, it falls back to the last cached map. This prevents the stage map from guessing difficulty based only on the stage number, which would mislabel several current packs.
+All twelve gameplay screens now use the active locale for their visible game instructions, status messages, stage and difficulty labels, tooltips, actions, controls, counters, and Tangram piece names. The shared gameText helper selects Arabic or English from the current BuildContext locale. The test suite includes a widget test that switches the locale and verifies that game copy changes accordingly.
 
-The language preference is device-local at this stage; it is not synchronized through the user_settings table.
+Stage-map difficulty names are loaded from the current published content version in Supabase and cached locally. The stage map uses the authenticated user's own progress row under the existing self-only RLS policy, or the device-local guest progress when no user is signed in. Authenticated progress caches are scoped by user ID and game ID; guest progress is never used as a fallback for an authenticated account.
 
-Important limitation: the twelve gameplay screens still contain many Arabic-only status messages, instructions, controls, and accessibility labels. Therefore, this change enables language selection and translates the settings and stage-map surfaces, but it does not complete end-to-end English localization. The remaining gameplay text needs a separate localization pass with widget tests for each engine.
+The translation pass covers UI copy in all 12 games. It does not change puzzle rules, generated content, solutions, progression records, or Supabase schema. Full editorial review of game instructions and visual QA in native Android/iOS devices are still required before commercial release.

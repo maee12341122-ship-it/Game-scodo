@@ -10,6 +10,7 @@ import '../content/skyscrapers_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/skyscrapers_engine.dart';
 import 'game_hint_action.dart';
+import 'game_text.dart';
 
 class SkyscrapersPage extends StatefulWidget {
   const SkyscrapersPage({super.key, this.stageNumber = 1});
@@ -35,7 +36,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
   int? _selectedColumn;
   bool _restoring = true;
   bool _switching = false;
-  String _status = 'املأ اللوحة من 1 إلى 4، مع مراعاة أعداد المباني الظاهرة من كل جهة.';
+  String _status = '';
 
   SkyscrapersPuzzle get _puzzle => _stage.puzzle;
   String get _stageId => _stage.stageId;
@@ -58,11 +59,11 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
   }
 
   String _difficultyLabel(String difficulty) => switch (difficulty) {
-        'beginner' => 'مبتدئ',
-        'easy' => 'سهل',
-        'medium' => 'متوسط',
-        'advanced' => 'متقدم',
-        'expert' => 'خبير',
+        'beginner' => gameText(context, 'مبتدئ', 'Beginner'),
+        'easy' => gameText(context, 'سهل', 'Easy'),
+        'medium' => gameText(context, 'متوسط', 'Medium'),
+        'advanced' => gameText(context, 'متقدم', 'Advanced'),
+        'expert' => gameText(context, 'خبير', 'Expert'),
         _ => difficulty,
       };
 
@@ -93,15 +94,15 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
       setState(() {
         _restoring = false;
         _status = _engine.validate(_session).isComplete
-            ? 'تم استعادة مرحلة مكتملة.'
-            : 'تم استعادة تقدمك المحلي.';
+            ? gameText(context, 'تم استعادة مرحلة مكتملة.', 'Completed stage restored.')
+            : gameText(context, 'تم استعادة تقدمك المحلي.', 'Your local progress was restored.');
       });
     } catch (error, stackTrace) {
       debugPrint('Skyscrapers restore failed: $error\n$stackTrace');
       if (mounted && _stage.stageId == stageId) {
         setState(() {
           _restoring = false;
-          _status = 'بدأت مرحلة محلية جديدة.';
+          _status = gameText(context, 'بدأت مرحلة محلية جديدة.', 'A new local stage was started.');
         });
       }
     }
@@ -132,7 +133,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
       debugPrint('Skyscrapers save failed: $error\n$stackTrace');
-      if (mounted) setState(() => _status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => _status = gameText(context, gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'), 'Could not save progress on this device.'));
     }));
   }
 
@@ -150,12 +151,12 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
         _session = _engine.createSession(_puzzle);
         _selectedRow = null;
         _selectedColumn = null;
-        _status = 'يتم تحميل المرحلة $number…';
+        _status = gameText(context, 'يتم تحميل المرحلة $number…', 'Loading stage $number…');
       });
       await _restore();
     } catch (error, stackTrace) {
       debugPrint('Skyscrapers stage switch failed: $error\n$stackTrace');
-      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر الانتقال إلى المرحلة.', 'Could not move to that stage.'));
     } finally {
       if (mounted) setState(() => _switching = false);
     }
@@ -166,7 +167,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
       return;
     }
     if (_selectedRow == null || _selectedColumn == null) {
-      setState(() => _status = 'اختر خلية غير ثابتة أولاً.');
+      setState(() => _status = gameText(context, 'اختر خلية غير ثابتة أولاً.', 'Select an editable cell first.'));
       return;
     }
     final result = _engine.applyMove(
@@ -177,9 +178,9 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
     setState(() {
       _status = result.accepted
           ? (validation.isComplete
-              ? 'ممتاز! اكتشفت ترتيب المباني في المرحلة ${_stage.stageNumber}.'
-              : 'تم حفظ الحركة.')
-          : 'الرقم يسبب تعارضاً في الصف أو العمود أو في أرقام الرؤية.';
+              ? gameText(context, 'ممتاز! اكتشفت ترتيب المباني في المرحلة ${_stage.stageNumber}.', 'Great! You found the building arrangement in stage ${_stage.stageNumber}.')
+              : gameText(context, 'تم حفظ الحركة.', 'Move saved.'))
+          : gameText(context, 'الرقم يسبب تعارضاً في الصف أو العمود أو في أرقام الرؤية.', 'That number conflicts with a row, column, or visibility clue.');
     });
     _persistQuietly();
   }
@@ -191,7 +192,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
       _sessionId = const Uuid().v4();
       _selectedRow = null;
       _selectedColumn = null;
-      _status = 'أعيدت المرحلة.';
+      _status = gameText(context, gameText(context, gameText(context, 'أعيدت المرحلة.', 'Stage reset.'), 'Stage reset.'), 'Stage reset.');
     });
     _persistQuietly();
   }
@@ -221,7 +222,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
         actions: [
           GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
-            tooltip: 'المرحلة السابقة',
+            tooltip: gameText(context, 'المرحلة السابقة', 'Previous stage'),
             onPressed: _switching || _stageIndex == 0
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber - 1)),
@@ -234,7 +235,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
             ),
           ),
           IconButton(
-            tooltip: 'المرحلة التالية',
+            tooltip: gameText(context, 'المرحلة التالية', 'Next stage'),
             onPressed: _switching || _stageIndex == _stages.length - 1
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber + 1)),
@@ -243,7 +244,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
           IconButton(
             onPressed: _switching ? null : _restart,
             icon: const Icon(Icons.restart_alt),
-            tooltip: 'إعادة',
+            tooltip: gameText(context, 'إعادة', 'Reset'),
           ),
         ],
       ),
@@ -258,14 +259,14 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('المرحلة ${_stage.stageNumber}'),
+                    Text(gameText(context, 'المرحلة ${_stage.stageNumber}', 'Stage ${_stage.stageNumber}')),
                     Chip(label: Text(_difficultyLabel(_stage.difficulty))),
-                    Text('${_stage.givenCount} أرقام ثابتة'),
+                    Text(gameText(context, '${_stage.givenCount} أرقام ثابتة', '${_stage.givenCount} fixed numbers')),
                   ],
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'الأرقام من 1 إلى 4 دون تكرار. الرقم على الحافة يحدد عدد المباني المرئية من ذلك الاتجاه.',
+                  gameText(context, 'الأرقام من 1 إلى 4 دون تكرار. الرقم على الحافة يحدد عدد المباني المرئية من ذلك الاتجاه.', 'Use numbers 1–4 without repeats. The number on an edge tells how many buildings are visible from that direction.'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 14),
@@ -403,7 +404,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(_status, textAlign: TextAlign.center),
+                Text(_status.isEmpty ? gameText(context, 'املأ اللوحة من 1 إلى 4، مع مراعاة أعداد المباني الظاهرة من كل جهة.', 'Fill the board with 1–4, observing the number of buildings visible from each side.') : _status, textAlign: TextAlign.center),
                 if (_restoring || _switching) ...[
                   const SizedBox(height: 10),
                   const CircularProgressIndicator(),
@@ -417,7 +418,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
                               _switchStage(_stage.stageNumber + 1),
                             ),
                     icon: const Icon(Icons.arrow_forward),
-                    label: const Text('المرحلة التالية'),
+                    label: Text(gameText(context, 'المرحلة التالية', 'Next stage')),
                   ),
                 ],
               ],
