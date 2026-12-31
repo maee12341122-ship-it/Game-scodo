@@ -93,6 +93,7 @@ class _SokobanPageState extends State<SokobanPage>
         gameId: _engine.gameId,
         stageId: _stageId,
         userId: _userId,
+      stageNumber: widget.stageNumber,
       );
       if (!mounted) return;
       if (saved != null) {

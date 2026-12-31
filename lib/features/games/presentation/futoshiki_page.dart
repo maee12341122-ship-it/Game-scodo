@@ -70,6 +70,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
         gameId: _engine.gameId,
         stageId: stageId,
         userId: _userId,
+      stageNumber: widget.stageNumber,
       );
       if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {

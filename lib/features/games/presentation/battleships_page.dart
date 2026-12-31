@@ -76,6 +76,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId,
+      stageNumber: widget.stageNumber,
       contentVersion: 2, moveCount: s.moves,
       completionAnswer: s.placements.values
           .map((placement) => <String, Object>{

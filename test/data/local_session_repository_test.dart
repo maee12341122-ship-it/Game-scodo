@@ -130,4 +130,43 @@ void main() {
     expect(event.syncStatus, 'pending');
   });
 
+  test('guest progress advances from the actual completed stage without regressing', () async {
+    const answer = <String, Object?>{'board': <int>[1, 2, 3, 4]};
+
+    await sessions.save(
+      sessionId: 'guest-stage-250',
+      gameId: 'sudoku',
+      stageId: 'sudoku.generated.250',
+      state: 'completed',
+      stageNumber: 250,
+      snapshot: const <String, Object?>{'board': <int>[1, 2, 3, 4]},
+      moveCount: 9,
+      completionAnswer: answer,
+    );
+
+    var progress = await (database.select(database.localGameProgress)
+          ..where((row) => row.gameId.equals('sudoku')))
+        .getSingle();
+    expect(progress.currentStageNumber, 251);
+    expect(progress.completedStages, 1);
+
+    await sessions.save(
+      sessionId: 'guest-stage-100',
+      gameId: 'sudoku',
+      stageId: 'sudoku.generated.100',
+      state: 'completed',
+      stageNumber: 100,
+      snapshot: const <String, Object?>{'board': <int>[1, 2, 3, 4]},
+      moveCount: 7,
+      completionAnswer: answer,
+    );
+
+    progress = await (database.select(database.localGameProgress)
+          ..where((row) => row.gameId.equals('sudoku')))
+        .getSingle();
+    expect(progress.currentStageNumber, 251);
+    expect(progress.completedStages, 2);
+    expect(progress.totalStars, 2);
+  });
+
 }
