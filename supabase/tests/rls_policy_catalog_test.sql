@@ -162,8 +162,32 @@ begin
     'anon',
     'private.backfill_friend_challenge_on_acceptance()',
     'EXECUTE'
+  ) or has_function_privilege(
+    'authenticated',
+    'private.process_friend_challenge_result()',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'anon',
+    'private.process_friend_challenge_result()',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'authenticated',
+    'private.backfill_friend_challenge_results(uuid)',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'anon',
+    'private.backfill_friend_challenge_results(uuid)',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'authenticated',
+    'private.enqueue_in_app_notification(uuid,text,text,text,text,text,jsonb,text)',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'anon',
+    'private.enqueue_in_app_notification(uuid,text,text,text,text,text,jsonb,text)',
+    'EXECUTE'
   ) then
-    raise exception 'API roles can directly execute private friend challenge trigger functions';
+    raise exception 'API roles can directly execute private friend challenge or notification functions';
   end if;
 
   if has_table_privilege('authenticated', 'public.challenge_results', 'INSERT')
@@ -181,8 +205,36 @@ begin
     select 1 from pg_trigger
     where tgname='after_friend_challenge_participant_acceptance'
       and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_friend_challenge_invitation_notification'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_friend_challenge_acceptance_notification'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_friend_challenge_completion_notification'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_friend_request_created_notification'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_friend_request_response_notification'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_daily_challenge_completed_notification'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_achievement_unlocked_notification'
+      and not tgisinternal
   ) then
-    raise exception 'Verified friend challenge result triggers are missing';
+    raise exception 'A social/daily/achievement notification or verified challenge trigger is missing';
   end if;
 end
 $$;

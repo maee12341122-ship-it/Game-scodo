@@ -59,6 +59,9 @@ class _SocialPageState extends State<SocialPage> {
     if (mounted) setState(() { loading = true; message = null; });
     try {
       final client = Supabase.instance.client;
+      // Make the daily/weekly assignment available even when the player opens
+      // Social before ever visiting the profile dashboard.
+      await client.rpc<dynamic>('ensure_player_challenges');
       final results = await Future.wait<dynamic>([
         client.rpc<dynamic>('get_social_overview'),
         client.rpc<List<dynamic>>('get_leaderboard', params: {

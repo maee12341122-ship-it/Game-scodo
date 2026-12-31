@@ -434,6 +434,106 @@ begin
     raise exception 'Friend challenge completion notifications were not delivered to both players';
   end if;
 
+  -- A first-correct challenge must close as soon as the first accepted
+  -- participant submits a server-verified answer.
+  select s.stage_id into v_challenge_stage_id
+  from public.game_stage_catalog s
+  join public.game_content_versions cv
+    on cv.game_id = s.game_id
+   and cv.content_version = s.content_version
+   and cv.is_current
+  where s.game_id = 'sudoku'
+    and s.stage_number > (
+      select stage_number
+      from public.game_stage_catalog
+      where stage_id = v_challenge_stage_id
+    )
+    and s.validation_status = 'published'
+    and not exists (
+      select 1 from public.stage_results sr
+      where sr.stage_id = s.stage_id
+        and sr.user_id in (v_user_a, v_user_b)
+        and sr.verified is true
+    )
+    and not exists (
+      select 1
+      from public.friend_challenges fc
+      join public.challenge_participants cp
+        on cp.challenge_id = fc.challenge_id
+      where fc.stage_id = s.stage_id
+        and fc.status in ('pending', 'accepted', 'in_progress')
+        and cp.user_id in (v_user_a, v_user_b)
+    )
+  order by s.stage_number
+  limit 1;
+
+  if v_challenge_stage_id is null then
+    raise exception 'No second uncompleted Sudoku stage exists for first-correct challenge';
+  end if;
+
+  select k.answer_payload into v_challenge_answer
+  from private.stage_answer_keys k
+  join public.game_stage_catalog s
+    on s.stage_id = k.stage_id
+   and s.content_version = k.content_version
+  where k.stage_id = v_challenge_stage_id
+    and s.validation_status = 'published';
+
+  v_challenge := public.create_friend_challenge(
+    v_user_b,
+    'sudoku',
+    v_challenge_stage_id,
+    'first_correct',
+    now() + interval '1 day'
+  );
+
+  perform set_config('request.jwt.claim.sub', v_user_b::text, true);
+  v_equipped := public.respond_friend_challenge(v_challenge, true);
+  if coalesce((v_equipped ->> 'status') = 'accepted', false) is not true then
+    raise exception 'First-correct invitation was not accepted: %', v_equipped;
+  end if;
+
+  perform set_config('request.jwt.claim.sub', v_user_a::text, true);
+  v_stage_result := public.complete_verified_stage(
+    v_challenge_stage_id,
+    v_challenge_answer,
+    gen_random_uuid(),
+    null,
+    30,
+    7,
+    0,
+    0
+  );
+  if coalesce((v_stage_result ->> 'success')::boolean, false) is not true then
+    raise exception 'First-correct result was not verified: %', v_stage_result;
+  end if;
+
+  if (select status from public.friend_challenges where challenge_id = v_challenge)
+       <> 'completed' then
+    raise exception 'First-correct challenge did not close at the first verified result';
+  end if;
+  if (select count(*) from public.challenge_results
+      where challenge_id = v_challenge and verified is true) <> 1 then
+    raise exception 'First-correct challenge should contain exactly one result';
+  end if;
+
+  v_social_overview := public.get_social_overview();
+  select (challenge ->> 'winner_user_id')::uuid into v_challenge_winner
+  from jsonb_array_elements(v_social_overview -> 'challenges') challenge
+  where challenge ->> 'challenge_id' = v_challenge::text;
+  if v_challenge_winner is distinct from v_user_a then
+    raise exception 'First-correct winner was not the first verified participant';
+  end if;
+
+  select count(*) into v_notification_count
+  from public.in_app_notifications
+  where user_id in (v_user_a, v_user_b)
+    and notification_type = 'friend_challenge_completed'
+    and payload ->> 'challenge_id' = v_challenge::text;
+  if v_notification_count <> 2 then
+    raise exception 'First-correct completion notifications were not sent to both participants';
+  end if;
+
   perform public.block_user(v_user_b);
   if exists (
     select 1 from public.friendships

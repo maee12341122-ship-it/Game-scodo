@@ -81,4 +81,48 @@ void main() {
     expect(current.requestState, 'rejected');
     expect(jsonDecode(current.resultJson!)['error'], 'insufficient_funds');
   });
+  test('foreground purchase reserves a stable outbox id before the RPC', () async {
+    final first = await queue.enqueueImmediateIfNew(
+      userId: 'account-a',
+      itemId: 'moon_companion',
+      category: 'companion',
+    );
+    final duplicate = await queue.enqueueImmediateIfNew(
+      userId: 'account-a',
+      itemId: 'moon_companion',
+      category: 'companion',
+    );
+
+    expect(first, isNotNull);
+    expect(duplicate, isNull);
+    final event = await (database.select(database.syncOutbox)
+          ..where((row) => row.operationId.equals(first!.purchaseRequestId)))
+        .getSingle();
+    expect(event.syncStatus, 'syncing');
+    expect(event.operationId, first.purchaseRequestId);
+    expect(event.operationType, 'purchase_cosmetic');
+  });
+
+  test('foreground purchase can return to pending for idempotent retry', () async {
+    final request = await queue.enqueueImmediateIfNew(
+      userId: 'account-a',
+      itemId: 'nebula_hat',
+      category: 'hat',
+    );
+    expect(request, isNotNull);
+
+    await queue.setOutboxStatus(
+      requestId: request!.purchaseRequestId,
+      status: 'pending',
+      error: 'network_timeout_after_server_commit',
+    );
+
+    final event = await (database.select(database.syncOutbox)
+          ..where((row) => row.operationId.equals(request.purchaseRequestId)))
+        .getSingle();
+    expect(event.syncStatus, 'pending');
+    expect(event.lastError, 'network_timeout_after_server_commit');
+    expect(event.nextAttemptAt, isNull);
+  });
+
 }

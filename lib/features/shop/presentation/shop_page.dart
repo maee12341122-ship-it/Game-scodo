@@ -192,6 +192,10 @@ class _ShopPageState extends State<ShopPage> {
     if (!signedIn || busy) return;
     final itemId = item['item_id'].toString();
     final category = item['category']?.toString() ?? '';
+    final client = Supabase.instance.client;
+    final queue = LocalPurchaseQueue(AppBootstrap.database);
+    final currentUserId = client.auth.currentUser!.id;
+
     setState(() {
       busy = true;
       message = null;
@@ -201,8 +205,8 @@ class _ShopPageState extends State<ShopPage> {
     try {
       final online = await probe.isInternetReachable();
       if (!online) {
-        final request = await LocalPurchaseQueue(AppBootstrap.database).enqueue(
-          userId: Supabase.instance.client.auth.currentUser!.id,
+        final request = await queue.enqueue(
+          userId: currentUserId,
           itemId: itemId,
           category: category,
         );
@@ -213,33 +217,141 @@ class _ShopPageState extends State<ShopPage> {
                 'حُفظ طلب الشراء على الجهاز. لن تُمنح الملكية أو تُخصم العملات إلا بعد تحقق الخادم عند عودة الاتصال.';
           });
         }
-        debugPrint('MIND ORBIT queued offline purchase: ${request.purchaseRequestId}');
+        debugPrint(
+          'MIND ORBIT queued offline purchase: ${request.purchaseRequestId}',
+        );
         return;
       }
 
-      final result = await Supabase.instance.client.rpc<dynamic>(
-        'purchase_cosmetic',
-        params: <String, Object?>{
-          'p_item_id': itemId,
-          'p_idempotency_key': const Uuid().v4(),
-        },
+      // Persist the idempotency key before making the RPC and reserve its
+      // outbox row so the background worker cannot race this foreground call.
+      final request = await queue.enqueueImmediateIfNew(
+        userId: currentUserId,
+        itemId: itemId,
+        category: category,
       );
-      if (result is! Map || result['success'] != true) {
-        throw StateError('Purchase was not accepted.');
+      if (request == null) {
+        if (mounted) {
+          setState(() {
+            pendingItems.add(itemId);
+            message =
+                'يوجد طلب شراء سابق قيد التحقق. سيُحدّث المخزون عند وصول تأكيد الخادم.';
+          });
+        }
+        return;
       }
 
-      // Refresh ownership and balance as soon as the purchase transaction is
-      // confirmed. Equipment is a separate action and cannot undo the debit.
+      Map<String, dynamic> receipt;
+      try {
+        final response = await client.rpc<dynamic>(
+          'purchase_cosmetic',
+          params: <String, Object?>{
+            'p_item_id': itemId,
+            'p_idempotency_key': request.purchaseRequestId,
+          },
+        );
+        if (response is! Map || response['success'] != true) {
+          final rejection = response is Map
+              ? (response['error']?.toString() ?? 'purchase_rejected')
+              : 'invalid_purchase_response';
+          await queue.setStatus(
+            requestId: request.purchaseRequestId,
+            status: 'rejected',
+            resultJson: jsonEncode(<String, Object?>{'error': rejection}),
+          );
+          await queue.setOutboxStatus(
+            requestId: request.purchaseRequestId,
+            status: 'rejected',
+            error: rejection,
+          );
+          if (mounted) {
+            setState(() => message =
+                'لم يُقبل الشراء. تحقق من الرصيد أو ملكية العنصر.');
+          }
+          return;
+        }
+        receipt = Map<String, dynamic>.from(response);
+      } on PostgrestException catch (error) {
+        const permanentCodes = <String>{
+          'P0001',
+          'P0002',
+          '22023',
+          '42501',
+          '23505',
+          '22003',
+        };
+        if (error.code != null && permanentCodes.contains(error.code)) {
+          await queue.setStatus(
+            requestId: request.purchaseRequestId,
+            status: 'rejected',
+            resultJson: jsonEncode(<String, Object?>{
+              'error': error.message,
+              'code': error.code,
+            }),
+          );
+          await queue.setOutboxStatus(
+            requestId: request.purchaseRequestId,
+            status: 'rejected',
+            error: error.message,
+          );
+          if (mounted) {
+            setState(() => message =
+                'لم يُقبل الشراء: تحقق من الرصيد أو من توفر العنصر.');
+          }
+        } else {
+          // The server may already have committed the purchase but the
+          // response was lost. Requeue with the SAME idempotency key.
+          await queue.setOutboxStatus(
+            requestId: request.purchaseRequestId,
+            status: 'pending',
+            error: error.message,
+          );
+          if (mounted) {
+            setState(() {
+              pendingItems.add(itemId);
+              message =
+                  'لم يصل تأكيد الشراء. أُعيد الطلب إلى قائمة المزامنة بنفس رقم العملية لتجنب الخصم المكرر.';
+            });
+          }
+        }
+        return;
+      } catch (error) {
+        await queue.setOutboxStatus(
+          requestId: request.purchaseRequestId,
+          status: 'pending',
+          error: error.toString(),
+        );
+        if (mounted) {
+          setState(() {
+            pendingItems.add(itemId);
+            message =
+                'انقطع الاتصال أثناء تأكيد الشراء. سيُعاد التحقق بنفس رقم العملية دون تكرار الخصم.';
+          });
+        }
+        return;
+      }
+
+      // Mark the server debit/inventory write as final before trying to equip.
+      await queue.setStatus(
+        requestId: request.purchaseRequestId,
+        status: 'confirmed',
+        resultJson: jsonEncode(receipt),
+      );
+      await queue.setOutboxStatus(
+        requestId: request.purchaseRequestId,
+        status: 'synced',
+      );
       await load();
+
       try {
         if (category == 'companion') {
           final companionId = itemId.replaceAll('_companion', '');
-          await Supabase.instance.client.rpc<dynamic>(
+          await client.rpc<dynamic>(
             'equip_companion',
             params: <String, Object?>{'p_companion_id': companionId},
           );
         } else {
-          await Supabase.instance.client.rpc<dynamic>(
+          await client.rpc<dynamic>(
             'equip_cosmetic',
             params: <String, Object?>{'p_item_id': itemId},
           );
@@ -252,15 +364,15 @@ class _ShopPageState extends State<ShopPage> {
           setState(() => message =
               'تم الشراء وحُفظت الملكية، لكن تعذر التجهيز الآن. استخدم زر «تجهيز» من المخزون.');
         }
-        debugPrint('MIND ORBIT item purchased but equipment failed: $equipError');
+        debugPrint(
+          'MIND ORBIT item purchased but equipment failed: $equipError',
+        );
       }
     } catch (error) {
       if (mounted) {
-        setState(() {
-          message = 'لم يكتمل الشراء. تحقق من الرصيد أو ملكية العنصر.';
-        });
+        setState(() => message = 'تعذر إنشاء طلب الشراء. حاول مرة أخرى.');
       }
-      debugPrint('MIND ORBIT purchase failed: $error');
+      debugPrint('MIND ORBIT purchase flow failed: $error');
     } finally {
       probe.close();
       if (mounted) setState(() => busy = false);
