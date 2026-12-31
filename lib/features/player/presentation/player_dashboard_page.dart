@@ -339,10 +339,21 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                     ]),
                   )),
                 if (signedIn) ...[
-                  FilledButton.tonalIcon(
-                    onPressed: () => context.go('/shop'),
-                    icon: const Icon(Icons.storefront_outlined),
-                    label: const Text('فتح المتجر'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: () => context.go('/shop'),
+                        icon: const Icon(Icons.storefront_outlined),
+                        label: const Text('فتح المتجر'),
+                      ),
+                      FilledButton.tonalIcon(
+                        onPressed: () => context.go('/social'),
+                        icon: const Icon(Icons.people_outline),
+                        label: const Text('الأصدقاء والتحديات'),
+                      ),
+                    ],
                   ),
                   heading('إحصاءات اللعب'),
                   GridView.count(

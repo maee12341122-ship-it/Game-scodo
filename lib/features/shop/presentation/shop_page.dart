@@ -120,14 +120,14 @@ class _ShopPageState extends State<ShopPage> {
     setState(() { busy = true; message = null; });
     try {
       if (item['category'] == 'companion') {
-        await Supabase.instance.client.rpc(
+        await Supabase.instance.client.rpc<dynamic>(
           'equip_companion',
           params: <String, Object?>{
             'p_companion_id': itemId.replaceAll('_companion', ''),
           },
         );
       } else {
-        await Supabase.instance.client.rpc(
+        await Supabase.instance.client.rpc<dynamic>(
           'equip_cosmetic',
           params: <String, Object?>{'p_item_id': itemId},
         );
