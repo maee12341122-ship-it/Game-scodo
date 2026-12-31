@@ -182,7 +182,7 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 8,
-                children: List.generate(9, (index) => SizedBox(width: 44, child: FilledButton.tonal(onPressed: () => enter(index + 1), child: Text((index + 1).toString()))),
+                children: List.generate(9, (index) => SizedBox(width: 44, child: FilledButton.tonal(onPressed: () => enter(index + 1), child: Text((index + 1).toString())))),
               ),
               TextButton(onPressed: () => enter(0), child: const Text('مسح الخلية')),
               const SizedBox(height: 10),
