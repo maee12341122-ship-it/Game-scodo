@@ -1,0 +1,340 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../core/bootstrap/app_bootstrap.dart';
+
+class NotificationsPage extends StatefulWidget {
+  const NotificationsPage({super.key});
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  bool loading = true;
+  bool savingPreferences = false;
+  String? message;
+  List<Map<String, dynamic>> notifications = [];
+  Map<String, dynamic> preferences = {
+    'in_app_enabled': true,
+    'friend_requests_enabled': true,
+    'challenge_updates_enabled': true,
+    'achievement_updates_enabled': true,
+  };
+
+  bool get signedIn => AppBootstrap.isSupabaseInitialized &&
+      Supabase.instance.client.auth.currentUser != null;
+  String get userId => Supabase.instance.client.auth.currentUser?.id ?? '';
+  bool get isArabic => Localizations.localeOf(context).languageCode == 'ar';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(load());
+  }
+
+  Future<void> load() async {
+    if (mounted) setState(() { loading = true; message = null; });
+    try {
+      if (!signedIn) {
+        final rows = await AppBootstrap.database
+            .select(AppBootstrap.database.localNotifications)
+            .get();
+        if (!mounted) return;
+        setState(() {
+          notifications = rows.map((row) => <String, dynamic>{
+            'notification_id': row.notificationId,
+            'notification_type': row.notificationType,
+            'title_ar': row.title,
+            'title_en': row.title,
+            'body_ar': row.body,
+            'body_en': row.body,
+            'read_at': row.isRead ? row.createdAt.toIso8601String() : null,
+            'created_at': row.createdAt.toIso8601String(),
+          }).toList()
+            ..sort((a, b) => b['created_at'].toString().compareTo(a['created_at'].toString()));
+          loading = false;
+        });
+        return;
+      }
+
+      final client = Supabase.instance.client;
+      final result = await Future.wait<dynamic>([
+        client.from('in_app_notifications')
+            .select('notification_id,notification_type,title_ar,title_en,body_ar,body_en,payload,read_at,created_at')
+            .eq('user_id', userId)
+            .order('created_at', ascending: false)
+            .limit(100),
+        client.from('notification_preferences')
+            .select()
+            .eq('user_id', userId)
+            .maybeSingle(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        notifications = (result[0] as List)
+            .map((row) => Map<String, dynamic>.from(row as Map))
+            .toList();
+        final saved = result[1] as Map?;
+        if (saved != null) preferences = Map<String, dynamic>.from(saved);
+        loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        loading = false;
+        message = 'تعذر تحميل الإشعارات. تحقق من الاتصال وحاول مجدداً.';
+      });
+    }
+  }
+
+  int get unreadCount =>
+      notifications.where((row) => row['read_at'] == null).length;
+
+  String titleOf(Map<String, dynamic> row) =>
+      (isArabic ? row['title_ar'] : row['title_en'])?.toString() ??
+      row['title_ar']?.toString() ?? 'إشعار';
+
+  String bodyOf(Map<String, dynamic> row) =>
+      (isArabic ? row['body_ar'] : row['body_en'])?.toString() ??
+      row['body_ar']?.toString() ?? '';
+
+  Future<void> markRead(String id) async {
+    if (id.isEmpty) return;
+    try {
+      final readAt = DateTime.now().toUtc().toIso8601String();
+      if (signedIn) {
+        await Supabase.instance.client
+            .from('in_app_notifications')
+            .update({'read_at': readAt})
+            .eq('notification_id', id)
+            .eq('user_id', userId);
+      } else {
+        await (AppBootstrap.database.update(AppBootstrap.database.localNotifications)
+              ..where((row) => row.notificationId.equals(id)))
+            .write(const LocalNotificationsCompanion(isRead: Value(true)));
+      }
+      if (!mounted) return;
+      setState(() {
+        final index = notifications.indexWhere(
+            (row) => row['notification_id']?.toString() == id);
+        if (index >= 0) {
+          notifications[index] = <String, dynamic>{
+            ...notifications[index],
+            'read_at': readAt,
+          };
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => message = 'تعذر تحديث حالة الإشعار.');
+    }
+  }
+
+  Future<void> markAllRead() async {
+    if (unreadCount == 0) return;
+    try {
+      final readAt = DateTime.now().toUtc().toIso8601String();
+      if (signedIn) {
+        await Supabase.instance.client
+            .from('in_app_notifications')
+            .update({'read_at': readAt})
+            .eq('user_id', userId)
+            .isFilter('read_at', null);
+      } else {
+        await (AppBootstrap.database.update(AppBootstrap.database.localNotifications)
+              ..where((row) => row.isRead.equals(false)))
+            .write(const LocalNotificationsCompanion(isRead: Value(true)));
+      }
+      if (!mounted) return;
+      setState(() {
+        notifications = notifications.map((row) => <String, dynamic>{
+          ...row,
+          'read_at': row['read_at'] ?? readAt,
+        }).toList();
+      });
+    } catch (_) {
+      if (mounted) setState(() => message = 'تعذر تحديد كل الإشعارات كمقروءة.');
+    }
+  }
+
+  Future<void> updatePreference(String key, bool value) async {
+    if (!signedIn || savingPreferences) return;
+    final before = Map<String, dynamic>.from(preferences);
+    setState(() {
+      savingPreferences = true;
+      preferences[key] = value;
+    });
+    try {
+      await Supabase.instance.client.from('notification_preferences').upsert(
+        <String, Object?>{
+          'user_id': userId,
+          'in_app_enabled': preferences['in_app_enabled'] ?? true,
+          'friend_requests_enabled': preferences['friend_requests_enabled'] ?? true,
+          'challenge_updates_enabled': preferences['challenge_updates_enabled'] ?? true,
+          'achievement_updates_enabled': preferences['achievement_updates_enabled'] ?? true,
+        },
+        onConflict: 'user_id',
+      );
+    } catch (_) {
+      if (mounted) setState(() {
+        preferences = before;
+        message = 'تعذر حفظ إعدادات الإشعارات.';
+      });
+    } finally {
+      if (mounted) setState(() => savingPreferences = false);
+    }
+  }
+
+  IconData iconFor(String type) {
+    if (type.contains('friend')) return Icons.people_outline;
+    if (type.contains('challenge')) return Icons.emoji_events_outlined;
+    if (type.contains('achievement')) return Icons.workspace_premium_outlined;
+    if (type.contains('reward')) return Icons.card_giftcard_outlined;
+    return Icons.notifications_none;
+  }
+
+  String formatTime(dynamic value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return year + '-' + month + '-' + day + '  ' + hour + ':' + minute;
+  }
+
+  Widget notificationCard(Map<String, dynamic> row) {
+    final id = row['notification_id']?.toString() ?? '';
+    final read = row['read_at'] != null;
+    final type = row['notification_type']?.toString() ?? '';
+    final time = formatTime(row['created_at']);
+
+    return Card(
+      child: InkWell(
+        onTap: read ? null : () => unawaited(markRead(id)),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                backgroundColor: read
+                    ? Theme.of(context).colorScheme.surfaceContainerHighest
+                    : Theme.of(context).colorScheme.primaryContainer,
+                child: Icon(iconFor(type)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titleOf(row),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: read ? FontWeight.normal : FontWeight.bold,
+                        )),
+                    if (bodyOf(row).isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(bodyOf(row)),
+                    ],
+                    if (time.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(time, style: Theme.of(context).textTheme.labelSmall),
+                    ],
+                  ],
+                ),
+              ),
+              if (!read)
+                IconButton(
+                  tooltip: 'تحديد كمقروء',
+                  onPressed: () => unawaited(markRead(id)),
+                  icon: const Icon(Icons.mark_email_read_outlined),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget preferenceSwitch(String key, String label) => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    value: preferences[key] == true,
+    onChanged: savingPreferences ? null : (value) => updatePreference(key, value),
+    title: Text(label),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('الإشعارات'),
+      actions: [
+        if (unreadCount > 0)
+          TextButton(
+            onPressed: () => unawaited(markAllRead()),
+            child: const Text('قراءة الكل'),
+          ),
+        IconButton(
+          onPressed: loading ? null : () => unawaited(load()),
+          icon: const Icon(Icons.refresh),
+          tooltip: 'تحديث',
+        ),
+      ],
+    ),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
+            onRefresh: load,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (message != null)
+                  Card(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(message!),
+                    ),
+                  ),
+                if (signedIn) ...[
+                  Text('تفضيلات الإشعارات',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  preferenceSwitch('in_app_enabled', 'إشعارات داخل التطبيق'),
+                  preferenceSwitch('friend_requests_enabled', 'طلبات الصداقة'),
+                  preferenceSwitch('challenge_updates_enabled', 'تحديثات التحديات'),
+                  preferenceSwitch('achievement_updates_enabled', 'الإنجازات والمكافآت'),
+                  const Divider(height: 24),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('الوارد',
+                          style: Theme.of(context).textTheme.titleLarge),
+                    ),
+                    Text('$unreadCount غير مقروء'),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (notifications.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(18),
+                      child: Text('لا توجد إشعارات حالياً.'),
+                    ),
+                  )
+                else
+                  ...notifications.map(notificationCard),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => context.go('/player'),
+                  child: const Text('العودة إلى ملف اللاعب'),
+                ),
+              ],
+            ),
+          ),
+  );
+}

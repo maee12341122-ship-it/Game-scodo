@@ -136,6 +136,21 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     }
   }
 
+
+  Future<void> signOut() async {
+    if (!signedIn || busy) return;
+    setState(() { busy = true; message = null; });
+    try {
+      await Supabase.instance.client.auth.signOut();
+      if (!mounted) return;
+      context.go('/account');
+    } catch (_) {
+      if (mounted) setState(() => message = 'تعذر تسجيل الخروج الآن.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> claimAchievement(String id) async {
     if (!signedIn || busy) return;
     setState(() { busy = true; message = null; });
@@ -260,15 +275,27 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         title: const Text('ملفي'),
         actions: [
           IconButton(
-            onPressed: loading ? null : load,
+            onPressed: () => context.go('/notifications'),
+            icon: const Icon(Icons.notifications_outlined),
+            tooltip: 'الإشعارات',
+          ),
+          IconButton(
+            onPressed: loading ? null : () => unawaited(load()),
             icon: const Icon(Icons.refresh),
             tooltip: 'تحديث',
           ),
-          IconButton(
-            onPressed: () => context.go('/account'),
-            icon: const Icon(Icons.manage_accounts_outlined),
-            tooltip: 'الحساب',
-          ),
+          if (signedIn)
+            IconButton(
+              onPressed: busy ? null : () => unawaited(signOut()),
+              icon: const Icon(Icons.logout),
+              tooltip: 'تسجيل الخروج',
+            )
+          else
+            IconButton(
+              onPressed: () => context.go('/account'),
+              icon: const Icon(Icons.manage_accounts_outlined),
+              tooltip: 'الحساب',
+            ),
         ],
       ),
       body: loading
