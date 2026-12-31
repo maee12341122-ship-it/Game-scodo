@@ -177,7 +177,7 @@ class KakuroEngine
       return MoveOutcome(accepted: false, session: session, message: 'move_out_of_range');
     }
     final cell = KakuroCell(move.row, move.column);
-    if (!session.puzzle.runsFor(cell).isNotEmpty) {
+    if (session.puzzle.runsFor(cell).isEmpty) {
       return MoveOutcome(accepted: false, session: session, message: 'not_a_white_cell');
     }
     if (!_validMove(session, cell, move.value)) {
@@ -191,7 +191,8 @@ class KakuroEngine
 
   @override
   ValidationOutcome validate(KakuroSession session) {
-    if (session.board.any((row) => row.any((value) => value == 0))) {
+    final whiteCells = session.puzzle.runs.expand((run) => run.cells).toSet();
+    if (whiteCells.any((cell) => session.board[cell.row][cell.column] == 0)) {
       return const ValidationOutcome(isValid: true, isComplete: false, message: 'incomplete');
     }
     for (final run in session.puzzle.runs) {

@@ -51,7 +51,7 @@ class RushHourEngine implements StatefulGameEngine<RushHourSession,RushHourPuzzl
   int? minimumMovesToExit(RushHourPuzzle p){
     final initial=createSession(p);if(initial.isComplete)return 0;
     final q=Queue<(Map<String,RushHourVehicle>,int)>()..add((initial.vehicles,0));
-    final seen={<String>{_key(p,initial.vehicles)}};
+    final seen=<String>{_key(p,initial.vehicles)};
     while(q.isNotEmpty){final (state,depth)=q.removeFirst();for(final template in p.vehicles){final current=state[template.id]!;
       for(final dir in [-1,1]){for(var d=1;;d++){final next=current.moved(dir*d);
         if(!p.inside(next)||state.entries.any((e)=>e.key!=current.id&&_overlap(next,e.value)))break;
