@@ -9,6 +9,7 @@ import 'features/games/presentation/game_library_page.dart';
 import 'features/games/presentation/memory_match_page.dart';
 import 'features/games/presentation/nonogram_page.dart';
 import 'features/games/presentation/sudoku_practice_page.dart';
+import 'features/games/presentation/sokoban_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,10 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'games/sudoku',
           builder: (context, state) => const SudokuPracticePage(),
+        ),
+        GoRoute(
+          path: 'games/sokoban',
+          builder: (context, state) => const SokobanPage(),
         ),
         GoRoute(
           path: 'games/nonogram',

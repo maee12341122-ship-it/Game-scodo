@@ -1,0 +1,355 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/bootstrap/app_bootstrap.dart';
+import '../data/local_session_repository.dart';
+import '../domain/sokoban_engine.dart';
+
+class SokobanPage extends StatefulWidget {
+  const SokobanPage({super.key});
+
+  @override
+  State<SokobanPage> createState() => _SokobanPageState();
+}
+
+class _SokobanPageState extends State<SokobanPage>
+    with WidgetsBindingObserver {
+  static const _stageId = 'sokoban.classic.demo';
+
+  late final SokobanEngine _engine;
+  late final SokobanStage _stage;
+  late final LocalSessionRepository _sessions;
+  late final String? _userId;
+  late SokobanSession _session;
+  late String _sessionId;
+  final List<SokobanSnapshot> _undoStack = <SokobanSnapshot>[];
+
+  bool _restoring = true;
+  String _status = 'ادفع الصندوق إلى الهدف. لا يمكنك سحبه للخلف.';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _engine = SokobanEngine();
+    _stage = SokobanStage(
+      width: 5,
+      height: 5,
+      playerStart: const GridPoint(1, 1),
+      walls: <GridPoint>{
+        for (var x = 0; x < 5; x++) GridPoint(x, 0),
+        for (var x = 0; x < 5; x++) GridPoint(x, 4),
+        for (var y = 0; y < 5; y++) GridPoint(0, y),
+        for (var y = 0; y < 5; y++) GridPoint(4, y),
+      },
+      crates: <GridPoint>{const GridPoint(2, 2)},
+      goals: <GridPoint>{const GridPoint(3, 2)},
+    );
+    _sessions = LocalSessionRepository(AppBootstrap.database);
+    _userId = AppBootstrap.isSupabaseInitialized
+        ? Supabase.instance.client.auth.currentUser?.id
+        : null;
+    _sessionId = const Uuid().v4();
+    _session = _engine.createSession(_stage);
+    unawaited(_restore());
+  }
+
+  Map<String, Object?> _snapshotMap(SokobanSnapshot snapshot) =>
+      <String, Object?>{
+        'player': <int>[snapshot.player.x, snapshot.player.y],
+        'crates': snapshot.crates
+            .map((point) => <int>[point.x, point.y])
+            .toList(),
+        'moves': snapshot.moves,
+        'pushes': snapshot.pushes,
+      };
+
+  SokobanSnapshot _snapshotFromMap(Map<String, dynamic> data) {
+    final player = (data['player'] as List<dynamic>).cast<int>();
+    final crates = (data['crates'] as List<dynamic>)
+        .map((entry) {
+          final values = (entry as List<dynamic>).cast<int>();
+          if (values.length != 2) {
+            throw const FormatException('Invalid Sokoban crate coordinate.');
+          }
+          return GridPoint(values[0], values[1]);
+        })
+        .toList();
+    if (player.length != 2) {
+      throw const FormatException('Invalid Sokoban player coordinate.');
+    }
+    return SokobanSnapshot(
+      stage: _stage,
+      player: GridPoint(player[0], player[1]),
+      crates: crates,
+      moves: data['moves'] as int,
+      pushes: data['pushes'] as int,
+    );
+  }
+
+  Future<void> _restore() async {
+    try {
+      final saved = await _sessions.latest(
+        gameId: _engine.gameId,
+        stageId: _stageId,
+        userId: _userId,
+      );
+      if (!mounted) return;
+      if (saved != null) {
+        final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;
+        _session = _engine.restoreSession(_snapshotFromMap(data));
+        _sessionId = saved.sessionId;
+        final undo = (data['undo'] as List<dynamic>? ?? <dynamic>[])
+            .cast<Map<String, dynamic>>()
+            .map(_snapshotFromMap);
+        _undoStack.addAll(undo);
+      }
+      setState(() {
+        _restoring = false;
+        _status = _session.isComplete
+            ? 'أحسنت! وصلت الصندوق إلى الهدف.'
+            : 'تم استعادة آخر وضع محفوظ.';
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Sokoban restore failed: $error\n$stackTrace');
+      if (mounted) {
+        setState(() {
+          _restoring = false;
+          _status = 'تعذر استعادة الوضع السابق؛ بدأت جلسة جديدة.';
+        });
+      }
+    }
+  }
+
+  Future<void> _persist() async {
+    final snapshot = _engine.saveSession(_session);
+    await _sessions.save(
+      sessionId: _sessionId,
+      gameId: _engine.gameId,
+      stageId: _stageId,
+      state: _session.isComplete ? 'completed' : 'in_progress',
+      userId: _userId,
+      moveCount: snapshot.moves,
+      snapshot: <String, Object?>{
+        ..._snapshotMap(snapshot),
+        'undo': _undoStack.map(_snapshotMap).toList(),
+      },
+    );
+  }
+
+  void _persistQuietly() {
+    unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
+      debugPrint('Sokoban save failed: $error\n$stackTrace');
+      if (mounted) setState(() => _status = 'تعذر حفظ المرحلة محلياً.');
+    }));
+  }
+
+  void _move(SokobanDirection direction) {
+    if (_restoring || _session.isComplete) return;
+    final before = _engine.saveSession(_session);
+    final result = _engine.applyMove(_session, direction);
+    if (!result.accepted) {
+      setState(() => _status = 'لا يمكن التحرك في هذا الاتجاه.');
+      return;
+    }
+    _undoStack.add(before);
+    final validation = _engine.validate(_session);
+    setState(() {
+      _status = validation.isComplete
+          ? 'ممتاز! أكملت المرحلة.'
+          : validation.message == 'deadlock_detected'
+              ? 'انتبه: الصندوق عالق في زاوية.'
+              : 'حركة محفوظة.';
+    });
+    _persistQuietly();
+  }
+
+  void _undo() {
+    if (_restoring || _undoStack.isEmpty) return;
+    setState(() {
+      _session = _engine.restoreSession(_undoStack.removeLast());
+      _status = 'تم التراجع عن الحركة الأخيرة.';
+    });
+    _persistQuietly();
+  }
+
+  void _restart() {
+    setState(() {
+      _session = _engine.createSession(_stage);
+      _sessionId = const Uuid().v4();
+      _undoStack.clear();
+      _status = 'أعيدت المرحلة.';
+    });
+    _persistQuietly();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _persistQuietly();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Widget _cell(GridPoint point) {
+    final isWall = _stage.walls.contains(point);
+    final isGoal = _stage.goals.contains(point);
+    final hasCrate = _session.crates.contains(point);
+    final isPlayer = _session.player == point;
+    final background = isWall
+        ? const Color(0xFF26334F)
+        : Theme.of(context).colorScheme.surfaceContainerHighest;
+
+    Widget? child;
+    if (isPlayer) {
+      child = const Icon(Icons.person, color: Colors.white, size: 28);
+    } else if (hasCrate) {
+      child = const Icon(Icons.inventory_2, color: Color(0xFFFFD166), size: 26);
+    } else if (isGoal) {
+      child = const Icon(Icons.star, color: Color(0xFFFFC857), size: 24);
+    } else if (isWall) {
+      child = const Icon(Icons.square, color: Colors.white24, size: 16);
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(7),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant,
+          width: 0.6,
+        ),
+      ),
+      child: Center(child: child),
+    );
+  }
+
+  Widget _directionButton(
+    IconData icon,
+    SokobanDirection direction,
+    String label,
+  ) =>
+      SizedBox(
+        width: 58,
+        height: 52,
+        child: FilledButton.tonal(
+          onPressed: _restoring || _session.isComplete
+              ? null
+              : () => _move(direction),
+          style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+          child: Icon(icon, semanticLabel: label),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Sokoban'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'تراجع',
+            onPressed: _undoStack.isEmpty ? null : _undo,
+            icon: const Icon(Icons.undo),
+          ),
+          IconButton(
+            tooltip: 'إعادة',
+            onPressed: _restoring ? null : _restart,
+            icon: const Icon(Icons.restart_alt),
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: <Widget>[
+                    _SokobanMetric(label: 'الحركات', value: '${_session.moves}'),
+                    _SokobanMetric(label: 'الدفع', value: '${_session.pushes}'),
+                    _SokobanMetric(label: 'الأهداف', value: '${_session.crates.where(_stage.goals.contains).length}/1'),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: GridView.builder(
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 5,
+                      mainAxisSpacing: 3,
+                      crossAxisSpacing: 3,
+                    ),
+                    itemCount: _stage.width * _stage.height,
+                    itemBuilder: (context, index) {
+                      final point = GridPoint(
+                        index % _stage.width,
+                        index ~/ _stage.width,
+                      );
+                      return _cell(point);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Column(
+                  children: <Widget>[
+                    _directionButton(Icons.keyboard_arrow_up, SokobanDirection.up, 'أعلى'),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        _directionButton(Icons.keyboard_arrow_left, SokobanDirection.left, 'يسار'),
+                        const SizedBox(width: 8),
+                        _directionButton(Icons.keyboard_arrow_down, SokobanDirection.down, 'أسفل'),
+                        const SizedBox(width: 8),
+                        _directionButton(Icons.keyboard_arrow_right, SokobanDirection.right, 'يمين'),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(_status, textAlign: TextAlign.center),
+                if (_restoring) ...<Widget>[
+                  const SizedBox(height: 10),
+                  const CircularProgressIndicator(),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SokobanMetric extends StatelessWidget {
+  const _SokobanMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: <Widget>[
+          Text(value, style: Theme.of(context).textTheme.titleLarge),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+}
