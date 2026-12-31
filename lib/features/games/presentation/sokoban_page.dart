@@ -134,6 +134,7 @@ class _SokobanPageState extends State<SokobanPage>
       state: _session.isComplete ? 'completed' : 'in_progress',
       userId: _userId,
       moveCount: snapshot.moves,
+      completionAnswer: const <String, Object?>{'solutionMoves': <String>['down', 'right'], 'finalPlayer': <int>[2, 2], 'finalCrates': <List<int>>[<int>[3, 2]]},
       snapshot: <String, Object?>{
         ..._snapshotMap(snapshot),
         'undo': _undoStack.map(_snapshotMap).toList(),

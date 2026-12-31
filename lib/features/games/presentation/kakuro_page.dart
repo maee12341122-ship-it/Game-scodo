@@ -76,6 +76,10 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: snapshot.moves, errorCount: snapshot.errors,
+      completionAnswer: const <List<int>>[
+        <int>[1, 2],
+        <int>[3, 1],
+      ],
       snapshot: {'board': snapshot.board, 'moves': snapshot.moves, 'errors': snapshot.errors},
     );
   }

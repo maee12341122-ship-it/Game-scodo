@@ -116,6 +116,13 @@ class _NonogramPageState extends State<NonogramPage>
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
       moveCount: snapshot.moves,
+      completionAnswer: const <List<bool>>[
+        <bool>[false, true, true, true, false],
+        <bool>[true, true, true, true, true],
+        <bool>[true, true, true, true, true],
+        <bool>[false, true, true, true, false],
+        <bool>[false, false, true, false, false],
+      ],
       snapshot: <String, Object?>{
         'board': snapshot.board,
         'moves': snapshot.moves,

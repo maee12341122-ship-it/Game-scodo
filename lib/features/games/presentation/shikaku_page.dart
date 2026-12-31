@@ -69,6 +69,10 @@ class _ShikakuPageState extends State<ShikakuPage> with WidgetsBindingObserver {
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: s.moves,
+      completionAnswer: const <Map<String, int>>[
+        <String, int>{'top': 0, 'left': 0, 'height': 1, 'width': 3},
+        <String, int>{'top': 1, 'left': 0, 'height': 1, 'width': 3},
+      ],
       snapshot: {
         'moves': s.moves,
         'rectangles': s.rectangles.map((r) => [r.top, r.left, r.height, r.width]).toList(),

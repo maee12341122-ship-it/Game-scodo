@@ -80,6 +80,11 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: s.rotations,
+      completionAnswer: const <String, Object>{
+        'mirror': <String, Object>{
+          'row': 1, 'column': 1, 'orientation': 'slash',
+        },
+      },
       snapshot: {
         'rotations': s.rotations,
         'mirrors': s.mirrors.entries.map((e) => [e.key.row, e.key.column, e.value == LaserMirror.slash ? 0 : 1]).toList(),

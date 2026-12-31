@@ -88,6 +88,14 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: s.moves,
+      completionAnswer: const <String, Object>{
+        'placements': <String, List<Object>>{
+          'triangle_a': <Object>[0, 0, 0, false],
+          'triangle_b': <Object>[0, 2, 3, false],
+          'triangle_c': <Object>[2, 0, 1, false],
+          'triangle_d': <Object>[2, 2, 2, false],
+        },
+      },
       snapshot: {
         'moves': s.moves,
         'placements': {

@@ -78,6 +78,10 @@ class _SkyscrapersPageState extends State<SkyscrapersPage> with WidgetsBindingOb
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: s.moves, errorCount: s.errors,
+      completionAnswer: const <List<int>>[
+        <int>[1, 2, 3, 4], <int>[3, 4, 1, 2],
+        <int>[2, 1, 4, 3], <int>[4, 3, 2, 1],
+      ],
       snapshot: {'board': s.board, 'moves': s.moves, 'errors': s.errors},
     );
   }

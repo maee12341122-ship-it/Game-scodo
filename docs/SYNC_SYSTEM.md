@@ -1,23 +1,26 @@
 # Sync and offline persistence
 
-## Local-first rules
-- Drift is initialized before Supabase.
-- Each Sudoku board update is saved locally.
-- The local write and outbox update occur in a single Drift transaction.
-- Pending snapshots for one unsynced session are coalesced instead of accumulating old snapshots.
-- Guest sessions have no cloud user binding and are deliberately not uploaded to whichever account may later sign in.
-- Guest-to-account merge must be an explicit conflict-aware operation; it is not yet implemented.
+## Local-first storage
+- Drift is initialized before Supabase so the game can open without internet.
+- Game sessions are written to the local database.
+- The session snapshot and outbox update are committed in one Drift transaction.
+- Repeated unsynced snapshots for the same session are coalesced.
+- Stage completion creates a local result record in the same transaction. For an authenticated account it also creates one idempotent completion outbox operation.
+- Guest sessions and results remain local. They are not uploaded to whichever account may later sign in; explicit guest-account merge is not implemented.
 
-## Online probing
-The sync manager checks the platform connectivity state and then performs an actual HTTP request against the configured Supabase Auth health route with a timeout. Wi-Fi or a cellular interface alone is not treated as proof of internet access.
+## Connectivity
+The sync worker checks the platform's connectivity state and then makes a real HTTP request to the configured Supabase Auth health endpoint with a timeout. A Wi-Fi/cellular interface by itself is not considered proof of internet access.
 
-## Current synchronization scope
-The first RPC, `sync_game_session`, accepts an authenticated player's snapshot only for a published stage/content version. Each operation carries a UUID idempotency key stored in `sync_receipts`. The RPC verifies session ownership and will not downgrade a completed cloud session to in-progress.
-
-Retries use capped exponential backoff. Failed operations remain on the device and become inspectable after the retry limit; they are not deleted. Sync is retried at app launch, connectivity changes, Auth changes and while the app is foregrounded.
+## Cloud synchronization
+- `sync_game_session` accepts a snapshot only for a published stage/content version, verifies session ownership and uses an operation UUID recorded in `sync_receipts`.
+- `complete_verified_stage` receives the completed stage answer and metrics. The server compares the submission with the private answer key, writes a verified result and grants baseline XP/coins once. A repeated stage completion does not grant another reward.
+- Completion outbox operations are marked verified/rejected locally after the server result is received.
+- Interrupted operations marked `syncing` are reset to `pending` on next start. Idempotency keys make retry safe after a response is lost.
+- Retry uses capped exponential backoff; after repeated failures an operation is retained in a `failed` state for inspection.
 
 ## Limitations
+- Current processors cover game-session snapshots and verified demo-stage completion only. Progress projections beyond the verified-stage SQL trigger, achievements/tasks, inventory, purchase receipts and other data types still need their own sync processors.
 - Background execution after app termination is not guaranteed on iOS or Web.
-- The current adapter handles game-session snapshots only.
-- Progress, achievement, task-event, inventory and purchase queues still require their own processors and conflict rules.
-- The sample Sudoku stage is the only published content stage at this time.
+- Guest-to-account merge and conflict resolution are not yet implemented.
+- Server answer checking is not full anti-cheat: the app does not yet submit a signed/verifiable move transcript for every game.
+- The current cloud library has one starter stage per game, not full stage packs.

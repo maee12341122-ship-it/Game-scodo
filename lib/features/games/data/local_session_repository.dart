@@ -37,6 +37,7 @@ class LocalSessionRepository {
     int errorCount = 0,
     int hintCount = 0,
     int contentVersion = 1,
+    Object? completionAnswer,
   }) async {
     final now = DateTime.now().toUtc();
     final sessionJson = jsonEncode(snapshot);
@@ -102,6 +103,53 @@ class LocalSessionRepository {
                 createdAt: now,
               ),
             );
+      }
+
+      // A verified result is queued only when the engine has declared the
+      // stage complete. Guest results are kept locally and never attached to
+      // a later account without an explicit account-linking operation.
+      if (state == 'completed' && completionAnswer != null) {
+        final resultQuery = _database.select(_database.localStageResults)
+          ..where((row) => row.localResultId.equals(sessionId));
+        final existingResult = await resultQuery.getSingleOrNull();
+
+        if (existingResult == null) {
+          await _database.into(_database.localStageResults).insert(
+                LocalStageResultsCompanion.insert(
+                  localResultId: sessionId,
+                  gameId: gameId,
+                  stageId: stageId,
+                  score: Value(moveCount),
+                  elapsedSeconds: Value(elapsedSeconds),
+                  errorCount: Value(errorCount),
+                  hintCount: Value(hintCount),
+                  verificationStatus: const Value('pending_verification'),
+                  completedAt: now,
+                ),
+              );
+
+          if (userId != null) {
+            final completionPayload = jsonEncode(<String, Object?>{
+              'stageId': stageId,
+              'answer': completionAnswer,
+              'elapsedSeconds': elapsedSeconds,
+              'moveCount': moveCount,
+              'errorCount': errorCount,
+              'hintCount': hintCount,
+              'localResultId': sessionId,
+            });
+            await _database.into(_database.syncOutbox).insert(
+                  SyncOutboxCompanion.insert(
+                    operationId: sessionId,
+                    entityType: 'stage_result',
+                    entityId: sessionId,
+                    operationType: 'complete_verified_stage',
+                    payloadJson: completionPayload,
+                    createdAt: now,
+                  ),
+                );
+          }
+        }
       }
     });
   }

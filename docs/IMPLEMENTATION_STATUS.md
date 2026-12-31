@@ -1,44 +1,50 @@
 # MIND ORBIT — current implementation status
 
-Last verified update: 2026-12-31
+Last repository update: 2026-12-31
 
-## Resources
+## Connected resources
 - GitHub: `maee12341122-ship-it/Game-scodo`, branch `main`.
-- Supabase: project `culfutvnfyouaibyphtu` (the previously selected Game scode project).
-- No replacement repositories or Supabase projects were created.
+- Supabase: project `culfutvnfyouaibyphtu` (Game scode).
+- The existing repository and Supabase project were reused. No paid service or replacement project was created.
 
-## Supabase — applied and inspected
-- Migrations 001–012 have been applied to the selected project.
-- 44 public application tables and 2 private validation tables are present after migration 010.
-- RLS is enabled on all 46 application tables.
-- Public RPCs are invoker wrappers; privileged implementations are under the private schema.
-- Supabase Advisor reports only the intentional INFO finding for the two private answer/validation tables, which have default-deny RLS and no API-role read policies.
-- Catalog seeds include 12 games, 6 companions, 6 shop items, 6 cosmetic items, 12 achievements, 10 badges and 6 task templates.
-- Four sample stages are published: 4x4 Sudoku, 5x5 Nonogram, three-pair Memory Match and one-crate Sokoban.
-- A structural SQL security test passed through the connected Supabase SQL tool.
+## Supabase — verified state
+- Migrations 001–017 have been applied successfully.
+- 12 game catalog entries, 12 current content packs and 12 published starter stages (one stage per game).
+- 12 private answer keys, 6 companion definitions, 6 shop entries, 6 cosmetic entries, 12 achievement definitions, 10 badges and 6 task templates.
+- RLS is enabled on all 46 application tables; 50 public policies are present.
+- Private answer/validation tables have default-deny RLS, with no API-role access.
+- No SECURITY DEFINER functions are exposed from the public API schema. Authenticated RPC entry points are invoker wrappers over private implementations.
+- Wallet and experience cannot be directly updated by client roles.
+- The structural SQL security assertions passed before the latest seed migrations; they should be rerun as part of final verification.
 
-## Flutter — implemented
-- Android Flutter project and Codemagic workflows for Debug APK, signed Release APK, AAB and Web.
-- GoRouter routes for library, account, Sudoku, Nonogram, Memory Match and Sokoban.
-- Four interactive game screens: Sudoku 4x4, Nonogram 5x5, Memory Match with timed mismatch hide, and Sokoban with directional movement/undo.
-- Twelve separate engine classes exist with unit-test files; the eight remaining engines are not yet connected to complete game UIs.
-- Drift local schema covers guest profiles, settings, progress, sessions, results, task events, achievements, inventory, pending purchases, sync outbox/conflicts, cached stage packs and local notifications.
-- A basic authenticated game-session sync worker probes actual network reachability, coalesces pending snapshots, uses operation IDs, retries with backoff and recovers interrupted sync operations.
-- Email sign-up, sign-in, password-recovery request and local guest entry UI are present.
-- UTC daily/weekly task assignment and verified-result task/achievement progress triggers are defined in PostgreSQL.
+## Flutter implementation
+- Android Flutter project, GoRouter, Arabic-first Material 3 shell, local Drift storage and Codemagic workflows for Debug APK, signed Release APK, AAB and Web.
+- All 12 game IDs have a dedicated demo screen and route: Sudoku, Nonogram, Memory Match, Sokoban, Futoshiki, Kakuro, Shikaku, Battleships, Skyscrapers, Rush Hour, Laser Lab and a four-triangle Tangram starter exercise.
+- Each game screen saves/restores a local session. Demo-stage engine tests cover the 12 stage solutions.
+- Drift schema includes guest profiles/settings, game progress/sessions, local stage results, task events, achievements, inventory, pending purchases, sync outbox/conflicts, cached stage packs and in-app notifications.
+- A schema-upgrade migration now creates the v2 tables and adds the new outbox/session columns to existing v1 databases.
+- The sync worker probes actual Supabase reachability, coalesces unsynced session snapshots, recovers interrupted outbox rows, and retries with capped exponential backoff.
+- Completed authenticated demo stages queue an idempotent answer submission. Supabase verifies the answer against the private key, then awards baseline XP/coins once and updates verified progress. Guests retain local results and are not silently linked to a future account.
+- Email/password sign-up, sign-in, password-recovery request and local guest entry screens are present.
+- Database logic includes player discovery, friend requests/blocking/challenges, leaderboard RPC, daily/weekly task assignment, verified task/achievement progress, badges and shop purchase RPCs.
 
-## Remaining before the requested product is complete
-- 6,000 unique, validated stages (currently only 4 sample stages are published).
-- Complete interactive boards and rules for the other 8 games, all advanced variants and all stage-selection screens.
-- Production stage generators, duplicate/uniqueness/difficulty pipeline for every game.
-- Full local-to-cloud guest account merge and conflict resolution.
-- Complete task progress coverage for every task type; streak and speed rules still need reliable activity/time models.
-- Verified purchase/refund flows, complete shop UI, equipping every cosmetic category and full companion artwork/animation assets.
-- Complete challenge submission/fair-result verification and full realtime/social/leaderboard/daily calendar UIs.
-- End-to-end external email delivery, native deep-link callbacks and password recovery verification.
-- Full offline/sync integration tests across all entities and device platforms.
-- Android/iOS/Web device runtime verification and iOS build.
-- A green latest Flutter CI run and actual Android APK/AAB build.
-- Persistent Android release keystore must be configured in Codemagic before signed Release APK/AAB workflows can succeed.
+## Latest quality-gate status
+- The latest completed analysis found no Dart analyzer issues.
+- The following test run exposed two engine defects: Laser Lab loop detection and Tangram overlap detection. Both have been fixed in the newest commit, and a fresh CI run is in progress.
+- Do not treat the latest CI as green until its tests, Web build and Android debug APK steps all complete successfully.
 
-Do not describe this foundation as a completed 6,000-stage production game. A published sample stage, an engine class, or a passing SQL migration is not proof of full product completion.
+## Still not production-complete
+- Only 12 starter stages are published, not the requested 6,000 validated stages.
+- Production-grade generation, uniqueness proof and difficulty calibration for 500 stages per game are not complete.
+- Game-specific interactive UI still needs visual polish, tutorials, level selection, full progression and broader content for each engine.
+- Advanced Sudoku variants and full solver/generator coverage are incomplete.
+- Guest-to-account merge and cross-device conflict resolution are not implemented.
+- Task types requiring streak or speed/time evidence are not fully supported.
+- Full cosmetics/companion artwork and animation assets are not yet present; catalog records alone are not artwork.
+- Full shop, friend, tournament, leaderboard, daily/weekly calendar and notification screens are incomplete.
+- More extensive server-side anti-cheat and authoritative multiplayer validation are needed; current completion proof checks the submitted stage answer, not a full move transcript.
+- Email confirmation, custom SMTP delivery and native password-recovery deep links need end-to-end verification.
+- iOS build and Android/iOS/Web device runtime tests remain.
+- Release-signed APK/AAB require a permanent Android keystore and credentials in Codemagic. No signed release artifact is claimed yet.
+
+A published demo level, an engine class, or an applied migration is not proof of the full production game.

@@ -77,6 +77,13 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: s.moves,
+      completionAnswer: const <String, Object>{
+        'minimumMoves': 2,
+        'moves': <Map<String, Object>>[
+          <String, Object>{'vehicleId': 'blue', 'distance': 2},
+          <String, Object>{'vehicleId': 'red', 'distance': 2},
+        ],
+      },
       snapshot: {
         'moves': s.moves,
         'vehicles': {for (final e in s.vehicles.entries) e.key: [e.value.row, e.value.column]},

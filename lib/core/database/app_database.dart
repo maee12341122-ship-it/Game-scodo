@@ -203,4 +203,28 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (Migrator migrator) async {
+          await migrator.createAll();
+        },
+        onUpgrade: (Migrator migrator, int from, int to) async {
+          if (from < 2) {
+            await migrator.addColumn(localGameSessions, localGameSessions.contentVersion);
+            await migrator.addColumn(syncOutbox, syncOutbox.lastError);
+            await migrator.addColumn(syncOutbox, syncOutbox.nextAttemptAt);
+            await migrator.createTable(localGuestProfiles);
+            await migrator.createTable(localUserSettings);
+            await migrator.createTable(localGameProgress);
+            await migrator.createTable(localStageResults);
+            await migrator.createTable(localTaskEvents);
+            await migrator.createTable(localAchievements);
+            await migrator.createTable(localInventory);
+            await migrator.createTable(localPendingPurchases);
+            await migrator.createTable(syncConflicts);
+            await migrator.createTable(localNotifications);
+          }
+        },
+      );
 }
