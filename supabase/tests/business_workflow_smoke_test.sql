@@ -160,6 +160,8 @@ begin
     raise exception 'Repeated daily challenge stage duplicated wallet rewards';
   end if;
 
+  v_balance_after := (select available_balance
+    from public.player_wallets where user_id=v_user_a);
   v_duplicate_result := public.complete_verified_stage(
     'sudoku.classic.4x4.demo',
     v_answer,
