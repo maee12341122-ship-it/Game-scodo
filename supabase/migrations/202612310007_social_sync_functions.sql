@@ -163,8 +163,9 @@ begin
   select p.id, p.username, p.friend_code, p.display_name,
          p.player_level, p.selected_companion_id
   from public.profiles p
+  left join public.user_settings us on us.user_id = p.id
   where p.id <> v_uid
-    and coalesce((p.privacy_settings ->> 'discoverable')::boolean, true)
+    and coalesce((us.privacy_settings ->> 'discoverable')::boolean, true)
     and (
       lower(p.username) like v_query || '%'
       or upper(p.friend_code) = upper(trim(p_query))
@@ -592,10 +593,11 @@ as $$
     coalesce(sum(gp.completed_stages),0)::bigint as stages_completed,
     coalesce(s.verified_wins,0) as verified_wins
   from public.profiles p
+  left join public.user_settings us on us.user_id = p.id
   left join public.player_statistics s on s.user_id = p.id
   left join public.user_game_progress gp
     on gp.user_id = p.id and (p_game_id is null or gp.game_id = p_game_id)
-  where coalesce((p.privacy_settings ->> 'leaderboard_visible')::boolean, true)
+  where coalesce((us.privacy_settings ->> 'leaderboard_visible')::boolean, true)
     and not exists (
       select 1 from public.blocked_users b
       where (b.blocker_user_id = auth.uid() and b.blocked_user_id = p.id)
