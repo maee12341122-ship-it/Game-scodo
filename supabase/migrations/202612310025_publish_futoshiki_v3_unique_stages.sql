@@ -5,7 +5,7 @@ set is_current=false
 where game_id='futoshiki';
 
 update public.game_stage_catalog
-set validation_status='rejected'
+set validation_status='retired'
 where game_id='futoshiki'
   and content_version=2
   and stage_id like 'futoshiki.classic.generated.%';
