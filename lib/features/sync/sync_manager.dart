@@ -199,7 +199,8 @@ class SyncManager {
       }
 
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
-      final sessionId = payload['sessionId']?.toString();
+      // Older v2 outbox rows used the session UUID as their result entity ID.
+      final sessionId = payload['sessionId']?.toString() ?? event.entityId;
       if (sessionId == null || sessionId.isEmpty) {
         await _markOutboxStatus(
           event,
