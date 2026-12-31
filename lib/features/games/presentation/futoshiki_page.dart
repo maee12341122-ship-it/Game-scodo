@@ -87,10 +87,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
       userId: userId,
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,
-      completionAnswer: const <List<int>>[
-        <int>[1, 2, 3, 4], <int>[3, 4, 1, 2],
-        <int>[2, 1, 4, 3], <int>[4, 3, 2, 1],
-      ],
+      completionAnswer: snapshot.board,
       snapshot: {'board': snapshot.board, 'moves': snapshot.moves, 'errors': snapshot.errors},
     );
   }

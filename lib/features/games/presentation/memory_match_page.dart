@@ -98,7 +98,10 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
       userId: _userId,
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,
-      completionAnswer: const <String, Object?>{'pairs': <String>['orbit', 'moon', 'star'], 'cardCount': 6, 'identityMultiplicity': 2},
+      completionAnswer: <String, Object?>{
+        'matchedIndices': snapshot.matched,
+        'cardCount': _session.stage.cards.length,
+      },
       snapshot: <String, Object?>{
         'visible': snapshot.visible,
         'matched': snapshot.matched,

@@ -80,10 +80,22 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: s.rotations,
-      completionAnswer: const <String, Object>{
-        'mirror': <String, Object>{
-          'row': 1, 'column': 1, 'orientation': 'slash',
-        },
+      completionAnswer: <String, Object?>{
+        'mirrors': s.mirrors.entries
+            .map((entry) => <String, Object>{
+                  'row': entry.key.row,
+                  'column': entry.key.column,
+                  'orientation': entry.value == LaserMirror.slash
+                      ? 'slash'
+                      : 'backslash',
+                })
+            .toList()
+          ..sort((a, b) {
+            final rowOrder = (a['row'] as int).compareTo(b['row'] as int);
+            return rowOrder != 0
+                ? rowOrder
+                : (a['column'] as int).compareTo(b['column'] as int);
+          }),
       },
       snapshot: {
         'rotations': s.rotations,

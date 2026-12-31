@@ -74,9 +74,16 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
       sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
       state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
       userId: userId, moveCount: s.moves,
-      completionAnswer: const <Map<String, Object>>[
-        <String, Object>{'shipIndex': 0, 'row': 0, 'column': 0, 'horizontal': true},
-      ],
+      completionAnswer: s.placements.values
+          .map((placement) => <String, Object>{
+                'shipIndex': placement.shipIndex,
+                'row': placement.start.row,
+                'column': placement.start.column,
+                'horizontal': placement.horizontal,
+              })
+          .toList()
+        ..sort((a, b) =>
+            (a['shipIndex'] as int).compareTo(b['shipIndex'] as int)),
       snapshot: {
         'moves': s.moves,
         'placements': s.placements.values.map((p) => [p.shipIndex, p.start.row, p.start.column, p.horizontal ? 1 : 0]).toList(),

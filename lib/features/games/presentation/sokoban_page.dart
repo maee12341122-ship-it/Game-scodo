@@ -134,7 +134,16 @@ class _SokobanPageState extends State<SokobanPage>
       state: _session.isComplete ? 'completed' : 'in_progress',
       userId: _userId,
       moveCount: snapshot.moves,
-      completionAnswer: const <String, Object?>{'solutionMoves': <String>['down', 'right'], 'finalPlayer': <int>[2, 2], 'finalCrates': <List<int>>[<int>[3, 2]]},
+      completionAnswer: <String, Object?>{
+        'finalPlayer': <int>[snapshot.player.x, snapshot.player.y],
+        'finalCrates': snapshot.crates
+            .map((point) => <int>[point.x, point.y])
+            .toList()
+          ..sort((a, b) {
+            final rowOrder = a[1].compareTo(b[1]);
+            return rowOrder != 0 ? rowOrder : a[0].compareTo(b[0]);
+          }),
+      },
       snapshot: <String, Object?>{
         ..._snapshotMap(snapshot),
         'undo': _undoStack.map(_snapshotMap).toList(),
