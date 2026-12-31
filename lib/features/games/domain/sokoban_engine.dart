@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'engine_contract.dart';
 
 class GridPoint {
@@ -173,9 +175,109 @@ class SokobanEngine
     );
   }
 
+  String _solverKey(GridPoint player, Set<GridPoint> crates, SokobanStage stage) {
+    final positions = crates
+        .map((point) => point.y * stage.width + point.x)
+        .toList()
+      ..sort();
+    return '${player.x},${player.y}|${positions.join(',')}';
+  }
+
+  bool _isDeadlocked(SokobanStage stage, GridPoint crate) {
+    if (stage.goals.contains(crate)) return false;
+    final wallUp = crate.y == 0 ||
+        stage.walls.contains(GridPoint(crate.x, crate.y - 1));
+    final wallDown = crate.y == stage.height - 1 ||
+        stage.walls.contains(GridPoint(crate.x, crate.y + 1));
+    final wallLeft = crate.x == 0 ||
+        stage.walls.contains(GridPoint(crate.x - 1, crate.y));
+    final wallRight = crate.x == stage.width - 1 ||
+        stage.walls.contains(GridPoint(crate.x + 1, crate.y));
+    return (wallUp || wallDown) && (wallLeft || wallRight);
+  }
+
+  SokobanDirection? _nextSolutionMove(SokobanSession session) {
+    if (session.isComplete) return null;
+    final stage = session.stage;
+    final queue = Queue<({GridPoint player, Set<GridPoint> crates, SokobanDirection? firstMove})>();
+    final initialCrates = Set<GridPoint>.from(session.crates);
+    queue.add((
+      player: session.player,
+      crates: initialCrates,
+      firstMove: null,
+    ));
+    final visited = <String>{_solverKey(session.player, initialCrates, stage)};
+    const directions = <SokobanDirection>[
+      SokobanDirection.up,
+      SokobanDirection.right,
+      SokobanDirection.down,
+      SokobanDirection.left,
+    ];
+    const maxVisitedStates = 50000;
+
+    while (queue.isNotEmpty && visited.length <= maxVisitedStates) {
+      final current = queue.removeFirst();
+      for (final direction in directions) {
+        final nextPlayer = _offset(current.player, direction);
+        if (!_inside(stage, nextPlayer) || stage.walls.contains(nextPlayer)) {
+          continue;
+        }
+
+        final nextCrates = Set<GridPoint>.from(current.crates);
+        if (nextCrates.remove(nextPlayer)) {
+          final nextCrate = _offset(nextPlayer, direction);
+          if (!_inside(stage, nextCrate) ||
+              stage.walls.contains(nextCrate) ||
+              nextCrates.contains(nextCrate) ||
+              _isDeadlocked(stage, nextCrate)) {
+            continue;
+          }
+          nextCrates.add(nextCrate);
+        }
+
+        final firstMove = current.firstMove ?? direction;
+        if (nextCrates.length == stage.goals.length &&
+            nextCrates.every(stage.goals.contains)) {
+          return firstMove;
+        }
+
+        final key = _solverKey(nextPlayer, nextCrates, stage);
+        if (visited.add(key)) {
+          queue.add((
+            player: nextPlayer,
+            crates: nextCrates,
+            firstMove: firstMove,
+          ));
+        }
+      }
+    }
+    return null;
+  }
+
   @override
-  HintOutcome generateHint(SokobanSession session, HintLevel level) =>
-      const HintOutcome(available: false, message: 'sokoban_hint_requires_search_solver');
+  HintOutcome generateHint(SokobanSession session, HintLevel level) {
+    final move = _nextSolutionMove(session);
+    if (move == null) {
+      return const HintOutcome(
+        available: false,
+        message: 'sokoban_no_solution_found',
+      );
+    }
+    final label = switch (move) {
+      SokobanDirection.up => 'أعلى',
+      SokobanDirection.down => 'أسفل',
+      SokobanDirection.left => 'يسار',
+      SokobanDirection.right => 'يمين',
+    };
+    final target = _offset(session.player, move);
+    return HintOutcome(
+      available: true,
+      message: 'sokoban_next_move',
+      row: target.y,
+      column: target.x,
+      detail: 'الحركة المقترحة: تحرّك $label. هذا أول تحرك في مسار حل تم التحقق منه.',
+    );
+  }
 
   @override
   SokobanSnapshot saveSession(SokobanSession session) => SokobanSnapshot(

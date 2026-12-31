@@ -24,6 +24,33 @@ void main() {
     expect(engine.finish(session).completed, isTrue);
   });
 
+  test('generates a verified first move for Sokoban hints', () {
+    final stage = SokobanStage(
+      width: 5,
+      height: 3,
+      playerStart: const GridPoint(1, 1),
+      walls: <GridPoint>{
+        for (var x = 0; x < 5; x++) ...<GridPoint>{
+          GridPoint(x, 0),
+          GridPoint(x, 2),
+        },
+      },
+      crates: <GridPoint>{const GridPoint(2, 1)},
+      goals: <GridPoint>{const GridPoint(3, 1)},
+    );
+    final engine = SokobanEngine();
+    final session = engine.createSession(stage);
+    final hint = engine.generateHint(session, HintLevel.direction);
+
+    expect(hint.available, isTrue);
+    expect(hint.message, 'sokoban_next_move');
+    expect(hint.detail, contains('يمين'));
+    expect(hint.row, 1);
+    expect(hint.column, 2);
+    expect(engine.applyMove(session, SokobanDirection.right).accepted, isTrue);
+    expect(session.isComplete, isTrue);
+  });
+
   test('blocks pushing a crate into a wall', () {
     final stage = SokobanStage(
       width: 5,

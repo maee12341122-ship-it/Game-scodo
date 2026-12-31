@@ -38,6 +38,7 @@ class HintOutcome {
   final int? row;
   final int? column;
   final int? value;
+  final String? detail;
 }
 
 abstract interface class GameEngine {

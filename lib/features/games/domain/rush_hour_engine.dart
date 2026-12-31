@@ -62,7 +62,72 @@ class RushHourEngine implements StatefulGameEngine<RushHourSession,RushHourPuzzl
     }}return null;
   }
   @override ValidationOutcome validate(RushHourSession s)=>ValidationOutcome(isValid:true,isComplete:s.isComplete,message:s.isComplete?'solved':'incomplete');
-  @override HintOutcome generateHint(RushHourSession s,HintLevel l)=>const HintOutcome(available:false,message:'path_hint_not_available');
+  RushHourMove? nextMoveTowardExit(RushHourSession session) {
+    if (session.isComplete) return null;
+    final puzzle = session.puzzle;
+    final queue = Queue<({Map<String, RushHourVehicle> vehicles, RushHourMove? firstMove})>()
+      ..add((vehicles: Map<String, RushHourVehicle>.from(session.vehicles), firstMove: null));
+    final seen = <String>{_key(puzzle, session.vehicles)};
+
+    while (queue.isNotEmpty) {
+      final current = queue.removeFirst();
+      for (final template in puzzle.vehicles) {
+        final vehicle = current.vehicles[template.id]!;
+        for (final direction in <int>[-1, 1]) {
+          for (var distance = 1;; distance++) {
+            final moved = vehicle.moved(direction * distance);
+            if (!puzzle.inside(moved) ||
+                current.vehicles.entries.any(
+                  (entry) =>
+                      entry.key != vehicle.id && _overlap(moved, entry.value),
+                )) {
+              break;
+            }
+            final nextVehicles = Map<String, RushHourVehicle>.from(current.vehicles)
+              ..[vehicle.id] = moved;
+            final move = RushHourMove(vehicle.id, direction * distance);
+            final firstMove = current.firstMove ?? move;
+            if (RushHourSession(puzzle: puzzle, vehicles: nextVehicles).isComplete) {
+              return firstMove;
+            }
+            final key = _key(puzzle, nextVehicles);
+            if (seen.add(key)) {
+              queue.add((vehicles: nextVehicles, firstMove: firstMove));
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  @override
+  HintOutcome generateHint(RushHourSession session, HintLevel level) {
+    final move = nextMoveTowardExit(session);
+    if (move == null) {
+      return const HintOutcome(
+        available: false,
+        message: 'rush_hour_no_solution_found',
+      );
+    }
+    final vehicle = session.vehicles[move.vehicleId]!;
+    final direction = vehicle.axis == VehicleAxis.horizontal
+        ? (move.distance < 0 ? 'يسار' : 'يمين')
+        : (move.distance < 0 ? 'أعلى' : 'أسفل');
+    final vehicleName = switch (move.vehicleId) {
+      'red' => 'الحمراء',
+      'blue' => 'الزرقاء',
+      _ => 'المحددة',
+    };
+    return HintOutcome(
+      available: true,
+      message: 'rush_hour_move_vehicle',
+      row: vehicle.row,
+      column: vehicle.column,
+      value: move.distance.sign,
+      detail: 'حرّك المركبة $vehicleName باتجاه $direction لفتح المسار نحو المخرج.',
+    );
+  }
   @override RushHourSnapshot saveSession(RushHourSession s)=>RushHourSnapshot(puzzle:s.puzzle,vehicles:Map.unmodifiable(s.vehicles),moves:s.moves);
   @override RushHourSession restoreSession(RushHourSnapshot snap){
     if(snap.vehicles.length!=snap.puzzle.vehicles.length||snap.puzzle.vehicles.any((v)=>snap.vehicles[v.id]==null||!snap.puzzle.inside(snap.vehicles[v.id]!)))throw ArgumentError('Invalid Rush Hour snapshot');

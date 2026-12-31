@@ -91,6 +91,9 @@ class _GameHintActionState extends State<GameHintAction> {
       };
 
   String _describeOutcome(HintOutcome outcome) {
+    if (outcome.detail != null && outcome.detail!.trim().isNotEmpty) {
+      return outcome.detail!;
+    }
     final base = switch (outcome.message) {
       'hint_next_cell' => 'ركّز على الخلية التالية التي تسمح بها قيود اللغز.',
       'hint_consider_cell' => 'راجع الخلية المحددة وافحص الاحتمالات المتاحة لها.',

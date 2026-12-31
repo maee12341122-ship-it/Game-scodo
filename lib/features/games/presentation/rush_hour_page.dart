@@ -101,6 +101,21 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
     }));
   }
 
+  HintOutcome _generateHint(HintLevel level) {
+    final outcome = engine.generateHint(session, level);
+    if (outcome.available && outcome.row != null && outcome.column != null) {
+      for (final vehicle in session.vehicles.values) {
+        if (vehicle.row == outcome.row && vehicle.column == outcome.column) {
+          if (selectedVehicle != vehicle.id) {
+            setState(() => selectedVehicle = vehicle.id);
+          }
+          break;
+        }
+      }
+    }
+    return outcome;
+  }
+
   void move(int distance) {
     if (restoring || session.isComplete) return;
     final result = engine.applyMove(session, RushHourMove(selectedVehicle, distance));
@@ -150,7 +165,8 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
       appBar: AppBar(
         title: Text('Rush Hour · ${widget.stageNumber}/500'),
         actions: [
-          GameHintAction(onGenerate: (level) => engine.generateHint(session, level), enabled: !restoring),IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
+          GameHintAction(onGenerate: _generateHint, enabled: !restoring),
+          IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
       ),
       body: Center(
         child: ConstrainedBox(
