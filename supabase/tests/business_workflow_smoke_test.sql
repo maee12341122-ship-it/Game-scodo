@@ -11,6 +11,14 @@ declare
   v_friend_request uuid;
   v_challenge uuid;
   v_task_id uuid;
+  v_daily_challenge_id uuid;
+  v_daily_stage_id text;
+  v_daily_reward_coins integer;
+  v_daily_answer jsonb;
+  v_daily_result jsonb;
+  v_daily_balance_before bigint;
+  v_daily_balance_after bigint;
+  v_daily_ledger_count integer;
   v_balance_before bigint;
   v_balance_after bigint;
   v_stage_result jsonb;
@@ -62,12 +70,21 @@ begin
       where user_id=v_user_a and status='assigned') < 6 then
     raise exception 'Daily and weekly task templates were not assigned';
   end if;
-  if not exists (
-    select 1 from public.daily_challenge_entries e
-    join public.daily_challenges d using(daily_challenge_id)
-    where e.user_id=v_user_a and d.challenge_date=(now() at time zone 'UTC')::date
-  ) then
-    raise exception 'Daily challenge entry was not assigned';
+  select d.daily_challenge_id,d.stage_id,d.reward_coins
+  into v_daily_challenge_id,v_daily_stage_id,v_daily_reward_coins
+  from public.daily_challenges d
+  where d.challenge_date=(now() at time zone 'UTC')::date;
+  if v_daily_challenge_id is null or v_daily_stage_id is null then
+    raise exception 'Daily challenge definition was not created';
+  end if;
+  select k.answer_payload into v_daily_answer
+  from private.stage_answer_keys k
+  join public.game_stage_catalog s
+    on s.stage_id=k.stage_id and s.content_version=k.content_version
+  where k.stage_id=v_daily_stage_id
+    and s.validation_status='published';
+  if v_daily_answer is null then
+    raise exception 'Daily challenge private answer key is missing';
   end if;
 
   v_balance_before := (select available_balance from public.player_wallets where user_id=v_user_a);
@@ -83,8 +100,64 @@ begin
     raise exception 'Verified stage completion failed: %',v_stage_result;
   end if;
   v_balance_after := (select available_balance from public.player_wallets where user_id=v_user_a);
-  if v_balance_after <> v_balance_before + 2 then
-    raise exception 'Stage reward was not applied exactly once';
+  if v_balance_after <> v_balance_before + 2
+      + case when v_daily_stage_id='sudoku.classic.4x4.demo'
+             then v_daily_reward_coins else 0 end then
+    raise exception 'Stage/daily reward was not applied exactly once';
+  end if;
+
+  -- If today's selected stage was the Sudoku stage just completed above,
+  -- its trigger should already have completed the daily challenge. Otherwise
+  -- complete the selected daily stage now using its private answer payload.
+  if v_daily_stage_id <> 'sudoku.classic.4x4.demo' then
+    v_daily_balance_before := (select available_balance
+      from public.player_wallets where user_id=v_user_a);
+    v_daily_result := public.complete_verified_stage(
+      v_daily_stage_id,
+      v_daily_answer,
+      gen_random_uuid(),
+      null,
+      70,18,0,0
+    );
+    if coalesce((v_daily_result ->> 'success')::boolean,false) is not true then
+      raise exception 'Daily challenge stage did not verify: %',v_daily_result;
+    end if;
+  end if;
+
+  if not exists (
+    select 1 from public.daily_challenge_entries
+    where daily_challenge_id=v_daily_challenge_id
+      and user_id=v_user_a
+      and status='completed'
+      and result_id is not null
+      and completed_at is not null
+  ) then
+    raise exception 'Verified daily stage did not complete its challenge entry';
+  end if;
+
+  select count(*) into v_daily_ledger_count
+  from public.wallet_ledger
+  where user_id=v_user_a
+    and transaction_type='challenge_reward'
+    and source='daily_challenge'
+    and reference_id=v_daily_challenge_id::text;
+  if v_daily_ledger_count <> 1 then
+    raise exception 'Daily challenge reward ledger count was %, expected one',v_daily_ledger_count;
+  end if;
+
+  v_daily_balance_after := (select available_balance
+    from public.player_wallets where user_id=v_user_a);
+  v_daily_result := public.complete_verified_stage(
+    v_daily_stage_id,
+    v_daily_answer,
+    gen_random_uuid(),
+    null,
+    70,18,0,0
+  );
+  if coalesce((v_daily_result ->> 'already_completed')::boolean,false) is not true
+     or (select available_balance from public.player_wallets where user_id=v_user_a)
+        <> v_daily_balance_after then
+    raise exception 'Repeated daily challenge stage duplicated wallet rewards';
   end if;
 
   v_duplicate_result := public.complete_verified_stage(
