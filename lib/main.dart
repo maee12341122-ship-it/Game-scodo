@@ -11,6 +11,8 @@ import 'features/games/presentation/sudoku_practice_page.dart';
 import 'features/games/presentation/sokoban_page.dart';
 import 'features/games/presentation/futoshiki_page.dart';
 import 'features/games/presentation/kakuro_page.dart';
+import 'features/games/presentation/shikaku_page.dart';
+import 'features/games/presentation/battleships_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,6 +49,14 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'games/kakuro',
           builder: (context, state) => const KakuroPage(),
+        ),
+        GoRoute(
+          path: 'games/shikaku',
+          builder: (context, state) => const ShikakuPage(),
+        ),
+        GoRoute(
+          path: 'games/battleships',
+          builder: (context, state) => const BattleshipsPage(),
         ),
       ],
     ),
