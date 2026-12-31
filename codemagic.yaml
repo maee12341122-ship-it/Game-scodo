@@ -21,6 +21,7 @@ workflows:
       cache_paths:
         - $HOME/.pub-cache
         - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper/dists
     scripts:
       - name: Verify build toolchain
         script: |
@@ -38,12 +39,21 @@ workflows:
         script: flutter analyze
       - name: Unit and widget tests
         script: flutter test --reporter expanded
-      - name: Build installable debug APK
+      - name: Build installable debug APK with dependency retry
         script: |
-          flutter build apk --debug \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
-            --dart-define=APP_ENV="$APP_ENV"
+          for attempt in 1 2 3; do
+            echo "Android debug build attempt $attempt/3"
+            if flutter build apk --debug \
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+              --dart-define=APP_ENV="$APP_ENV"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
