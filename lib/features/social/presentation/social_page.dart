@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -37,7 +38,7 @@ class _SocialPageState extends State<SocialPage> {
   @override
   void initState() {
     super.initState();
-    load();
+    unawaited(load());
   }
 
   @override
@@ -103,7 +104,7 @@ class _SocialPageState extends State<SocialPage> {
   List<Map<String, dynamic>> _asRows(dynamic value) {
     if (value is! List) return <Map<String, dynamic>>[];
     return value
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
   }
@@ -276,14 +277,14 @@ class _SocialPageState extends State<SocialPage> {
           Wrap(children: [
             IconButton(
               tooltip: 'قبول',
-              onPressed: busy ? null : () => respondRequest(
-                  textValue(row['request_id']), true),
+              onPressed: busy ? null : () => unawaited(respondRequest(
+                  textValue(row['request_id']), true)),
               icon: const Icon(Icons.check_circle_outline),
             ),
             IconButton(
               tooltip: 'رفض',
-              onPressed: busy ? null : () => respondRequest(
-                  textValue(row['request_id']), false),
+              onPressed: busy ? null : () => unawaited(respondRequest(
+                  textValue(row['request_id']), false)),
               icon: const Icon(Icons.close),
             ),
           ])
@@ -291,9 +292,9 @@ class _SocialPageState extends State<SocialPage> {
           PopupMenuButton<String>(
             enabled: !busy,
             onSelected: (action) {
-              if (action == 'challenge') createChallenge(id);
-              if (action == 'remove') removeFriend(id);
-              if (action == 'block') blockPlayer(id);
+              if (action == 'challenge') unawaited(createChallenge(id));
+              if (action == 'remove') unawaited(removeFriend(id));
+              if (action == 'block') unawaited(blockPlayer(id));
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'challenge', child: Text('تحدي')),
@@ -324,12 +325,12 @@ class _SocialPageState extends State<SocialPage> {
         if (isInvite)
           Row(children: [
             TextButton(
-              onPressed: busy ? null : () => respondChallenge(id, false),
+              onPressed: busy ? null : () => unawaited(respondChallenge(id, false)),
               child: const Text('رفض'),
             ),
             const Spacer(),
             FilledButton.tonal(
-              onPressed: busy ? null : () => respondChallenge(id, true),
+              onPressed: busy ? null : () => unawaited(respondChallenge(id, true)),
               child: const Text('قبول التحدي'),
             ),
           ]),
@@ -352,7 +353,7 @@ class _SocialPageState extends State<SocialPage> {
     appBar: AppBar(
       title: const Text('الأصدقاء والتحديات'),
       actions: [
-        IconButton(onPressed: loading ? null : load,
+        IconButton(onPressed: loading ? null : () => unawaited(load()),
             icon: const Icon(Icons.refresh)),
       ],
     ),
@@ -374,11 +375,11 @@ class _SocialPageState extends State<SocialPage> {
                     TextField(
                       controller: searchController,
                       textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => searchPlayers(),
+                      onSubmitted: (_) => unawaited(searchPlayers()),
                       decoration: InputDecoration(
                         labelText: 'ابحث باسم اللاعب أو رمز الصداقة',
                         suffixIcon: IconButton(
-                          onPressed: busy ? null : searchPlayers,
+                          onPressed: busy ? null : () => unawaited(searchPlayers()),
                           icon: const Icon(Icons.search),
                         ),
                       ),
