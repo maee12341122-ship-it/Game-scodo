@@ -8,13 +8,14 @@ Last verified: 2026-12-31
 - The existing project and repository are reused. No paid service, replacement project, Node.js server or Edge Function was created.
 
 ## Supabase state
-- Migrations `202612310001` through `202612310021` are applied.
+- Migrations `202612310001` through `202612310022` are applied.
 - 44 public application tables and 2 private validation tables are present; RLS is enabled on all 46.
 - 50 public RLS policies are present.
 - 12 game catalog entries, 12 current content packs, 12 published starter stages and 12 private answer keys are present — one starter stage per game.
 - Companion/shop/cosmetic, achievement, badge and task-template catalogs are seeded.
 - Private solution/validation tables have default-deny RLS and no API-role read access.
 - Authenticated clients can use the verified completion RPC; anonymous clients cannot. Client roles cannot read private answers or directly update XP, level, wallet or inventory.
+- The game screens submit the current saved board/session state to the verification queue; they no longer attach a fixed solution literal in the screen code. Memory Match, Sokoban, Rush Hour and Laser Lab have matching private state payloads in migration 022.
 - Public `rating_metadata` has been stripped of solution, placement and winning-path keys. A check constraint blocks those keys from future public stage records. Verification found 0 of 12 published rows with a solution-bearing metadata key.
 - Daily challenge rewards are issued by a private database trigger only when a matching stage result is verified. The entry status and wallet/XP changes commit atomically and are idempotent.
 - Migration 018 added missing foreign-key indexes. Remaining performance-advisor findings are unused-index notices while the project has no real workload.
@@ -29,13 +30,13 @@ Last verified: 2026-12-31
 - Authentication supports email/password sign-up, sign-in, password-recovery request and local guest play.
 - Player profile displays account statistics, wallet, tasks, achievements and badges. The shop uses protected purchase/equip RPCs.
 - Social screens provide player search, friend requests, block/remove, friend challenges, challenge summaries and leaderboard data.
-- Daily challenge assignment and verified completion/reward are connected to Supabase.
+- Daily challenge assignment and verified completion/reward are connected to Supabase. A dedicated SQL smoke test verifies its status transition, result link and one-time wallet bonus.
 - GitHub Actions pins JDK 17 and passes public Supabase configuration to Android and Web builds. Codemagic also passes the selected public client configuration.
 
 ## Build verification
 - A CI run on commit `660630e` passed Flutter dependency resolution, Drift generation, formatting, analysis, tests and Web release build, then entered Android debug APK assembly. That run did not complete the artifact-upload confirmation.
-- Android Gradle was subsequently migrated to AGP 9.3.1 / Gradle 9.5.0 with the modern application DSL and built-in Kotlin. Its CI run is still being validated.
-- The latest CI run after the daily challenge UI and public-metadata security changes is queued/in progress. Do not call it green until tests, Web, Android APK assembly and artifact upload complete.
+- Android Gradle was migrated to AGP 9.3.1 / Gradle 9.5.0. The previous AAPT failure caused by legacy `Theme.Material.*.NoTitleBar` resources has been addressed by using a base Android theme with `windowNoTitle=true`; a fresh CI run is validating the fix.
+- The latest CI run after the Android theme fix and state-payload changes is queued/in progress. Flutter analyze and the Dart test suite passed on the preceding run, and Web build was reached; do not call the latest run green until its Android debug APK build and artifact upload complete.
 - No signed Release APK/AAB has been produced through Codemagic yet.
 
 ## Not production-complete
@@ -48,7 +49,7 @@ Last verified: 2026-12-31
 - Guest-to-account merge, cross-device conflict resolution and offline sync for every entity are not implemented.
 - Streak/time-based tasks need reliable server activity evidence.
 - Store operations use the in-game coin wallet; Google Play/App Store billing, refund reconciliation and real-money purchases are not implemented.
-- Server completion checks the submitted demo answer, not a signed move transcript. It is not full anti-cheat for competitive multiplayer.
+- Server completion checks the submitted final state against a private answer key, not a signed/verifiable move transcript. The current stage content is demo-level and does not provide full anti-cheat for competitive multiplayer.
 - Email confirmation, SMTP delivery and native password-recovery deep links need end-to-end verification.
 - iOS build and device-level Android/iOS/Web runtime testing remain.
 - Signed Release APK/AAB requires a permanent Android keystore uploaded to Codemagic under `mind-orbit-release-key`. No signing key is committed to GitHub.
