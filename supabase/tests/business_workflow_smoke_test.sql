@@ -307,9 +307,11 @@ begin
   v_challenge := public.create_friend_challenge(
     v_user_b,'sudoku',v_challenge_stage_id,'fewest_moves',now()+interval '1 day'
   );
+  if (select stage_id from public.friend_challenges where challenge_id=v_challenge)
+      is distinct from v_challenge_stage_id then
+    raise exception 'Friend challenge RPC changed the selected stage';
+  end if;
   perform set_config('request.jwt.claim.sub',v_user_b::text,true);
-  select stage_id into v_challenge_stage_id
-  from public.friend_challenges where challenge_id=v_challenge;
   select answer_payload into v_challenge_answer
   from private.stage_answer_keys k
   join public.game_stage_catalog s

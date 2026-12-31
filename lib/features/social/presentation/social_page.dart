@@ -229,18 +229,25 @@ class _SocialPageState extends State<SocialPage> {
         _ => id,
       };
 
-  Future<void> createChallenge(String friendId) async {
-    if (busy) return;
-    final availableStages = publishedStages
-        .where((row) =>
-            textValue(row['stage_id']).contains('.generated.'))
-        .toList();
-    if (availableStages.isEmpty) {
-      setState(() => message = 'لا توجد مراحل منشورة يمكن التحدي عليها الآن.');
-      return;
-    }
+  String difficultyLabel(String difficulty) => switch (difficulty) {
+        'beginner' => 'مبتدئ',
+        'easy' => 'سهل',
+        'medium' => 'متوسط',
+        'advanced' => 'متقدم',
+        'expert' => 'خبير',
+        _ => difficulty,
+      };
 
-    final selectedStage = await showDialog<Map<String, dynamic>>(
+  Future<Map<String, dynamic>?> _chooseChallengeGame() async {
+    final availableGames = <String, Map<String, dynamic>>{};
+    for (final row in publishedStages) {
+      if (textValue(row['stage_id']).contains('.generated.')) {
+        availableGames.putIfAbsent(textValue(row['game_id']), () => row);
+      }
+    }
+    if (availableGames.isEmpty) return null;
+
+    return showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('اختر لعبة التحدي'),
@@ -248,16 +255,13 @@ class _SocialPageState extends State<SocialPage> {
           width: 360,
           child: ListView(
             shrinkWrap: true,
-            children: availableStages.map((stage) {
-              final gameId = textValue(stage['game_id']);
+            children: availableGames.entries.map((entry) {
               return ListTile(
                 leading: const Icon(Icons.extension_outlined),
-                title: Text(gameLabel(gameId)),
-                subtitle: const Text(
-                  'سيختار النظام مرحلة غير مكتملة للطرفين من الحزمة.',
-                ),
+                title: Text(gameLabel(entry.key)),
+                subtitle: const Text('بعدها تختار مرحلة من الحزمة الحالية.'),
                 trailing: const Icon(Icons.chevron_left),
-                onTap: () => Navigator.of(dialogContext).pop(stage),
+                onTap: () => Navigator.of(dialogContext).pop(entry.value),
               );
             }).toList(),
           ),
@@ -270,33 +274,128 @@ class _SocialPageState extends State<SocialPage> {
         ],
       ),
     );
-    if (!mounted || selectedStage == null) return;
+  }
 
-    setState(() {
-      busy = true;
-      message = null;
-    });
+  Future<Map<String, dynamic>?> _chooseChallengeStage(
+    String gameId,
+    int contentVersion,
+  ) async {
+    if (contentVersion <= 0) return null;
+    final result = await Supabase.instance.client
+        .from('game_stage_catalog')
+        .select('game_id,stage_id,stage_number,difficulty,content_version')
+        .eq('game_id', gameId)
+        .eq('content_version', contentVersion)
+        .eq('validation_status', 'published')
+        .like('stage_id', '%.generated.%')
+        .order('stage_number')
+        .limit(500);
+    final stages = result
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+    if (!mounted || stages.isEmpty) return null;
+
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('اختر مرحلة ${gameLabel(gameId)}'),
+        content: SizedBox(
+          width: 460,
+          height: 480,
+          child: GridView.builder(
+            itemCount: stages.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 5,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+            ),
+            itemBuilder: (context, index) {
+              final stage = stages[index];
+              final stageNumber = number(stage['stage_number']);
+              return Material(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => Navigator.of(dialogContext).pop(stage),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        stageNumber.toString(),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        difficultyLabel(textValue(stage['difficulty'])),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> createChallenge(String friendId) async {
+    if (busy) return;
     try {
+      final selectedGame = await _chooseChallengeGame();
+      if (!mounted || selectedGame == null) return;
+      final gameId = textValue(selectedGame['game_id'], '');
+      final version = number(selectedGame['content_version']);
+      final selectedStage = await _chooseChallengeStage(gameId, version);
+      if (!mounted || selectedStage == null) return;
+
+      setState(() {
+        busy = true;
+        message = null;
+      });
       await Supabase.instance.client.rpc<dynamic>(
         'create_friend_challenge',
         params: {
           'p_friend_user_id': friendId,
-          'p_game_id': selectedStage['game_id'],
+          'p_game_id': gameId,
           'p_stage_id': selectedStage['stage_id'],
           'p_competition_type': 'fewest_moves',
           'p_ends_at': null,
         },
       );
       await load();
-      if (mounted) setState(() => message = 'تم إرسال تحدي الصديق.');
+      if (mounted) {
+        setState(() => message =
+            'تم إرسال تحدي ${gameLabel(gameId)} · المرحلة ${number(selectedStage['stage_number'])}.');
+      }
+    } on PostgrestException catch (error) {
+      if (mounted) {
+        final details = error.message;
+        setState(() {
+          message = details.contains('selected_stage_already_completed')
+              ? 'أكمل أحد الطرفين هذه المرحلة من قبل. اختر مرحلة أخرى.'
+              : details.contains('selected_stage_already_in_active_challenge')
+                  ? 'هذه المرحلة مستخدمة في تحدٍ نشط مع أحد الطرفين.'
+                  : 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة واختر مرحلة متاحة.';
+        });
+      }
     } catch (_) {
       if (mounted) {
-        setState(() => message = 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة.');
+        setState(() => message =
+            'تعذر إرسال التحدي. تحقق من الاتصال ومن حالة المرحلة المختارة.');
       }
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted && busy) setState(() => busy = false);
     }
   }
+
   Future<void> respondChallenge(String challengeId, bool accept) async {
     if (busy) return;
     setState(() { busy = true; message = null; });
