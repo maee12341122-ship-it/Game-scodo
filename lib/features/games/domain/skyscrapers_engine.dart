@@ -245,18 +245,106 @@ class SkyscrapersEngine
     return count;
   }
 
+  List<int> _candidateValues(
+    List<List<int>> board,
+    SkyscrapersPuzzle puzzle,
+    int row,
+    int column,
+  ) {
+    final candidates = <int>[];
+    for (var value = 1; value <= puzzle.size; value++) {
+      board[row][column] = value;
+      final valid = _noDuplicates(board, puzzle.size) &&
+          _completedLinesRespectClues(board, puzzle);
+      board[row][column] = 0;
+      if (valid) candidates.add(value);
+    }
+    return candidates;
+  }
+
+  List<List<int>>? _findSolutionBoard(SkyscrapersSession session) {
+    final puzzle = session.puzzle;
+    final board = session.board.map((row) => List<int>.from(row)).toList();
+
+    bool solve() {
+      var targetRow = -1;
+      var targetColumn = -1;
+      var bestCandidates = <int>[];
+      for (var row = 0; row < puzzle.size; row++) {
+        for (var column = 0; column < puzzle.size; column++) {
+          if (board[row][column] != 0) continue;
+          final candidates = _candidateValues(board, puzzle, row, column);
+          if (targetRow == -1 || candidates.length < bestCandidates.length) {
+            targetRow = row;
+            targetColumn = column;
+            bestCandidates = candidates;
+          }
+          if (bestCandidates.isEmpty) return false;
+          if (bestCandidates.length == 1) break;
+        }
+        if (bestCandidates.length == 1) break;
+      }
+      if (targetRow == -1) return true;
+      for (final value in bestCandidates) {
+        board[targetRow][targetColumn] = value;
+        if (solve()) return true;
+        board[targetRow][targetColumn] = 0;
+      }
+      return false;
+    }
+
+    if (!solve()) return null;
+    return board.map((row) => List<int>.unmodifiable(row)).toList();
+  }
+
   @override
   HintOutcome generateHint(SkyscrapersSession session, HintLevel level) {
     for (var row = 0; row < session.puzzle.size; row++) {
       for (var column = 0; column < session.puzzle.size; column++) {
-        if (session.board[row][column] == 0) {
-          return HintOutcome(
-            available: true,
-            message: 'consider_visible_buildings_from_edges',
-            row: row,
-            column: column,
+        if (session.board[row][column] != 0) continue;
+        final candidates = _candidateValues(
+          session.board,
+          session.puzzle,
+          row,
+          column,
+        );
+        if (candidates.isEmpty) {
+          return const HintOutcome(
+            available: false,
+            message: 'skyscrapers_no_candidate',
           );
         }
+        if (candidates.length == 1) {
+          return HintOutcome(
+            available: true,
+            message: 'skyscrapers_forced_height',
+            row: row,
+            column: column,
+            value: candidates.single,
+            detail: 'الارتفاع الوحيد الذي لا يتعارض مع الصف والعمود هو ${candidates.single}.',
+          );
+        }
+        if (level == HintLevel.reveal || level == HintLevel.nextStep) {
+          final solution = _findSolutionBoard(session);
+          final value = solution?[row][column];
+          if (value != null) {
+            return HintOutcome(
+              available: true,
+              message: 'skyscrapers_solution_height',
+              row: row,
+              column: column,
+              value: value,
+              detail: 'الارتفاع الصحيح لهذه الخلية في حل يحقق تلميحات الحواف هو $value.',
+            );
+          }
+        }
+        return HintOutcome(
+          available: true,
+          message: 'consider_visible_buildings_from_edges',
+          row: row,
+          column: column,
+          detail: 'الأرقام الممكنة لهذه الخلية حالياً: ${candidates.join('، ')}. قارن ظهور المباني من الحواف قبل الاختيار.',
+        );
       }
     }
     return const HintOutcome(available: false, message: 'no_hint_available');

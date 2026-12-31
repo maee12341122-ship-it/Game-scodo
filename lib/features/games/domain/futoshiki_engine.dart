@@ -243,18 +243,106 @@ class FutoshikiEngine
     return count;
   }
 
+  List<int> _candidateValues(
+    List<List<int>> board,
+    FutoshikiPuzzle puzzle,
+    int row,
+    int column,
+  ) {
+    final candidates = <int>[];
+    for (var value = 1; value <= puzzle.size; value++) {
+      board[row][column] = value;
+      final valid = _noDuplicates(board, puzzle.size) &&
+          _inequalitiesValid(board, puzzle);
+      board[row][column] = 0;
+      if (valid) candidates.add(value);
+    }
+    return candidates;
+  }
+
+  List<List<int>>? _findSolutionBoard(FutoshikiSession session) {
+    final puzzle = session.puzzle;
+    final board = session.board.map((row) => List<int>.from(row)).toList();
+
+    bool solve() {
+      var targetRow = -1;
+      var targetColumn = -1;
+      var bestCandidates = <int>[];
+      for (var row = 0; row < puzzle.size; row++) {
+        for (var column = 0; column < puzzle.size; column++) {
+          if (board[row][column] != 0) continue;
+          final candidates = _candidateValues(board, puzzle, row, column);
+          if (targetRow == -1 || candidates.length < bestCandidates.length) {
+            targetRow = row;
+            targetColumn = column;
+            bestCandidates = candidates;
+          }
+          if (bestCandidates.isEmpty) return false;
+          if (bestCandidates.length == 1) break;
+        }
+        if (bestCandidates.length == 1) break;
+      }
+      if (targetRow == -1) return true;
+      for (final value in bestCandidates) {
+        board[targetRow][targetColumn] = value;
+        if (solve()) return true;
+        board[targetRow][targetColumn] = 0;
+      }
+      return false;
+    }
+
+    if (!solve()) return null;
+    return board.map((row) => List<int>.unmodifiable(row)).toList();
+  }
+
   @override
   HintOutcome generateHint(FutoshikiSession session, HintLevel level) {
     for (var row = 0; row < session.puzzle.size; row++) {
       for (var column = 0; column < session.puzzle.size; column++) {
-        if (session.board[row][column] == 0) {
-          return HintOutcome(
-            available: true,
-            message: 'consider_latin_row_column_and_inequality',
-            row: row,
-            column: column,
+        if (session.board[row][column] != 0) continue;
+        final candidates = _candidateValues(
+          session.board,
+          session.puzzle,
+          row,
+          column,
+        );
+        if (candidates.isEmpty) {
+          return const HintOutcome(
+            available: false,
+            message: 'futoshiki_no_candidate',
           );
         }
+        if (candidates.length == 1) {
+          return HintOutcome(
+            available: true,
+            message: 'futoshiki_forced_value',
+            row: row,
+            column: column,
+            value: candidates.single,
+            detail: 'الرقم الوحيد الذي يحقق قيود الصف والعمود والمتباينات هو ${candidates.single}.',
+          );
+        }
+        if (level == HintLevel.reveal || level == HintLevel.nextStep) {
+          final solution = _findSolutionBoard(session);
+          final value = solution?[row][column];
+          if (value != null) {
+            return HintOutcome(
+              available: true,
+              message: 'futoshiki_solution_value',
+              row: row,
+              column: column,
+              value: value,
+              detail: 'القيمة الصحيحة لهذه الخلية وفق حل يحقق جميع القيود هي $value.',
+            );
+          }
+        }
+        return HintOutcome(
+          available: true,
+          message: 'futoshiki_candidates',
+          row: row,
+          column: column,
+          detail: 'الأرقام الممكنة حالياً لهذه الخلية: ${candidates.join('، ')}. احذف ما يخالف المتباينات المجاورة.',
+        );
       }
     }
     return const HintOutcome(available: false, message: 'no_hint_available');

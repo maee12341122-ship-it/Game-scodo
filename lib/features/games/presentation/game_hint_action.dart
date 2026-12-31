@@ -134,6 +134,23 @@ class _GameHintActionState extends State<GameHintAction> {
     return message + coordinates;
   }
 
+  String _describeUnavailable(String reason) => switch (reason) {
+        'sokoban_hint_requires_search_solver' =>
+          'تلميح المسار لهذه المرحلة يحتاج إلى محلّل بحث لم يكتمل بعد.',
+        'sokoban_no_solution_found' =>
+          'لم يتمكن محلّل المسار من إيجاد حل من الوضع الحالي.',
+        'rush_hour_no_solution_found' =>
+          'لم يتمكن محلّل الحركة من إيجاد مسار إلى المخرج من الوضع الحالي.',
+        'no_hint_available' => 'لا يوجد تلميح مناسب للحالة الحالية.',
+        'kakuro_no_candidate' =>
+          'لا توجد قيمة تحقق مجموعات التقاطع؛ راجع المدخلات السابقة.',
+        'futoshiki_no_candidate' =>
+          'لا توجد قيمة تحقق الصف والعمود وعلامات المتباينة في الوضع الحالي.',
+        'skyscrapers_no_candidate' =>
+          'لا يوجد ارتفاع يحقق قيود الصف والعمود وتلميحات الحواف في الوضع الحالي.',
+        _ => 'لا يتوفر تلميح مناسب الآن.',
+      };
+
   void _showMessage(String message) {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)

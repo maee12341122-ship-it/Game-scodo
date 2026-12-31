@@ -40,7 +40,22 @@ class TangramEngine implements StatefulGameEngine<TangramSession,TangramPuzzle,T
   bool _inside(List<_D>p,List<_D>target)=>p.every((v)=>_loc(v,target)>=0);
   @override MoveOutcome<TangramSession> applyMove(TangramSession s,TangramMove m){final p=s.puzzle.pieces.where((p)=>p.id==m.pieceId);if(p.isEmpty||m.turns<0||m.turns>3)return MoveOutcome(accepted:false,session:s,message:'invalid_piece');final t=TangramPlacement(x:m.x,y:m.y,turns:m.turns,flipped:m.flipped);final polys=_polys(s,replace:m.pieceId,placement:t),target=s.puzzle.target.map((p)=>_D(p.x.toDouble(),p.y.toDouble())).toList(),candidate=polys[m.pieceId]!;if(!_inside(candidate,target)||polys.entries.any((e)=>e.key!=m.pieceId&&_overlap(candidate,e.value)))return MoveOutcome(accepted:false,session:s,message:'invalid_geometry');s.placements[m.pieceId]=t;s.moves++;return MoveOutcome(accepted:true,session:s);}
   @override ValidationOutcome validate(TangramSession s){if(s.placements.length!=s.puzzle.pieces.length)return const ValidationOutcome(isValid:true,isComplete:false,message:'pieces_remaining');final target=s.puzzle.target.map((p)=>_D(p.x.toDouble(),p.y.toDouble())).toList(),polys=_polys(s);final list=polys.values.toList();if(list.any((p)=>!_inside(p,target)))return const ValidationOutcome(isValid:false,isComplete:false,message:'outside_target');for(var i=0;i<list.length;i++){for(var j=i+1;j<list.length;j++){if(_overlap(list[i],list[j]))return const ValidationOutcome(isValid:false,isComplete:false,message:'piece_overlap');}}final area=list.fold<double>(0,(a,p)=>a+_area(p));final solved=(area-_area(target)).abs()<e;return ValidationOutcome(isValid:true,isComplete:solved,message:solved?'solved':'not_covered');}
-  @override HintOutcome generateHint(TangramSession s,HintLevel l)=>const HintOutcome(available:true,message:'consider_shape_and_open_area');
+  @override
+  HintOutcome generateHint(TangramSession session, HintLevel level) {
+    for (final piece in session.puzzle.pieces) {
+      if (session.placements.containsKey(piece.id)) continue;
+      return HintOutcome(
+        available: true,
+        message: 'consider_shape_and_open_area',
+        value: session.puzzle.pieces.indexOf(piece),
+        detail: 'ابدأ بالقطعة ${piece.id}. قارن أضلاعها بالمساحة المفتوحة، ثم جرّب تدويرها أو قلبها قبل تثبيتها.',
+      );
+    }
+    return const HintOutcome(
+      available: false,
+      message: 'no_hint_available',
+    );
+  }
   @override TangramSnapshot saveSession(TangramSession s)=>TangramSnapshot(puzzle:s.puzzle,placements:Map.unmodifiable(s.placements),moves:s.moves);
   @override TangramSession restoreSession(TangramSnapshot snap){final s=createSession(snap.puzzle);for(final e in snap.placements.entries){if(!snap.puzzle.pieces.any((p)=>p.id==e.key)||e.value.turns<0||e.value.turns>3)throw ArgumentError('Invalid snapshot');s.placements[e.key]=e.value;}if(!_valid(s))throw ArgumentError('Invalid tangram geometry');s.moves=snap.moves;return s;}
   bool _valid(TangramSession s){if(s.placements.isEmpty)return true;final t=s.puzzle.target.map((p)=>_D(p.x.toDouble(),p.y.toDouble())).toList(),ps=_polys(s).values.toList();return ps.every((p)=>_inside(p,t))&&!_hasOverlap(ps);}

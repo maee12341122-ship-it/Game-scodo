@@ -220,19 +220,97 @@ class KakuroEngine
     return const ValidationOutcome(isValid: true, isComplete: true, message: 'solved');
   }
 
+  bool _canChooseSum(
+    List<int> digits,
+    int remainingCount,
+    int target,
+  ) {
+    if (remainingCount == 0) return target == 0;
+    if (digits.length < remainingCount) return false;
+
+    bool search(int start, int count, int sum) {
+      if (count == 0) return sum == 0;
+      if (digits.length - start < count) return false;
+      for (var index = start; index <= digits.length - count; index++) {
+        if (search(index + 1, count - 1, sum - digits[index])) return true;
+      }
+      return false;
+    }
+
+    return search(0, remainingCount, target);
+  }
+
+  bool _candidateFitsRun(
+    KakuroSession session,
+    KakuroRun run,
+    KakuroCell cell,
+    int candidate,
+  ) {
+    var usedSum = candidate;
+    var remainingCells = 0;
+    final usedDigits = <int>{candidate};
+    for (final runCell in run.cells) {
+      if (runCell == cell) continue;
+      final value = session.board[runCell.row][runCell.column];
+      if (value == 0) {
+        remainingCells++;
+        continue;
+      }
+      if (value < 1 || value > 9 || !usedDigits.add(value)) return false;
+      usedSum += value;
+    }
+    final remainingSum = run.target - usedSum;
+    if (remainingSum < 0) return false;
+    final available = <int>[
+      for (var digit = 1; digit <= 9; digit++)
+        if (!usedDigits.contains(digit)) digit,
+    ];
+    return _canChooseSum(available, remainingCells, remainingSum);
+  }
+
+  List<int> _possibleValues(KakuroSession session, KakuroCell cell) {
+    final runs = session.puzzle.runsFor(cell).toList();
+    if (runs.isEmpty) return const <int>[];
+    return <int>[
+      for (var value = 1; value <= 9; value++)
+        if (runs.every((run) => _candidateFitsRun(session, run, cell, value)))
+          value,
+    ];
+  }
+
   @override
   HintOutcome generateHint(KakuroSession session, HintLevel level) {
     for (var row = 0; row < session.puzzle.height; row++) {
       for (var column = 0; column < session.puzzle.width; column++) {
-        if (session.puzzle.runsFor(KakuroCell(row, column)).isNotEmpty &&
-            session.board[row][column] == 0) {
-          return HintOutcome(
-            available: true,
-            message: 'consider_kakuro_cross_sum',
-            row: row,
-            column: column,
+        final cell = KakuroCell(row, column);
+        if (session.board[row][column] != 0 ||
+            session.puzzle.runsFor(cell).isEmpty) {
+          continue;
+        }
+        final candidates = _possibleValues(session, cell);
+        if (candidates.isEmpty) {
+          return const HintOutcome(
+            available: false,
+            message: 'kakuro_no_candidate',
           );
         }
+        if (candidates.length == 1) {
+          return HintOutcome(
+            available: true,
+            message: 'kakuro_forced_digit',
+            row: row,
+            column: column,
+            value: candidates.single,
+            detail: 'الرقم الوحيد الذي يحقق مجموعي التقاطع دون تكرار هو ${candidates.single}.',
+          );
+        }
+        return HintOutcome(
+          available: true,
+          message: 'consider_kakuro_cross_sum',
+          row: row,
+          column: column,
+          detail: 'بعد مراجعة مجموع الصف والعمود، الأرقام المرشحة هنا هي: ${candidates.join('، ')}.',
+        );
       }
     }
     return const HintOutcome(available: false, message: 'no_hint_available');

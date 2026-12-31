@@ -144,9 +144,33 @@ class MemoryMatchEngine
   @override
   HintOutcome generateHint(MemoryMatchSession session, HintLevel level) {
     for (var index = 0; index < session.stage.cards.length; index++) {
-      if (!session.matched.contains(index)) {
-        return HintOutcome(available: true, message: 'consider_unmatched_card', row: index);
+      if (session.matched.contains(index)) continue;
+      var mate = -1;
+      for (var other = 0; other < session.stage.cards.length; other++) {
+        if (other != index &&
+            session.stage.cards[other] == session.stage.cards[index]) {
+          mate = other;
+          break;
+        }
       }
+      if (mate < 0 || session.matched.contains(mate)) continue;
+      final reveal = level == HintLevel.reveal ||
+          level == HintLevel.nextStep;
+      if (reveal) {
+        return HintOutcome(
+          available: true,
+          message: 'memory_pair_revealed',
+          row: index,
+          value: mate,
+          detail: 'البطاقة رقم ${index + 1} تطابق البطاقة رقم ${mate + 1}.',
+        );
+      }
+      return HintOutcome(
+        available: true,
+        message: 'consider_unmatched_card',
+        row: index,
+        detail: 'ابدأ بالبطاقة رقم ${index + 1} وحاول تذكّر رمزها ومكانها.',
+      );
     }
     return const HintOutcome(available: false, message: 'no_hint_available');
   }

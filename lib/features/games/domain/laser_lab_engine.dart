@@ -33,7 +33,57 @@ class LaserLabEngine implements StatefulGameEngine<LaserSession,LaserPuzzle,Lase
   }
   @override MoveOutcome<LaserSession> applyMove(LaserSession s,LaserMove m){final mirror=s.mirrors[m.cell];if(mirror==null)return MoveOutcome(accepted:false,session:s,message:'no_mirror');s.mirrors[m.cell]=mirror==LaserMirror.slash?LaserMirror.backslash:LaserMirror.slash;s.rotations++;return MoveOutcome(accepted:true,session:s);}
   @override ValidationOutcome validate(LaserSession s){final t=trace(s);return ValidationOutcome(isValid:!t.loopDetected,isComplete:t.reachedTarget,message:t.reachedTarget?'solved':t.loopDetected?'loop':'target_not_reached');}
-  @override HintOutcome generateHint(LaserSession s,HintLevel l){for(final c in trace(s).path){if(s.mirrors.containsKey(c))return HintOutcome(available:true,message:'consider_mirror_orientation',row:c.row,column:c.column);}return const HintOutcome(available:false,message:'no_hint_available');}
+  @override
+  HintOutcome generateHint(LaserSession session, HintLevel level) {
+    final currentTrace = trace(session);
+    if (currentTrace.reachedTarget) {
+      return const HintOutcome(
+        available: false,
+        message: 'no_hint_available',
+      );
+    }
+    for (final cell in currentTrace.path) {
+      final mirror = session.mirrors[cell];
+      if (mirror == null) continue;
+      final mirrors = Map<LaserCell, LaserMirror>.from(session.mirrors)
+        ..[cell] = mirror == LaserMirror.slash
+            ? LaserMirror.backslash
+            : LaserMirror.slash;
+      final candidate = LaserSession(
+        puzzle: session.puzzle,
+        mirrors: mirrors,
+      );
+      if (trace(candidate).reachedTarget) {
+        return HintOutcome(
+          available: true,
+          message: 'laser_flip_mirror',
+          row: cell.row,
+          column: cell.column,
+          detail: 'اقلب المرآة في الصف ${cell.row + 1} والعمود ${cell.column + 1}؛ هذا الاتجاه يوجّه الشعاع مباشرة إلى الهدف.',
+        );
+      }
+    }
+    LaserCell? firstMirror;
+    for (final cell in currentTrace.path) {
+      if (session.mirrors.containsKey(cell)) {
+        firstMirror = cell;
+        break;
+      }
+    }
+    if (firstMirror == null) {
+      return const HintOutcome(
+        available: false,
+        message: 'no_hint_available',
+      );
+    }
+    return HintOutcome(
+      available: true,
+      message: 'consider_mirror_orientation',
+      row: firstMirror.row,
+      column: firstMirror.column,
+      detail: 'اختبر الاتجاه المعاكس للمرآة عند الصف ${firstMirror.row + 1} والعمود ${firstMirror.column + 1}، ثم راقب مسار الضوء.',
+    );
+  }
   @override LaserSnapshot saveSession(LaserSession s)=>LaserSnapshot(puzzle:s.puzzle,mirrors:Map.unmodifiable(s.mirrors),rotations:s.rotations);
   @override LaserSession restoreSession(LaserSnapshot snap){if(snap.mirrors.keys.any((c)=>!snap.puzzle.mirrors.containsKey(c)))throw ArgumentError('Unknown mirror');return LaserSession(puzzle:snap.puzzle,mirrors:snap.mirrors)..rotations=snap.rotations;}
   @override LaserResult finish(LaserSession s){final t=trace(s);return LaserResult(completed:t.reachedTarget,rotations:s.rotations,trace:t);}
