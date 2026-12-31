@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/rush_hour_engine.dart';
+import '../domain/engine_contract.dart';
 import 'game_hint_action.dart';
 import '../content/rush_hour_stage_generator.dart';
 

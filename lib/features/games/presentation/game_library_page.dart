@@ -29,6 +29,11 @@ class GameLibraryPage extends StatelessWidget {
           title: const Text('MIND ORBIT'),
           actions: <Widget>[
             IconButton(
+              tooltip: isArabic ? 'الإعدادات' : 'Settings',
+              onPressed: () => context.go('/settings'),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+            IconButton(
               tooltip: isArabic ? 'الحساب' : 'Account',
               onPressed: () => context.go('/player'),
               icon: const Icon(Icons.account_circle_outlined),

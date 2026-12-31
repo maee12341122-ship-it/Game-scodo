@@ -31,6 +31,7 @@ class HintOutcome {
     this.row,
     this.column,
     this.value,
+    this.detail,
   });
 
   final bool available;

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mind_orbit/features/games/domain/rush_hour_engine.dart';
+import 'package:mind_orbit/features/games/domain/engine_contract.dart';
 void main(){
  RushHourPuzzle puzzle()=>RushHourPuzzle(size:6,exitRow:2,targetVehicleId:'red',vehicles:const [
   RushHourVehicle(id:'red',length:2,axis:VehicleAxis.horizontal,row:2,column:0),

@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/bootstrap/app_bootstrap.dart';
+import 'core/settings/app_settings_controller.dart';
 import 'features/auth/presentation/auth_page.dart';
 import 'features/auth/presentation/password_reset_page.dart';
 import 'features/player/presentation/player_dashboard_page.dart';
 import 'features/shop/presentation/shop_page.dart';
 import 'features/social/presentation/social_page.dart';
 import 'features/notifications/presentation/notifications_page.dart';
+import 'features/settings/presentation/settings_page.dart';
 import 'features/games/presentation/game_library_page.dart';
 import 'features/games/presentation/stage_map_page.dart';
 import 'features/games/presentation/memory_match_page.dart';
@@ -24,10 +27,19 @@ import 'features/games/presentation/rush_hour_page.dart';
 import 'features/games/presentation/laser_lab_page.dart';
 import 'features/games/presentation/tangram_page.dart';
 
+late final AppSettingsController appSettings;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppBootstrap.initialize();
-  runApp(const ProviderScope(child: MindOrbitApp()));
+  appSettings = AppSettingsController(
+    AppBootstrap.database,
+    supabase: AppBootstrap.isSupabaseInitialized
+        ? Supabase.instance.client
+        : null,
+  );
+  await appSettings.load();
+  runApp(ProviderScope(child: MindOrbitApp(settings: appSettings)));
 }
 
 final GoRouter _router = GoRouter(
@@ -39,85 +51,133 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'games/sudoku',
           builder: (context, state) => SudokuPracticePage(
-            key: ValueKey('sudoku-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'sudoku-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/sokoban',
           builder: (context, state) => SokobanPage(
-            key: ValueKey('sokoban-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'sokoban-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/nonogram',
           builder: (context, state) => NonogramPage(
-            key: ValueKey('nonogram-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'nonogram-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/memory_match',
           builder: (context, state) => MemoryMatchPage(
-            key: ValueKey('memory_match-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'memory_match-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/futoshiki',
           builder: (context, state) => FutoshikiPage(
-            key: ValueKey('futoshiki-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'futoshiki-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/kakuro',
           builder: (context, state) => KakuroPage(
-            key: ValueKey('kakuro-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'kakuro-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/shikaku',
           builder: (context, state) => ShikakuPage(
-            key: ValueKey('shikaku-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'shikaku-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/battleships',
           builder: (context, state) => BattleshipsPage(
-            key: ValueKey('battleships-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'battleships-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/skyscrapers',
           builder: (context, state) => SkyscrapersPage(
-            key: ValueKey('skyscrapers-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'skyscrapers-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/rush_hour',
           builder: (context, state) => RushHourPage(
-            key: ValueKey('rush_hour-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'rush_hour-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/laser_lab',
           builder: (context, state) => LaserLabPage(
-            key: ValueKey('laser_lab-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'laser_lab-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
         GoRoute(
           path: 'games/tangram',
           builder: (context, state) => TangramPage(
-            key: ValueKey('tangram-stage-${state.uri.queryParameters['stage'] ?? '1'}'),
-            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1).clamp(1, 500),
+            key: ValueKey(
+              'tangram-stage-${state.uri.queryParameters['stage'] ?? '1'}',
+            ),
+            stageNumber:
+                (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                    .clamp(1, 500),
           ),
         ),
       ],
@@ -152,35 +212,50 @@ final GoRouter _router = GoRouter(
       path: '/notifications',
       builder: (context, state) => const NotificationsPage(),
     ),
+    GoRoute(
+      path: '/settings',
+      builder: (context, state) => SettingsPage(settings: appSettings),
+    ),
   ],
 );
 
 class MindOrbitApp extends StatelessWidget {
-  const MindOrbitApp({super.key});
+  const MindOrbitApp({required this.settings, super.key});
+
+  final AppSettingsController settings;
 
   @override
   Widget build(BuildContext context) {
     const seed = Color(0xFF5267E8);
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      title: 'MIND ORBIT',
-      routerConfig: _router,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
-        scaffoldBackgroundColor: const Color(0xFFF5F7FC),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seed,
-          brightness: Brightness.dark,
+    return AnimatedBuilder(
+      animation: settings,
+      builder: (context, _) => MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        title: 'MIND ORBIT',
+        routerConfig: _router,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: seed),
+          scaffoldBackgroundColor: const Color(0xFFF5F7FC),
+        ),
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: seed,
+            brightness: Brightness.dark,
+          ),
+        ),
+        themeMode: settings.themeMode,
+        locale: const Locale('ar'),
+        supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(settings.textScale),
+          ),
+          child: child ?? const SizedBox.shrink(),
         ),
       ),
-      themeMode: ThemeMode.system,
-      locale: const Locale('ar'),
-      supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
     );
   }
 }

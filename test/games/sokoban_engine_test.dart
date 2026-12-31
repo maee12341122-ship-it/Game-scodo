@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mind_orbit/features/games/domain/sokoban_engine.dart';
+import 'package:mind_orbit/features/games/domain/engine_contract.dart';
 
 void main() {
   test('player pushes a crate onto a goal and completes the stage', () {
