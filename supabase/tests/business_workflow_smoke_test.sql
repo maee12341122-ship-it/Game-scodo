@@ -35,6 +35,7 @@ declare
   v_achievement_claim jsonb;
   v_achievement_duplicate jsonb;
   v_purchase jsonb;
+  v_purchase_key uuid;
   v_equipped jsonb;
   v_count integer;
   v_notification_count integer;
@@ -240,9 +241,41 @@ begin
   -- and equip transactions. This update is performed by the privileged SQL test,
   -- not through the client API, and disappears when the synthetic user is deleted.
   update public.player_wallets set available_balance=1000 where user_id=v_user_a;
-  v_purchase := public.purchase_cosmetic('sakin_companion',gen_random_uuid());
-  if coalesce((v_purchase ->> 'success')::boolean,false) is not true then
+  v_purchase_key := gen_random_uuid();
+  v_purchase := public.purchase_cosmetic('sakin_companion',v_purchase_key);
+  if coalesce((v_purchase ->> 'success')::boolean,false) is not true
+     or coalesce((v_purchase ->> 'already_processed')::boolean,false) is true then
     raise exception 'Companion purchase failed: %',v_purchase;
+  end if;
+
+  v_balance_after := (
+    select available_balance from public.player_wallets where user_id=v_user_a
+  );
+  v_purchase := public.purchase_cosmetic('sakin_companion',v_purchase_key);
+  if coalesce((v_purchase ->> 'success')::boolean,false) is not true
+     or coalesce((v_purchase ->> 'already_processed')::boolean,false) is not true
+     or (
+       select available_balance from public.player_wallets where user_id=v_user_a
+     ) <> v_balance_after then
+    raise exception 'Repeated purchase duplicated the debit: %',v_purchase;
+  end if;
+
+  begin
+    perform public.purchase_cosmetic('orbit_blue_hat',v_purchase_key);
+    raise exception 'Reusing a purchase idempotency key for another item was accepted';
+  exception
+    when sqlstate '22023' then
+      null;
+  end;
+
+  if (
+    select available_balance from public.player_wallets where user_id=v_user_a
+  ) <> v_balance_after
+     or exists (
+       select 1 from public.player_inventory
+       where user_id=v_user_a and item_id='orbit_blue_hat'
+     ) then
+    raise exception 'Mismatched idempotency key changed wallet or inventory';
   end if;
   if not exists (
     select 1 from public.player_inventory
