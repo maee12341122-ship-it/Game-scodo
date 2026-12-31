@@ -253,7 +253,9 @@ class _SocialPageState extends State<SocialPage> {
               return ListTile(
                 leading: const Icon(Icons.extension_outlined),
                 title: Text(gameLabel(gameId)),
-                subtitle: const Text('المرحلة الأولى'),
+                subtitle: const Text(
+                  'سيختار النظام مرحلة غير مكتملة للطرفين من الحزمة.',
+                ),
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => Navigator.of(dialogContext).pop(stage),
               );
