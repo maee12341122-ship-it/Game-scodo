@@ -1,51 +1,56 @@
-# MIND ORBIT — implementation status
+# MIND ORBIT — verified implementation status
 
-Last repository verification: 2026-12-31
+Last verified: 2026-12-31
 
 ## Connected resources
-- GitHub repository: `maee12341122-ship-it/Game-scodo`, branch `main`.
-- Supabase project: `culfutvnfyouaibyphtu` (the existing Game scode project).
-- The existing repository and Supabase project are reused. No replacement project or paid service was created.
+- GitHub: `maee12341122-ship-it/Game-scodo`, branch `main`.
+- Supabase: existing project `culfutvnfyouaibyphtu` (Game scode).
+- The existing project and repository are reused. No paid service, replacement project, Node.js server or Edge Function was created.
 
-## Supabase
-- Migrations `202612310001` through `202612310018` are applied.
+## Supabase state
+- Migrations `202612310001` through `202612310021` are applied.
 - 44 public application tables and 2 private validation tables are present; RLS is enabled on all 46.
-- There are 50 public RLS policies. Private stage-answer and challenge-validation tables have default-deny RLS and no API-role read access.
-- 12 game catalog entries, 12 current content packs, 12 published starter stages and 12 private stage-answer keys are present — one starter stage for each game.
-- The catalog also contains companion/shop/cosmetic, achievement, badge and task-template records.
-- Privilege checks confirmed: authenticated clients can call the verified-stage RPC, anonymous users cannot; authenticated clients cannot read private answer keys or directly update the wallet; no SECURITY DEFINER functions are exposed from the public API schema.
-- Migration 018 added the missing foreign-key indexes. The performance advisor no longer reports unindexed foreign keys; remaining unused-index notices are informational while tables have no workload.
+- 50 public RLS policies are present.
+- 12 game catalog entries, 12 current content packs, 12 published starter stages and 12 private answer keys are present — one starter stage per game.
+- Companion/shop/cosmetic, achievement, badge and task-template catalogs are seeded.
+- Private solution/validation tables have default-deny RLS and no API-role read access.
+- Authenticated clients can use the verified completion RPC; anonymous clients cannot. Client roles cannot read private answers or directly update XP, level, wallet or inventory.
+- Public `rating_metadata` has been stripped of solution, placement and winning-path keys. A check constraint blocks those keys from future public stage records. Verification found 0 of 12 published rows with a solution-bearing metadata key.
+- Daily challenge rewards are issued by a private database trigger only when a matching stage result is verified. The entry status and wallet/XP changes commit atomically and are idempotent.
+- Migration 018 added missing foreign-key indexes. Remaining performance-advisor findings are unused-index notices while the project has no real workload.
 
-## Flutter application
-- Arabic-first Material 3 app shell, GoRouter, local Drift storage, Android project, and Codemagic workflows for Debug APK, signed Release APK, AAB and Web.
-- All 12 games have a route and a playable starter screen: Sudoku, Nonogram, Memory Match, Sokoban, Futoshiki, Kakuro, Shikaku, Battleships, Skyscrapers, Rush Hour, Laser Lab and a four-triangle Tangram exercise.
-- The 12 starter solutions have an engine integration test. Engine-specific tests cover validation, movement and snapshots.
-- Each game stores/restores a local session. Stable local result IDs prevent the same owner/stage from incrementing guest progress twice after restarting the stage.
-- Guest completion updates device-local game progress only. Authenticated completion queues one idempotent server-verification operation; Supabase checks the submission against the private answer key before granting baseline XP/coins and updating cloud progress.
-- The Drift v2 upgrade path preserves v1 installations. A new local-session test suite covers guest progress de-duplication and authenticated completion queue behavior.
-- Authentication UI supports email/password sign-up, sign-in, password-recovery request and local guest play.
-- Player dashboard shows profile, wallet, statistics, tasks, achievements and badges. Basic shop and equipment screens use protected purchase/equip RPCs.
-- Social screen supports player search, incoming/outgoing friend requests, blocking/removal, friend challenges, daily/weekly challenge summaries and leaderboard data.
-- GitHub Actions pins JDK 17 and passes the public Supabase project URL/publishable key to Android and Web builds. Codemagic workflows pass the same public client configuration.
+## Flutter implementation
+- Arabic-first Material 3 shell, GoRouter, Drift local storage, Android Gradle project and Codemagic workflows for Debug APK, signed Release APK, AAB and Web.
+- Twelve games have a dedicated starter screen and route: Sudoku, Nonogram, Memory Match, Sokoban, Futoshiki, Kakuro, Shikaku, Battleships, Skyscrapers, Rush Hour, Laser Lab and a four-triangle Tangram exercise.
+- Engine-specific tests cover rules, movement and snapshots. An integration test checks all 12 starter solutions.
+- Each game saves and restores its local session. Stable local result IDs prevent duplicate local progress when a guest restarts the same stage.
+- Guest completion updates device-local game progress only. Authenticated completion is queued once, checked against the private answer key, and then awards baseline XP/coins through Supabase.
+- Drift v2 upgrades earlier local databases. Tests cover guest progress de-duplication and authenticated completion queue behaviour.
+- Authentication supports email/password sign-up, sign-in, password-recovery request and local guest play.
+- Player profile displays account statistics, wallet, tasks, achievements and badges. The shop uses protected purchase/equip RPCs.
+- Social screens provide player search, friend requests, block/remove, friend challenges, challenge summaries and leaderboard data.
+- Daily challenge assignment and verified completion/reward are connected to Supabase.
+- GitHub Actions pins JDK 17 and passes public Supabase configuration to Android and Web builds. Codemagic also passes the selected public client configuration.
 
-## Latest build verification
-- A previous run passed analyzer, tests and Web build, then reached Android debug APK assembly after JDK 17 was pinned; artifact upload had not yet been confirmed on that run.
-- The latest quality run for the current changes is in progress. Do not call CI green or claim an APK exists until its Android build and artifact upload steps complete.
-- No signed Release APK/AAB has been built through Codemagic in this work.
+## Build verification
+- A CI run on commit `660630e` passed Flutter dependency resolution, Drift generation, formatting, analysis, tests and Web release build, then entered Android debug APK assembly. That run did not complete the artifact-upload confirmation.
+- Android Gradle was subsequently migrated to AGP 9.3.1 / Gradle 9.5.0 with the modern application DSL and built-in Kotlin. Its CI run is still being validated.
+- The latest CI run after the daily challenge UI and public-metadata security changes is queued/in progress. Do not call it green until tests, Web, Android APK assembly and artifact upload complete.
+- No signed Release APK/AAB has been produced through Codemagic yet.
 
 ## Not production-complete
 - Only 12 starter stages are published, not the requested 6,000 validated stages.
-- Production stage generation, uniqueness proof and difficulty calibration for 500 stages per game are not complete.
-- Game selection/progression still needs full level maps, stage packs and content for every game. Advanced Sudoku variants and full solver/generator coverage are incomplete.
-- The player/shop/social screens are foundation screens; polished tournament flows, full challenge scoring, richer realtime interactions and the full daily/weekly calendar still need work.
-- The Tangram sample is a four-triangle teaching exercise, not the complete seven-piece classic Tangram set.
-- Full companion/cartoon artwork, animations, cosmetic image assets and a draggable companion overlay are not complete; catalog rows are not artwork.
-- Guest-to-account merge, cross-device conflict resolution and all-entity offline sync are not implemented.
-- Task types requiring trustworthy streak and speed/time evidence still need reliable server activity models.
-- Purchase/refund reconciliation and platform billing integrations are not implemented; current shop purchases use the in-game coin wallet only.
-- Server completion checking verifies the submitted demo answer, not a signed/verifiable move transcript. It is not full anti-cheat for multiplayer or public competitive play.
-- Email confirmation, custom SMTP delivery and native password-recovery deep links need end-to-end verification.
-- iOS build and Android/iOS/Web device runtime testing remain.
-- Signed Release APK/AAB require a permanent Android keystore uploaded to Codemagic with reference name `mind-orbit-release-key`. No signing key is stored in GitHub.
+- Production generation, uniqueness proof and difficulty calibration for 500 stages per game are not complete.
+- Full stage selection/progression, large content packs and deeper game-specific UI remain incomplete. Advanced Sudoku variants and full generator coverage are not complete.
+- Social flows still lack complete challenge result submission, tournament management and polished real-time updates. The weekly calendar and notification center need further work.
+- Tangram currently contains a four-triangle teaching exercise, not the classic seven-piece set.
+- Full companion/cartoon artwork, animation, cosmetics imagery and a draggable companion overlay are not present.
+- Guest-to-account merge, cross-device conflict resolution and offline sync for every entity are not implemented.
+- Streak/time-based tasks need reliable server activity evidence.
+- Store operations use the in-game coin wallet; Google Play/App Store billing, refund reconciliation and real-money purchases are not implemented.
+- Server completion checks the submitted demo answer, not a signed move transcript. It is not full anti-cheat for competitive multiplayer.
+- Email confirmation, SMTP delivery and native password-recovery deep links need end-to-end verification.
+- iOS build and device-level Android/iOS/Web runtime testing remain.
+- Signed Release APK/AAB requires a permanent Android keystore uploaded to Codemagic under `mind-orbit-release-key`. No signing key is committed to GitHub.
 
-A published demo stage, an engine class, a passing migration or a green analysis run is not proof that the requested 6,000-stage production game is complete.
+A starter screen, engine class, migration, green analysis run or Web build is not proof that the requested 6,000-stage production game is complete.

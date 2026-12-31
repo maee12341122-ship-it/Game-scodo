@@ -1,4 +1,4 @@
--- Structural RLS/security assertions for MIND ORBIT. Run after migrations 001–010.
+-- Structural RLS/security assertions for MIND ORBIT. Run after migrations 001–021.
 do $$
 declare
   v_expected text[] := array[
@@ -105,6 +105,39 @@ begin
       and validation_status='published'
   ) then
     raise exception 'The published Sudoku sample stage is missing';
+  end if;
+
+  if exists (
+    select 1
+    from public.game_stage_catalog
+    where validation_status='published'
+      and coalesce(rating_metadata, '{}'::jsonb) ?| array[
+        'solution','placements','rectangles','solutionMoves','solutionPushes',
+        'answer','answerKey','correctAnswer','winningMoves','targetLayout',
+        'solvedBoard','solutionBoard','solutionPath','correctPath'
+      ]::text[]
+  ) then
+    raise exception 'A public stage rating_metadata value contains a solution key';
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname='game_stage_catalog_no_public_solutions'
+      and conrelid='public.game_stage_catalog'::regclass
+  ) then
+    raise exception 'The public stage solution-metadata prevention constraint is missing';
+  end if;
+
+  if has_function_privilege(
+    'authenticated',
+    'private.process_daily_challenge_completion()',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'anon',
+    'private.process_daily_challenge_completion()',
+    'EXECUTE'
+  ) then
+    raise exception 'API roles can directly execute the private daily reward trigger function';
   end if;
   if not exists (
     select 1 from private.stage_answer_keys
