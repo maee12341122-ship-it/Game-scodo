@@ -14,8 +14,8 @@ class GameLibraryPage extends StatelessWidget {
     (id: 'skyscrapers', ar: 'ناطحات السحاب', en: 'Skyscrapers', icon: Icons.location_city, ready: true),
     (id: 'sokoban', ar: 'سوكوبان', en: 'Sokoban', icon: Icons.inventory_2_outlined, ready: true),
     (id: 'rush_hour', ar: 'ساعة الذروة', en: 'Rush Hour', icon: Icons.directions_car, ready: true),
-    (id: 'laser_lab', ar: 'مختبر الليزر', en: 'Laser Lab', icon: Icons.bolt, ready: false),
-    (id: 'tangram', ar: 'تانغرام', en: 'Tangram', icon: Icons.change_history, ready: false),
+    (id: 'laser_lab', ar: 'مختبر الليزر', en: 'Laser Lab', icon: Icons.bolt, ready: true),
+    (id: 'tangram', ar: 'تانغرام', en: 'Tangram', icon: Icons.change_history, ready: true),
     (id: 'memory_match', ar: 'تطابق الذاكرة', en: 'Memory Match', icon: Icons.extension, ready: true),
   ];
 
