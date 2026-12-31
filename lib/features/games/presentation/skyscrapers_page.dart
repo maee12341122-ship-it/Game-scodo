@@ -1,124 +1,206 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/skyscrapers_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/skyscrapers_engine.dart';
 
 class SkyscrapersPage extends StatefulWidget {
-  const SkyscrapersPage({super.key});
+  const SkyscrapersPage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
+
   @override
   State<SkyscrapersPage> createState() => _SkyscrapersPageState();
 }
 
-class _SkyscrapersPageState extends State<SkyscrapersPage> with WidgetsBindingObserver {
-  static const stageId = 'skyscrapers.standard.4x4.demo';
-  late final SkyscrapersEngine engine;
-  late final SkyscrapersPuzzle puzzle;
-  late final LocalSessionRepository sessions;
-  late final String? userId;
-  late SkyscrapersSession session;
-  late String sessionId;
-  int? selectedRow;
-  int? selectedColumn;
-  bool restoring = true;
-  String status = 'املأ اللوحة من 1 إلى 4، مع مراعاة أعداد المباني الظاهرة من كل جهة.';
+class _SkyscrapersPageState extends State<SkyscrapersPage>
+    with WidgetsBindingObserver {
+  late final SkyscrapersEngine _engine;
+  late final LocalSessionRepository _sessions;
+  late final String? _userId;
+  late final List<GeneratedSkyscrapersStage> _stages;
+  late int _stageIndex;
+  late GeneratedSkyscrapersStage _stage;
+  late SkyscrapersSession _session;
+  late String _sessionId;
+
+  int? _selectedRow;
+  int? _selectedColumn;
+  bool _restoring = true;
+  bool _switching = false;
+  String _status = 'املأ اللوحة من 1 إلى 4، مع مراعاة أعداد المباني الظاهرة من كل جهة.';
+
+  SkyscrapersPuzzle get _puzzle => _stage.puzzle;
+  String get _stageId => _stage.stageId;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    engine = SkyscrapersEngine();
-    puzzle = SkyscrapersPuzzle(
-      size: 4,
-      givens: const [
-        [1, 2, 0, 4],
-        [3, 0, 1, 2],
-        [2, 1, 4, 0],
-        [0, 3, 2, 1],
-      ],
-      top: const [3, 2, 2, 1],
-      bottom: const [1, 2, 2, 3],
-      left: const [4, 2, 2, 1],
-      right: const [1, 2, 2, 4],
-    );
-    sessions = LocalSessionRepository(AppBootstrap.database);
-    userId = AppBootstrap.isSupabaseInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
-    sessionId = const Uuid().v4();
-    session = engine.createSession(puzzle);
-    unawaited(restore());
+    _engine = SkyscrapersEngine();
+    _sessions = LocalSessionRepository(AppBootstrap.database);
+    _stages = const SkyscrapersStageGenerator().generatePack();
+    _stageIndex = widget.stageNumber.clamp(1, _stages.length).toInt() - 1;
+    _stage = _stages[_stageIndex];
+    _userId = AppBootstrap.isSupabaseInitialized
+        ? Supabase.instance.client.auth.currentUser?.id
+        : null;
+    _sessionId = const Uuid().v4();
+    _session = _engine.createSession(_puzzle);
+    unawaited(_restore());
   }
 
-  Future<void> restore() async {
+  String _difficultyLabel(String difficulty) => switch (difficulty) {
+        'beginner' => 'مبتدئ',
+        'easy' => 'سهل',
+        'medium' => 'متوسط',
+        'advanced' => 'متقدم',
+        'expert' => 'خبير',
+        _ => difficulty,
+      };
+
+  Future<void> _restore() async {
+    final stage = _stage;
+    final stageId = stage.stageId;
     try {
-      final saved = await sessions.latest(gameId: engine.gameId, stageId: stageId, userId: userId);
-      if (!mounted) return;
+      final saved = await _sessions.latest(
+        gameId: _engine.gameId,
+        stageId: stageId,
+        userId: _userId,
+      );
+      if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {
         final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;
-        final board = (data['board'] as List).map((row) => (row as List).cast<int>()).toList();
-        session = engine.restoreSession(SkyscrapersSnapshot(
-          puzzle: puzzle, board: board,
-          moves: data['moves'] as int,
-          errors: data['errors'] as int,
-        ));
-        sessionId = saved.sessionId;
+        final board = (data['board'] as List)
+            .map((row) => (row as List).cast<int>())
+            .toList();
+        _session = _engine.restoreSession(
+          SkyscrapersSnapshot(
+            puzzle: stage.puzzle,
+            board: board,
+            moves: data['moves'] as int,
+            errors: data['errors'] as int,
+          ),
+        );
+        _sessionId = saved.sessionId;
       }
-      setState(() { restoring = false; status = 'تم استعادة التقدم المحلي.'; });
-    } catch (error, stack) {
-      debugPrint('Skyscrapers restore failed: $error\n$stack');
-      if (mounted) setState(() { restoring = false; status = 'بدأت مرحلة جديدة.'; });
+      setState(() {
+        _restoring = false;
+        _status = _engine.validate(_session).isComplete
+            ? 'تم استعادة مرحلة مكتملة.'
+            : 'تم استعادة تقدمك المحلي.';
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Skyscrapers restore failed: $error\n$stackTrace');
+      if (mounted && _stage.stageId == stageId) {
+        setState(() {
+          _restoring = false;
+          _status = 'بدأت مرحلة محلية جديدة.';
+        });
+      }
     }
   }
 
-  Future<void> persist() async {
-    final s = engine.saveSession(session);
-    await sessions.save(
-      sessionId: sessionId, gameId: engine.gameId, stageId: stageId,
-      state: engine.validate(session).isComplete ? 'completed' : 'in_progress',
-      userId: userId, moveCount: s.moves, errorCount: s.errors,
-      completionAnswer: s.board,
-      snapshot: {'board': s.board, 'moves': s.moves, 'errors': s.errors},
+  Future<void> _persist() async {
+    final snapshot = _engine.saveSession(_session);
+    await _sessions.save(
+      sessionId: _sessionId,
+      gameId: _engine.gameId,
+      stageId: _stageId,
+      state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
+      userId: _userId,
+      moveCount: snapshot.moves,
+      errorCount: snapshot.errors,
+      completionAnswer: snapshot.board,
+      snapshot: <String, Object?>{
+        'board': snapshot.board,
+        'moves': snapshot.moves,
+        'errors': snapshot.errors,
+        'stageNumber': _stage.stageNumber,
+      },
     );
   }
 
-  void persistQuietly() {
-    unawaited(persist().catchError((Object error, StackTrace stack) {
-      debugPrint('Skyscrapers save failed: $error\n$stack');
-      if (mounted) setState(() => status = 'تعذر حفظ التقدم محلياً.');
+  void _persistQuietly() {
+    unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
+      debugPrint('Skyscrapers save failed: $error\n$stackTrace');
+      if (mounted) setState(() => _status = 'تعذر حفظ التقدم محلياً.');
     }));
   }
 
-  void enter(int value) {
-    if (restoring || selectedRow == null || selectedColumn == null) {
-      setState(() => status = 'اختر خلية غير ثابتة أولاً.');
-      return;
+  Future<void> _switchStage(int number) async {
+    if (_switching || number < 1 || number > _stages.length) return;
+    if (number == _stage.stageNumber) return;
+    setState(() => _switching = true);
+    try {
+      await _persist();
+      if (!mounted) return;
+      setState(() {
+        _stageIndex = number - 1;
+        _stage = _stages[_stageIndex];
+        _sessionId = const Uuid().v4();
+        _session = _engine.createSession(_puzzle);
+        _selectedRow = null;
+        _selectedColumn = null;
+        _status = 'يتم تحميل المرحلة $number…';
+      });
+      await _restore();
+    } catch (error, stackTrace) {
+      debugPrint('Skyscrapers stage switch failed: $error\n$stackTrace');
+      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة.');
+    } finally {
+      if (mounted) setState(() => _switching = false);
     }
-    final result = engine.applyMove(session, SkyscrapersMove(selectedRow!, selectedColumn!, value));
-    final validation = engine.validate(session);
-    setState(() {
-      status = result.accepted
-          ? (validation.isComplete ? 'ممتاز! اكتشفت ترتيب المباني الصحيح.' : 'تم حفظ الحركة.')
-          : 'الرقم يسبب تعارضاً في الصف أو العمود أو في أرقام الرؤية.';
-    });
-    persistQuietly();
   }
 
-  void restart() {
+  void _enter(int value) {
+    if (_restoring || _switching || _engine.validate(_session).isComplete) {
+      return;
+    }
+    if (_selectedRow == null || _selectedColumn == null) {
+      setState(() => _status = 'اختر خلية غير ثابتة أولاً.');
+      return;
+    }
+    final result = _engine.applyMove(
+      _session,
+      SkyscrapersMove(_selectedRow!, _selectedColumn!, value),
+    );
+    final validation = _engine.validate(_session);
     setState(() {
-      session = engine.createSession(puzzle);
-      sessionId = const Uuid().v4();
-      selectedRow = null;
-      selectedColumn = null;
-      status = 'أعيدت المرحلة.';
+      _status = result.accepted
+          ? (validation.isComplete
+              ? 'ممتاز! اكتشفت ترتيب المباني في المرحلة ${_stage.stageNumber}.'
+              : 'تم حفظ الحركة.')
+          : 'الرقم يسبب تعارضاً في الصف أو العمود أو في أرقام الرؤية.';
     });
-    persistQuietly();
+    _persistQuietly();
+  }
+
+  void _restart() {
+    if (_switching) return;
+    setState(() {
+      _session = _engine.createSession(_puzzle);
+      _sessionId = const Uuid().v4();
+      _selectedRow = null;
+      _selectedColumn = null;
+      _status = 'أعيدت المرحلة.';
+    });
+    _persistQuietly();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.detached) persistQuietly();
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _persistQuietly();
+    }
   }
 
   @override
@@ -128,61 +210,218 @@ class _SkyscrapersPageState extends State<SkyscrapersPage> with WidgetsBindingOb
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Skyscrapers 4×4'),
-      actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
-    ),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: puzzle.top.map((n) => SizedBox(width: 52, child: Center(child: Text(n.toString(), style: Theme.of(context).textTheme.titleMedium)))).toList()),
-              const SizedBox(height: 4),
-              for (var row = 0; row < 4; row++)
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  SizedBox(width: 32, child: Center(child: Text(puzzle.left[row].toString()))),
-                  for (var col = 0; col < 4; col++)
-                    Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: SizedBox(
-                        width: 48, height: 48,
-                        child: InkWell(
-                          onTap: puzzle.givens[row][col] != 0 ? null : () => setState(() { selectedRow = row; selectedColumn = col; }),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: selectedRow == row && selectedColumn == col
-                                  ? Theme.of(context).colorScheme.primaryContainer
-                                  : Theme.of(context).colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                            ),
-                            child: Center(child: Text(session.board[row][col] == 0 ? '' : session.board[row][col].toString(), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: puzzle.givens[row][col] != 0 ? FontWeight.bold : FontWeight.normal))),
+  Widget build(BuildContext context) {
+    final solved = _engine.validate(_session).isComplete;
+    const cellSize = 50.0;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Skyscrapers 4×4'),
+        actions: [
+          IconButton(
+            tooltip: 'المرحلة السابقة',
+            onPressed: _switching || _stageIndex == 0
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber - 1)),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Center(
+            child: Text(
+              '${_stage.stageNumber}/${_stages.length}',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          IconButton(
+            tooltip: 'المرحلة التالية',
+            onPressed: _switching || _stageIndex == _stages.length - 1
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber + 1)),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
+            onPressed: _switching ? null : _restart,
+            icon: const Icon(Icons.restart_alt),
+            tooltip: 'إعادة',
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('المرحلة ${_stage.stageNumber}'),
+                    Chip(label: Text(_difficultyLabel(_stage.difficulty))),
+                    Text('${_stage.givenCount} أرقام ثابتة'),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'الأرقام من 1 إلى 4 دون تكرار. الرقم على الحافة يحدد عدد المباني المرئية من ذلك الاتجاه.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(width: 30),
+                    for (var column = 0; column < 4; column++)
+                      SizedBox(
+                        width: cellSize,
+                        child: Center(
+                          child: Text(
+                            _puzzle.top[column] == 0
+                                ? '·'
+                                : _puzzle.top[column].toString(),
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
                       ),
+                    const SizedBox(width: 30),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                for (var row = 0; row < 4; row++)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 30,
+                        child: Center(
+                          child: Text(
+                            _puzzle.left[row] == 0
+                                ? '·'
+                                : _puzzle.left[row].toString(),
+                          ),
+                        ),
+                      ),
+                      for (var column = 0; column < 4; column++)
+                        Padding(
+                          padding: const EdgeInsets.all(1),
+                          child: SizedBox(
+                            width: cellSize - 2,
+                            height: cellSize - 2,
+                            child: InkWell(
+                              onTap: _puzzle.givens[row][column] != 0 ||
+                                      _switching ||
+                                      _restoring ||
+                                      solved
+                                  ? null
+                                  : () => setState(() {
+                                        _selectedRow = row;
+                                        _selectedColumn = column;
+                                      }),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: _selectedRow == row &&
+                                          _selectedColumn == column
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .primaryContainer
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    _session.board[row][column] == 0
+                                        ? ''
+                                        : _session.board[row][column].toString(),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          fontWeight:
+                                              _puzzle.givens[row][column] != 0
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w500,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        width: 30,
+                        child: Center(
+                          child: Text(
+                            _puzzle.right[row] == 0
+                                ? '·'
+                                : _puzzle.right[row].toString(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(width: 30),
+                    for (var column = 0; column < 4; column++)
+                      SizedBox(
+                        width: cellSize,
+                        child: Center(
+                          child: Text(
+                            _puzzle.bottom[column] == 0
+                                ? '·'
+                                : _puzzle.bottom[column].toString(),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 30),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: List<Widget>.generate(
+                    4,
+                    (index) => FilledButton.tonal(
+                      onPressed: _switching || _restoring || solved
+                          ? null
+                          : () => _enter(index + 1),
+                      child: Text((index + 1).toString()),
                     ),
-                  SizedBox(width: 32, child: Center(child: Text(puzzle.right[row].toString()))),
-                ]),
-              const SizedBox(height: 4),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: puzzle.bottom.map((n) => SizedBox(width: 52, child: Center(child: Text(n.toString(), style: Theme.of(context).textTheme.titleMedium)))).toList()),
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 7,
-                children: List.generate(4, (index) => FilledButton.tonal(onPressed: () => enter(index + 1), child: Text((index + 1).toString()))),
-              ),
-              const SizedBox(height: 12),
-              Text(status, textAlign: TextAlign.center),
-              if (restoring) const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator()),
-            ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(_status, textAlign: TextAlign.center),
+                if (_restoring || _switching) ...[
+                  const SizedBox(height: 10),
+                  const CircularProgressIndicator(),
+                ],
+                if (solved && _stageIndex < _stages.length - 1) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _switching
+                        ? null
+                        : () => unawaited(
+                              _switchStage(_stage.stageNumber + 1),
+                            ),
+                    icon: const Icon(Icons.arrow_forward),
+                    label: const Text('المرحلة التالية'),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

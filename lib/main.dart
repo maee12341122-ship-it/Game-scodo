@@ -77,7 +77,9 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/skyscrapers',
-          builder: (context, state) => const SkyscrapersPage(),
+          builder: (context, state) => SkyscrapersPage(
+            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+          ),
         ),
         GoRoute(
           path: 'games/rush_hour',
