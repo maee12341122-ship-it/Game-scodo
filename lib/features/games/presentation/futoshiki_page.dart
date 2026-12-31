@@ -70,7 +70,6 @@ class _FutoshikiPageState extends State<FutoshikiPage>
         gameId: _engine.gameId,
         stageId: stageId,
         userId: _userId,
-      contentVersion: 3,
       );
       if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {
@@ -107,6 +106,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      contentVersion: 3,
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,
       completionAnswer: snapshot.board,

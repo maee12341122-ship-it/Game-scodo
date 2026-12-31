@@ -71,7 +71,6 @@ class _NonogramPageState extends State<NonogramPage>
         gameId: _engine.gameId,
         stageId: stageId,
         userId: _userId,
-      contentVersion: 2,
       );
       if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {
@@ -113,6 +112,7 @@ class _NonogramPageState extends State<NonogramPage>
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      contentVersion: 2,
       moveCount: snapshot.moves,
       completionAnswer: snapshot.board
           .map((row) => row.map((cell) => cell == 1).toList())

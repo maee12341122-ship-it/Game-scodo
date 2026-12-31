@@ -84,7 +84,6 @@ class _ShikakuPageState extends State<ShikakuPage>
         gameId: _engine.gameId,
         stageId: stageId,
         userId: _userId,
-      contentVersion: 2,
       );
       if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {
@@ -153,6 +152,7 @@ class _ShikakuPageState extends State<ShikakuPage>
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      contentVersion: 2,
       moveCount: snapshot.moves,
       completionAnswer: _answerPayload(),
       snapshot: <String, Object?>{

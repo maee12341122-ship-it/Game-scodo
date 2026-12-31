@@ -68,7 +68,6 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
         gameId: _engine.gameId,
         stageId: stageId,
         userId: _userId,
-      contentVersion: 2,
       );
       if (!mounted || _stage.stageId != stageId) return;
       if (saved == null) {
@@ -118,6 +117,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      contentVersion: 2,
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,
       completionAnswer: snapshot.board,

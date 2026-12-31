@@ -93,7 +93,6 @@ class _SokobanPageState extends State<SokobanPage>
         gameId: _engine.gameId,
         stageId: _stageId,
         userId: _userId,
-      contentVersion: 2,
       );
       if (!mounted) return;
       if (saved != null) {
@@ -130,6 +129,7 @@ class _SokobanPageState extends State<SokobanPage>
       stageId: _stageId,
       state: _session.isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      contentVersion: 2,
       moveCount: snapshot.moves,
       completionAnswer: <String, Object?>{
         'finalPlayer': <int>[snapshot.player.x, snapshot.player.y],

@@ -60,7 +60,6 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
         gameId: _engine.gameId,
         stageId: _stageId,
         userId: _userId,
-      contentVersion: 2,
       );
       if (!mounted) return;
       if (saved != null) {
@@ -101,6 +100,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
       stageId: _stageId,
       state: _session.isComplete ? 'completed' : 'in_progress',
       userId: _userId,
+      contentVersion: 2,
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,
       completionAnswer: <String, Object?>{
