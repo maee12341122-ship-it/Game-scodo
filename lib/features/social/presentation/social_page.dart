@@ -23,6 +23,7 @@ class _SocialPageState extends State<SocialPage> {
   List<Map<String, dynamic>> searchResults = [];
   List<Map<String, dynamic>> leaderboard = [];
   Map<String, dynamic>? daily;
+  int dailyStageNumber = 1;
   Map<String, dynamic>? weekly;
   List<Map<String, dynamic>> publishedStages = [];
 
@@ -74,15 +75,27 @@ class _SocialPageState extends State<SocialPage> {
       final overview = Map<String, dynamic>.from(
         results[0] as Map? ?? <String, dynamic>{},
       );
+      final dailyPayload = overview['daily_challenge'] is Map
+          ? Map<String, dynamic>.from(overview['daily_challenge'] as Map)
+          : null;
+      var nextDailyStageNumber = 1;
+      if (dailyPayload != null) {
+        final dailyStage = await client
+            .from('game_stage_catalog')
+            .select('stage_number')
+            .eq('stage_id', textValue(dailyPayload['stage_id'], ''))
+            .maybeSingle();
+        nextDailyStageNumber =
+            number(dailyStage?['stage_number']).clamp(1, 500);
+      }
       if (!mounted) return;
       setState(() {
         friends = _asRows(overview['friends']);
         incoming = _asRows(overview['incoming_requests']);
         outgoing = _asRows(overview['outgoing_requests']);
         challenges = _asRows(overview['challenges']);
-        daily = overview['daily_challenge'] is Map
-            ? Map<String, dynamic>.from(overview['daily_challenge'] as Map)
-            : null;
+        daily = dailyPayload;
+        dailyStageNumber = nextDailyStageNumber;
         weekly = overview['weekly_challenge'] is Map
             ? Map<String, dynamic>.from(overview['weekly_challenge'] as Map)
             : null;
@@ -585,7 +598,11 @@ class _SocialPageState extends State<SocialPage> {
                         ? const Chip(label: Text('مكتمل'))
                         : FilledButton.tonal(
                             onPressed: () => context.go(
-                                '/games/' + textValue(daily!['game_id'])),
+                              '/games/' +
+                                  textValue(daily!['game_id']) +
+                                  '?stage=' +
+                                  dailyStageNumber.toString(),
+                            ),
                             child: const Text('العب'),
                           ),
                   )),
