@@ -67,10 +67,9 @@ class _SocialPageState extends State<SocialPage> {
         client.from('game_stage_catalog')
             .select('game_id,stage_id,stage_number,content_version')
             .eq('validation_status', 'published')
-            .eq('game_id', 'sudoku')
             .eq('stage_number', 1)
-            .eq('content_version', 2)
-            .limit(1),
+            .order('game_id')
+            .limit(30),
       ]);
       final overview = Map<String, dynamic>.from(
         results[0] as Map? ?? <String, dynamic>{},
@@ -201,24 +200,74 @@ class _SocialPageState extends State<SocialPage> {
     }
   }
 
+  String gameLabel(String id) => switch (id) {
+        'sudoku' => 'سودوكو',
+        'nonogram' => 'نونوجرام',
+        'memory_match' => 'تطابق الذاكرة',
+        'sokoban' => 'سوكوبان',
+        'futoshiki' => 'فوتوشيكي',
+        'kakuro' => 'كاكورو',
+        'shikaku' => 'شيكاكو',
+        'battleships' => 'السفن الحربية',
+        'skyscrapers' => 'ناطحات السحاب',
+        'rush_hour' => 'ساعة الذروة',
+        'laser_lab' => 'مختبر الليزر',
+        'tangram' => 'تانغرام',
+        _ => id,
+      };
+
   Future<void> createChallenge(String friendId) async {
     if (busy) return;
-    if (publishedStages.isEmpty) {
+    final availableStages = publishedStages
+        .where((row) =>
+            textValue(row['stage_id']).contains('.generated.'))
+        .toList();
+    if (availableStages.isEmpty) {
       setState(() => message = 'لا توجد مراحل منشورة يمكن التحدي عليها الآن.');
       return;
     }
-    final stage = publishedStages.firstWhere(
-      (row) => row['game_id'] == 'sudoku',
-      orElse: () => publishedStages.first,
+
+    final selectedStage = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('اختر لعبة التحدي'),
+        content: SizedBox(
+          width: 360,
+          child: ListView(
+            shrinkWrap: true,
+            children: availableStages.map((stage) {
+              final gameId = textValue(stage['game_id']);
+              return ListTile(
+                leading: const Icon(Icons.extension_outlined),
+                title: Text(gameLabel(gameId)),
+                subtitle: const Text('المرحلة الأولى'),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(dialogContext).pop(stage),
+              );
+            }).toList(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+        ],
+      ),
     );
-    setState(() { busy = true; message = null; });
+    if (!mounted || selectedStage == null) return;
+
+    setState(() {
+      busy = true;
+      message = null;
+    });
     try {
       await Supabase.instance.client.rpc<dynamic>(
         'create_friend_challenge',
         params: {
           'p_friend_user_id': friendId,
-          'p_game_id': stage['game_id'],
-          'p_stage_id': stage['stage_id'],
+          'p_game_id': selectedStage['game_id'],
+          'p_stage_id': selectedStage['stage_id'],
           'p_competition_type': 'fewest_moves',
           'p_ends_at': null,
         },
@@ -226,12 +275,13 @@ class _SocialPageState extends State<SocialPage> {
       await load();
       if (mounted) setState(() => message = 'تم إرسال تحدي الصديق.');
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة.');
+      if (mounted) {
+        setState(() => message = 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
-
   Future<void> respondChallenge(String challengeId, bool accept) async {
     if (busy) return;
     setState(() { busy = true; message = null; });
