@@ -2,7 +2,7 @@
 # Self-bootstrapping Gradle launcher. Avoids committing Gradle wrapper binaries.
 set -eu
 APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-GRADLE_VERSION="9.3.1"
+GRADLE_VERSION="9.5.0"
 GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
 GRADLE_INSTALL_ROOT="$GRADLE_USER_HOME/mind-orbit"
 GRADLE_HOME="$GRADLE_INSTALL_ROOT/gradle-$GRADLE_VERSION"

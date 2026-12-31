@@ -1,9 +1,9 @@
+import com.android.build.api.dsl.ApplicationExtension
 import java.io.File
 import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -15,15 +15,16 @@ val ciKeystorePath = System.getenv("CM_KEYSTORE_PATH")
 val hasCiSigning = !ciKeystorePath.isNullOrBlank() && File(ciKeystorePath).exists()
 val hasLocalSigning = signingProperties.getProperty("storeFile").orEmpty().isNotBlank()
 
-android {
+extensions.configure<ApplicationExtension>("android") {
     namespace = "com.maeentech.mindorbit"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = JavaVersion.VERSION_17.toString() }
+
     defaultConfig {
         applicationId = "com.maeentech.mindorbit"
         minSdk = 23
@@ -32,6 +33,7 @@ android {
         versionName = flutter.versionName
         multiDexEnabled = true
     }
+
     signingConfigs {
         if (hasCiSigning) {
             create("release") {
@@ -49,12 +51,24 @@ android {
             }
         }
     }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
             isShrinkResources = false
-            if (hasCiSigning || hasLocalSigning) signingConfig = signingConfigs.getByName("release")
+            if (hasCiSigning || hasLocalSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }
-flutter { source = "../.." }
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}
