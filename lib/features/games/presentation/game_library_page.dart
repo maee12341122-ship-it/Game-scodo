@@ -30,7 +30,7 @@ class GameLibraryPage extends StatelessWidget {
           actions: <Widget>[
             IconButton(
               tooltip: isArabic ? 'الحساب' : 'Account',
-              onPressed: () => context.go('/account'),
+              onPressed: () => context.go('/player'),
               icon: const Icon(Icons.account_circle_outlined),
             ),
           ],

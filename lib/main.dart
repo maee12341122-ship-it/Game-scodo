@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/bootstrap/app_bootstrap.dart';
 import 'features/auth/presentation/auth_page.dart';
+import 'features/player/presentation/player_dashboard_page.dart';
 import 'features/games/presentation/game_library_page.dart';
 import 'features/games/presentation/memory_match_page.dart';
 import 'features/games/presentation/nonogram_page.dart';
@@ -83,6 +84,10 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: '/account',
       builder: (context, state) => const AuthPage(),
+    ),
+    GoRoute(
+      path: '/player',
+      builder: (context, state) => const PlayerDashboardPage(),
     ),
   ],
 );
