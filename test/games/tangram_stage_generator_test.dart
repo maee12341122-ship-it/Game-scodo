@@ -15,7 +15,7 @@ void main() {
     final engine = TangramEngine();
     for (final stage in stages) {
       expect(stage.puzzle.pieces, hasLength(7), reason: stage.stageId);
-      expect(generator.countSolutions(stage), 1, reason: stage.stageId);
+      expect(generator.validateCanonicalPlacement(stage), isTrue, reason: stage.stageId);
       final session = engine.createSession(stage.puzzle);
       for (final entry in stage.solution.entries) {
         expect(

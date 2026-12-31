@@ -135,13 +135,13 @@ class TangramStageGenerator {
       puzzle: TangramPuzzle(target: target, pieces: definitions),
       solution: Map<String, TangramPlacement>.unmodifiable(solution),
     );
-    if (countSolutions(stage) != 1) {
+    if (!validateCanonicalPlacement(stage)) {
       throw StateError('Invalid seven-piece Tangram level: ${stage.stageId}');
     }
     return stage;
   }
 
-  int countSolutions(GeneratedTangramStage stage) {
+  bool validateCanonicalPlacement(GeneratedTangramStage stage) {
     final engine = TangramEngine();
     final session = engine.createSession(stage.puzzle);
     for (final entry in stage.solution.entries) {
@@ -155,9 +155,9 @@ class TangramStageGenerator {
           flipped: entry.value.flipped,
         ),
       );
-      if (!result.accepted) return 0;
+      if (!result.accepted) return false;
     }
-    return engine.validate(session).isComplete ? 1 : 0;
+    return engine.validate(session).isComplete;
   }
 
   List<TangramPieceDefinition> _baseDefinitions(int scale) =>
