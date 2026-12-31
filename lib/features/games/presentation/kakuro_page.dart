@@ -3,18 +3,21 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/kakuro_engine.dart';
+import '../content/kakuro_stage_generator.dart';
 
 class KakuroPage extends StatefulWidget {
-  const KakuroPage({super.key});
+  const KakuroPage({super.key, this.stageNumber = 1});
+  final int stageNumber;
   @override
   State<KakuroPage> createState() => _KakuroPageState();
 }
 
 class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
-  static const stageId = 'kakuro.basic.2x2.demo';
+  late final String stageId;
   late final KakuroEngine engine;
   late final KakuroPuzzle puzzle;
   late final LocalSessionRepository sessions;
@@ -31,16 +34,11 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     engine = KakuroEngine();
-    puzzle = KakuroPuzzle(
-      width: 2,
-      height: 2,
-      runs: [
-        KakuroRun(direction: KakuroRunDirection.across, target: 3, cells: const [KakuroCell(0, 0), KakuroCell(0, 1)]),
-        KakuroRun(direction: KakuroRunDirection.across, target: 4, cells: const [KakuroCell(1, 0), KakuroCell(1, 1)]),
-        KakuroRun(direction: KakuroRunDirection.down, target: 4, cells: const [KakuroCell(0, 0), KakuroCell(1, 0)]),
-        KakuroRun(direction: KakuroRunDirection.down, target: 3, cells: const [KakuroCell(0, 1), KakuroCell(1, 1)]),
-      ],
-    );
+    final generatedStage = KakuroStageGenerator()
+        .generatePack(count: widget.stageNumber)
+        .last;
+    stageId = generatedStage.stageId;
+    puzzle = generatedStage.puzzle;
     sessions = LocalSessionRepository(AppBootstrap.database);
     userId = AppBootstrap.isSupabaseInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
     sessionId = const Uuid().v4();
@@ -133,7 +131,7 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Kakuro 2×2'),
+      title: Text('Kakuro 2×2 · ${widget.stageNumber}/500'),
       actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
     ),
     body: Center(
@@ -188,7 +186,35 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
               TextButton(onPressed: () => enter(0), child: const Text('مسح الخلية')),
               const SizedBox(height: 10),
               Text(status, textAlign: TextAlign.center),
-              if (restoring) const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator()),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: widget.stageNumber <= 1
+                        ? null
+                        : () => context.go(
+                              '/games/kakuro?stage=${widget.stageNumber - 1}',
+                            ),
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('السابق'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: widget.stageNumber >= 500
+                        ? null
+                        : () => context.go(
+                              '/games/kakuro?stage=${widget.stageNumber + 1}',
+                            ),
+                    icon: const Icon(Icons.chevron_right),
+                    label: const Text('التالي'),
+                  ),
+                ],
+              ),
+              if (restoring)
+                const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: CircularProgressIndicator(),
+                ),
             ],
           ),
         ),
