@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
@@ -27,11 +28,18 @@ class AuthRepository {
   Future<AuthResponse> signIn({
     required String email,
     required String password,
-  }) {
-    return _client.auth.signInWithPassword(
+  }) async {
+    final response = await _client.auth.signInWithPassword(
       email: email.trim(),
       password: password,
     );
+    // Challenge assignment is idempotent and must not fail login itself.
+    try {
+      await _client.rpc('ensure_player_challenges');
+    } catch (error) {
+      debugPrint('MIND ORBIT challenge assignment will retry later: $error');
+    }
+    return response;
   }
 
   Future<void> requestPasswordRecovery(String email) {
