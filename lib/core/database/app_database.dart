@@ -110,7 +110,9 @@ class LocalInventory extends Table {
 
 class LocalPendingPurchases extends Table {
   TextColumn get purchaseRequestId => text()();
+  TextColumn get userId => text().withDefault(const Constant(''))();
   TextColumn get itemId => text()();
+  TextColumn get category => text().withDefault(const Constant(''))();
   TextColumn get requestState =>
       text().withDefault(const Constant('pending'))();
   TextColumn get resultJson => text().nullable()();
@@ -203,7 +205,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -225,6 +227,10 @@ class AppDatabase extends _$AppDatabase {
             await migrator.createTable(localPendingPurchases);
             await migrator.createTable(syncConflicts);
             await migrator.createTable(localNotifications);
+          }
+          if (from < 3) {
+            await migrator.addColumn(localPendingPurchases, localPendingPurchases.userId);
+            await migrator.addColumn(localPendingPurchases, localPendingPurchases.category);
           }
         },
       );

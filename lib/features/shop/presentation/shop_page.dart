@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../../../core/database/app_database.dart';
+import '../../sync/sync_manager.dart';
+import '../data/local_purchase_queue.dart';
 
 class ShopPage extends StatefulWidget {
   const ShopPage({super.key});
@@ -21,6 +25,7 @@ class _ShopPageState extends State<ShopPage> {
   Set<String> owned = <String>{};
   Set<String> equipped = <String>{};
   String? activeCompanionId;
+  Set<String> pendingItems = <String>{};
 
   bool get signedIn => AppBootstrap.isSupabaseInitialized &&
       Supabase.instance.client.auth.currentUser != null;
@@ -31,34 +36,141 @@ class _ShopPageState extends State<ShopPage> {
     unawaited(load());
   }
 
+  String _cacheKey(String userId) => 'mind_orbit.shop.snapshot.$userId';
+
+  Future<void> _saveCache(String userId, Map<String, Object?> snapshot) async {
+    await AppBootstrap.database.into(AppBootstrap.database.localUserSettings)
+        .insertOnConflictUpdate(
+      LocalUserSettingsCompanion.insert(
+        settingKey: _cacheKey(userId),
+        settingValue: jsonEncode(snapshot),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>?> _readCache(String userId) async {
+    final row = await (AppBootstrap.database.select(
+      AppBootstrap.database.localUserSettings,
+    )..where((setting) => setting.settingKey.equals(_cacheKey(userId))))
+        .getSingleOrNull();
+    if (row == null) return null;
+    final decoded = jsonDecode(row.settingValue);
+    return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+  }
+
   Future<void> load() async {
-    if (mounted) setState(() { loading = true; message = null; });
+    if (mounted) {
+      setState(() {
+        loading = true;
+        message = null;
+      });
+    }
     if (!signedIn) {
-      if (mounted) setState(() { loading = false; message = 'المتجر السحابي يحتاج إلى تسجيل الدخول. يمكنك اللعب كضيف دون مشتريات.'; });
+      if (mounted) {
+        setState(() {
+          loading = false;
+          message =
+              'المتجر السحابي يحتاج إلى تسجيل الدخول. يمكنك اللعب كضيف دون مشتريات.';
+        });
+      }
       return;
     }
+
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser!.id;
     try {
-      final client = Supabase.instance.client;
-      final uid = client.auth.currentUser!.id;
       final result = await Future.wait<dynamic>([
         client.from('shop_catalog').select().eq('is_active', true).order('coin_price'),
         client.from('player_inventory').select().eq('user_id', uid),
         client.from('player_wallets').select().eq('user_id', uid).maybeSingle(),
         client.from('companion_customizations').select().eq('user_id', uid).maybeSingle(),
       ]);
-      if (!mounted) return;
+
+      final nextItems = (result[0] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      final nextOwned = (result[1] as List)
+          .map((row) => (row as Map)['item_id'].toString())
+          .toSet();
+      final nextBalance =
+          ((result[2] as Map?)?['available_balance'] as num?)?.toInt() ?? 0;
       final custom = result[3] as Map?;
       final currentCosmetics = custom?['equipped_cosmetics'];
+      final nextEquipped = currentCosmetics is List
+          ? currentCosmetics.map((value) => value.toString()).toSet()
+          : <String>{};
+      final nextCompanion = custom?['active_companion_id']?.toString();
+
+      try {
+        await _saveCache(uid, <String, Object?>{
+          'items': nextItems,
+          'owned': nextOwned.toList(),
+          'balance': nextBalance,
+          'equipped': nextEquipped.toList(),
+          'activeCompanionId': nextCompanion,
+        });
+      } catch (error) {
+        debugPrint('MIND ORBIT shop cache update failed: $error');
+      }
+
+      final purchases = await LocalPurchaseQueue(AppBootstrap.database).forUser(uid);
+      if (!mounted) return;
       setState(() {
-        items = (result[0] as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
-        owned = (result[1] as List).map((r) => (r as Map)['item_id'].toString()).toSet();
-        balance = ((result[2] as Map?)?['available_balance'] as num?)?.toInt() ?? 0;
-        equipped = currentCosmetics is List ? currentCosmetics.map((v) => v.toString()).toSet() : <String>{};
-        activeCompanionId = custom?['active_companion_id']?.toString();
+        items = nextItems;
+        owned = nextOwned;
+        balance = nextBalance;
+        equipped = nextEquipped;
+        activeCompanionId = nextCompanion;
+        pendingItems = purchases
+            .where((purchase) => purchase.requestState == 'pending')
+            .map((purchase) => purchase.itemId)
+            .toSet();
         loading = false;
+        message = purchases.any((purchase) => purchase.requestState == 'rejected')
+            ? 'هناك طلب شراء رُفض عند التحقق من رصيد الحساب. راجع العنصر ثم أعد المحاولة.'
+            : null;
       });
     } catch (_) {
-      if (mounted) setState(() { loading = false; message = 'تعذر تحميل المتجر. تحقق من الاتصال.'; });
+      try {
+        final cached = await _readCache(uid);
+        final purchases = await LocalPurchaseQueue(AppBootstrap.database).forUser(uid);
+        if (!mounted) return;
+        if (cached == null) {
+          setState(() {
+            loading = false;
+            message = 'المتجر غير متصل ولا توجد نسخة محفوظة سابقة.';
+          });
+          return;
+        }
+        setState(() {
+          items = (cached['items'] as List? ?? <dynamic>[])
+              .map((row) => Map<String, dynamic>.from(row as Map))
+              .toList();
+          owned = (cached['owned'] as List? ?? <dynamic>[])
+              .map((value) => value.toString())
+              .toSet();
+          balance = (cached['balance'] as num?)?.toInt() ?? 0;
+          equipped = (cached['equipped'] as List? ?? <dynamic>[])
+              .map((value) => value.toString())
+              .toSet();
+          activeCompanionId = cached['activeCompanionId']?.toString();
+          pendingItems = purchases
+              .where((purchase) => purchase.requestState == 'pending')
+              .map((purchase) => purchase.itemId)
+              .toSet();
+          loading = false;
+          message =
+              'أنت غير متصل. هذه آخر بيانات محفوظة، وطلبات الشراء الجديدة ستحتاج تحقق الخادم عند عودة الاتصال.';
+        });
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            loading = false;
+            message = 'تعذر تحميل المتجر أو النسخة المحفوظة.';
+          });
+        }
+      }
     }
   }
 
@@ -79,8 +191,32 @@ class _ShopPageState extends State<ShopPage> {
   Future<void> purchase(Map<String, dynamic> item) async {
     if (!signedIn || busy) return;
     final itemId = item['item_id'].toString();
-    setState(() { busy = true; message = null; });
+    final category = item['category']?.toString() ?? '';
+    setState(() {
+      busy = true;
+      message = null;
+    });
+
+    final probe = InternetProbe();
     try {
+      final online = await probe.isInternetReachable();
+      if (!online) {
+        final request = await LocalPurchaseQueue(AppBootstrap.database).enqueue(
+          userId: Supabase.instance.client.auth.currentUser!.id,
+          itemId: itemId,
+          category: category,
+        );
+        if (mounted) {
+          setState(() {
+            pendingItems.add(itemId);
+            message =
+                'حُفظ طلب الشراء على الجهاز. لن تُمنح الملكية أو تُخصم العملات إلا بعد تحقق الخادم عند عودة الاتصال.';
+          });
+        }
+        debugPrint('MIND ORBIT queued offline purchase: ${request.purchaseRequestId}');
+        return;
+      }
+
       final result = await Supabase.instance.client.rpc<dynamic>(
         'purchase_cosmetic',
         params: <String, Object?>{
@@ -91,7 +227,7 @@ class _ShopPageState extends State<ShopPage> {
       if (result is Map && result['success'] != true) {
         throw StateError('Purchase was not accepted.');
       }
-      if (item['category'] == 'companion') {
+      if (category == 'companion') {
         final companionId = itemId.replaceAll('_companion', '');
         await Supabase.instance.client.rpc<dynamic>(
           'equip_companion',
@@ -107,9 +243,12 @@ class _ShopPageState extends State<ShopPage> {
       if (mounted) setState(() => message = 'تم الشراء وتجهيز العنصر.');
     } catch (_) {
       if (mounted) {
-        setState(() => message = 'لم يكتمل الشراء. تحقق من الرصيد أو ملكية العنصر.');
+        setState(() {
+          message = 'لم يكتمل الشراء. تحقق من الرصيد أو ملكية العنصر.';
+        });
       }
     } finally {
+      probe.close();
       if (mounted) setState(() => busy = false);
     }
   }
@@ -182,6 +321,8 @@ class _ShopPageState extends State<ShopPage> {
                 onPressed: busy ? null : () => equip(item),
                 child: const Text('تجهيز'),
               )
+            else if (pendingItems.contains(id))
+              const Chip(label: Text('بانتظار تحقق الخادم'))
             else
               FilledButton(
                 onPressed: busy || balance < price ? null : () => purchase(item),

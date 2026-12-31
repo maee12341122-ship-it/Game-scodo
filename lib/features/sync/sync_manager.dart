@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/database/app_database.dart';
+import '../shop/data/local_purchase_queue.dart';
 
 class InternetProbe {
   InternetProbe({http.Client? client}) : _client = client ?? http.Client();
@@ -136,6 +137,9 @@ class SyncManager {
       case 'complete_verified_stage':
         await _processStageCompletion(event);
         return;
+      case 'purchase_cosmetic':
+        await _processPurchase(event);
+        return;
       default:
         await _markOutboxStatus(event, 'rejected', 'unsupported_operation_type');
         return;
@@ -181,6 +185,104 @@ class SyncManager {
     } catch (error, stackTrace) {
       await _recordFailure(event, error.toString());
       debugPrint('MIND ORBIT session sync failed: $error\n$stackTrace');
+    }
+  }
+
+  Future<void> _processPurchase(SyncOutboxData event) async {
+    final queue = LocalPurchaseQueue(_database);
+    try {
+      final purchaseQuery = _database.select(_database.localPendingPurchases)
+        ..where((row) =>
+            row.purchaseRequestId.equals(event.entityId));
+      final localPurchase = await purchaseQuery.getSingleOrNull();
+      if (localPurchase == null) {
+        await _markOutboxStatus(event, 'rejected', 'local_purchase_request_not_found');
+        return;
+      }
+
+      final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
+      final currentUserId = _supabase.auth.currentUser?.id;
+      if (currentUserId == null) return;
+
+      // A queued request belongs to the account that created it. Never move
+      // a purchase intent to whichever account happens to be signed in later.
+      if (localPurchase.userId != currentUserId ||
+          payload['userId']?.toString() != currentUserId ||
+          payload['itemId']?.toString() != localPurchase.itemId) {
+        await queue.setStatus(
+          requestId: localPurchase.purchaseRequestId,
+          status: 'local_only',
+          resultJson: jsonEncode(<String, Object?>{
+            'error': 'purchase_owner_mismatch',
+          }),
+        );
+        await _markOutboxStatus(event, 'local_only', 'purchase_owner_mismatch');
+        return;
+      }
+
+      if (localPurchase.requestState != 'pending') {
+        await _markOutboxStatus(event, localPurchase.requestState == 'confirmed'
+            ? 'synced'
+            : 'rejected', null);
+        return;
+      }
+
+      if (!await _claim(event)) return;
+
+      try {
+        final response = await _supabase.rpc<dynamic>(
+          'purchase_cosmetic',
+          params: <String, Object?>{
+            'p_item_id': localPurchase.itemId,
+            'p_idempotency_key': event.operationId,
+          },
+        );
+
+        if (response is! Map || response['success'] != true) {
+          final error = response is Map
+              ? (response['error']?.toString() ?? 'purchase_rejected')
+              : 'invalid_purchase_response';
+          await queue.setStatus(
+            requestId: localPurchase.purchaseRequestId,
+            status: 'rejected',
+            resultJson: jsonEncode(<String, Object?>{'error': error}),
+          );
+          await _markOutboxStatus(event, 'rejected', error);
+          return;
+        }
+
+        await queue.setStatus(
+          requestId: localPurchase.purchaseRequestId,
+          status: 'confirmed',
+          resultJson: jsonEncode(response),
+        );
+        await _markOutboxStatus(event, 'synced', null);
+      } on PostgrestException catch (error, stackTrace) {
+        const permanentCodes = <String>{
+          'P0001',
+          'P0002',
+          '22023',
+          '42501',
+          '23505',
+        };
+        if (error.code != null && permanentCodes.contains(error.code)) {
+          await queue.setStatus(
+            requestId: localPurchase.purchaseRequestId,
+            status: 'rejected',
+            resultJson: jsonEncode(<String, Object?>{
+              'error': error.message,
+              'code': error.code,
+            }),
+          );
+          await _markOutboxStatus(event, 'rejected', error.message);
+        } else {
+          await _recordFailure(event, error.message);
+          debugPrint('MIND ORBIT purchase sync failed: $error\\n$stackTrace');
+        }
+      }
+    } catch (error, stackTrace) {
+      await _recordFailure(event, error.toString());
+      debugPrint('MIND ORBIT purchase processing failed: $error\\n$stackTrace');
     }
   }
 
