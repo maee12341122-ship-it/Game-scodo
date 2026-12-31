@@ -256,6 +256,20 @@ class SyncManager {
           return;
         }
 
+        if (localPurchase.category == 'companion') {
+          final companionId =
+              localPurchase.itemId.replaceAll('_companion', '');
+          await _supabase.rpc<dynamic>(
+            'equip_companion',
+            params: <String, Object?>{'p_companion_id': companionId},
+          );
+        } else {
+          await _supabase.rpc<dynamic>(
+            'equip_cosmetic',
+            params: <String, Object?>{'p_item_id': localPurchase.itemId},
+          );
+        }
+
         await queue.setStatus(
           requestId: localPurchase.purchaseRequestId,
           status: 'confirmed',
@@ -269,6 +283,7 @@ class SyncManager {
           '22023',
           '42501',
           '23505',
+          '22003',
         };
         if (error.code != null && permanentCodes.contains(error.code)) {
           await queue.setStatus(
@@ -282,11 +297,36 @@ class SyncManager {
           await _markOutboxStatus(event, 'rejected', error.message);
         } else {
           await _recordFailure(event, error.message);
+          if (event.attempts >= 7) {
+            await queue.setStatus(
+              requestId: localPurchase.purchaseRequestId,
+              status: 'failed',
+              resultJson: jsonEncode(<String, Object?>{
+                'error': error.message,
+                'retryLimitReached': true,
+              }),
+            );
+          }
           debugPrint('MIND ORBIT purchase sync failed: $error\\n$stackTrace');
         }
       }
     } catch (error, stackTrace) {
       await _recordFailure(event, error.toString());
+      if (event.attempts >= 7) {
+        final failedQuery = _database.select(_database.localPendingPurchases)
+          ..where((row) => row.purchaseRequestId.equals(event.entityId));
+        final pending = await failedQuery.getSingleOrNull();
+        if (pending != null) {
+          await queue.setStatus(
+            requestId: pending.purchaseRequestId,
+            status: 'failed',
+            resultJson: jsonEncode(<String, Object?>{
+              'error': error.toString(),
+              'retryLimitReached': true,
+            }),
+          );
+        }
+      }
       debugPrint('MIND ORBIT purchase processing failed: $error\\n$stackTrace');
     }
   }
