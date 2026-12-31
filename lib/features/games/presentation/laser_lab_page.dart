@@ -3,18 +3,22 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/laser_lab_engine.dart';
+import '../content/laser_lab_stage_generator.dart';
 
 class LaserLabPage extends StatefulWidget {
-  const LaserLabPage({super.key});
+  const LaserLabPage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
   @override
   State<LaserLabPage> createState() => _LaserLabPageState();
 }
 
 class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver {
-  static const stageId = 'laser_lab.reflect.3x3.demo';
+  late final String stageId;
   late final LaserLabEngine engine;
   late final LaserPuzzle puzzle;
   late final LocalSessionRepository sessions;
@@ -29,14 +33,11 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     engine = LaserLabEngine();
-    puzzle = LaserPuzzle(
-      width: 3, height: 3,
-      source: const LaserCell(1, 0),
-      direction: LaserDirection.right,
-      target: const LaserCell(0, 1),
-      mirrors: {LaserCell(1, 1): LaserMirror.backslash},
-      walls: const {},
-    );
+    final generatedStage = LaserLabStageGenerator()
+        .generatePack(count: widget.stageNumber)
+        .last;
+    stageId = generatedStage.stageId;
+    puzzle = generatedStage.puzzle;
     sessions = LocalSessionRepository(AppBootstrap.database);
     userId = AppBootstrap.isSupabaseInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
     sessionId = const Uuid().v4();
@@ -144,7 +145,7 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
     final trace = engine.trace(session);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Laser Lab'),
+        title: Text('Laser Lab · ${widget.stageNumber}/500'),
         actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
       ),
       body: Center(
@@ -159,11 +160,11 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
                   aspectRatio: 1,
                   child: GridView.builder(
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 4, crossAxisSpacing: 4),
-                    itemCount: 9,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: puzzle.width, mainAxisSpacing: 4, crossAxisSpacing: 4),
+                    itemCount: puzzle.width * puzzle.height,
                     itemBuilder: (context, index) {
-                      final row = index ~/ 3;
-                      final col = index % 3;
+                      final row = index ~/ puzzle.width;
+                      final col = index % puzzle.width;
                       final cell = LaserCell(row, col);
                       final mirror = session.mirrors[cell];
                       final source = puzzle.source == cell;
@@ -204,7 +205,35 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
                 ),
                 const SizedBox(height: 12),
                 Text(status, textAlign: TextAlign.center),
-                if (restoring) const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator()),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: widget.stageNumber <= 1
+                          ? null
+                          : () => context.go(
+                                '/games/laser_lab?stage=${widget.stageNumber - 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_left),
+                      label: const Text('السابق'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: widget.stageNumber >= 500
+                          ? null
+                          : () => context.go(
+                                '/games/laser_lab?stage=${widget.stageNumber + 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_right),
+                      label: const Text('التالي'),
+                    ),
+                  ],
+                ),
+                if (restoring)
+                  const Padding(
+                    padding: EdgeInsets.all(10),
+                    child: CircularProgressIndicator(),
+                  ),
               ],
             ),
           ),
