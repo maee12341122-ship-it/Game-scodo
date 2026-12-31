@@ -203,18 +203,9 @@ class SyncManager {
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
       final currentUserId = _supabase.auth.currentUser?.id;
       if (currentUserId == null) {
-        await queue.setStatus(
-          requestId: localPurchase.purchaseRequestId,
-          status: 'local_only',
-          resultJson: jsonEncode(<String, Object?>{
-            'error': 'account_signed_out_before_purchase_sync',
-          }),
-        );
-        await _markOutboxStatus(
-          event,
-          'local_only',
-          'account_signed_out_before_purchase_sync',
-        );
+        // Keep the request pending. A later sign-in can retry it, and the
+        // strict owner check below prevents another account from claiming it.
+        await _markOutboxStatus(event, 'pending', 'account_signed_out_before_purchase_sync');
         return;
       }
 
