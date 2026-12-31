@@ -10,6 +10,9 @@ analyzer:
 
 linter:
   rules:
+    # Keep these legacy style-only rules out of the strict CI gate.
+    curly_braces_in_flow_control_structures: false
+    avoid_renaming_method_parameters: false
     avoid_print: true
     cancel_subscriptions: true
     close_sinks: true
