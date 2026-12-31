@@ -177,13 +177,15 @@ class LocalSessionRepository {
         // Guest progression is device-local. It updates once per completed
         // stage and never creates a cloud reward or wallet operation.
         if (userId == null && existingResult == null) {
+          // localResultId is only created together with a non-null guest ID.
+          final guestId = ownerId!;
           final guestQuery = _database.select(_database.localGuestProfiles)
-            ..where((row) => row.guestId.equals(ownerId));
+            ..where((row) => row.guestId.equals(guestId));
           final guest = await guestQuery.getSingleOrNull();
           if (guest != null) {
             final nextExperience = guest.experience + localReward.experience;
             await (_database.update(_database.localGuestProfiles)
-                  ..where((row) => row.guestId.equals(ownerId)))
+                  ..where((row) => row.guestId.equals(guestId)))
                 .write(
               LocalGuestProfilesCompanion(
                 experience: Value(nextExperience),
