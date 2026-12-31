@@ -101,8 +101,8 @@ begin
   end if;
   v_balance_after := (select available_balance from public.player_wallets where user_id=v_user_a);
   if v_balance_after <> v_balance_before + 2
-      + case when v_daily_stage_id='sudoku.classic.4x4.demo'
-             then v_daily_reward_coins else 0 end then
+      + (case when v_daily_stage_id='sudoku.classic.4x4.demo'
+              then v_daily_reward_coins else 0 end) then
     raise exception 'Stage/daily reward was not applied exactly once';
   end if;
 
