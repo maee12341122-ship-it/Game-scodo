@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/battleships_engine.dart';
+import 'game_hint_action.dart';
 import '../content/battleships_stage_generator.dart';
 
 class BattleshipsPage extends StatefulWidget {
@@ -149,7 +150,8 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text('Battleships · ${widget.stageNumber}/500'),
-      actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
+      actions: [
+          GameHintAction(onGenerate: (level) => engine.generateHint(session, level), enabled: !restoring),IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
     ),
     body: Center(
       child: ConstrainedBox(

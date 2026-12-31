@@ -9,6 +9,7 @@ import '../../../core/bootstrap/app_bootstrap.dart';
 import '../content/sudoku_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/sudoku_engine.dart';
+import 'game_hint_action.dart';
 
 class SudokuPracticePage extends StatefulWidget {
   const SudokuPracticePage({super.key, this.stageNumber = 1});
@@ -213,6 +214,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
       appBar: AppBar(
         title: const Text('Sudoku 4×4'),
         actions: <Widget>[
+          GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
             tooltip: 'المرحلة السابقة',
             onPressed: _switching || _stageIndex == 0

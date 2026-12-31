@@ -9,6 +9,7 @@ import '../../../core/bootstrap/app_bootstrap.dart';
 import '../content/nonogram_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/nonogram_engine.dart';
+import 'game_hint_action.dart';
 
 class NonogramPage extends StatefulWidget {
   const NonogramPage({super.key, this.stageNumber = 1});
@@ -221,6 +222,7 @@ class _NonogramPageState extends State<NonogramPage>
       appBar: AppBar(
         title: const Text('Nonogram 5×5'),
         actions: <Widget>[
+          GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
             tooltip: 'المرحلة السابقة',
             onPressed: _switching || _stageIndex == 0

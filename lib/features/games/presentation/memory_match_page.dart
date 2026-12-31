@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/memory_match_engine.dart';
+import 'game_hint_action.dart';
 import '../content/memory_match_stage_generator.dart';
 
 class MemoryMatchPage extends StatefulWidget {
@@ -204,6 +205,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
       appBar: AppBar(
         title: Text('Memory Match · ${widget.stageNumber}/500'),
         actions: <Widget>[
+          GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_restoring),
           IconButton(
             tooltip: 'إعادة المرحلة',
             onPressed: _restoring ? null : _restart,

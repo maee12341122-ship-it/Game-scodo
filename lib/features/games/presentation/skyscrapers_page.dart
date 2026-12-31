@@ -9,6 +9,7 @@ import '../../../core/bootstrap/app_bootstrap.dart';
 import '../content/skyscrapers_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/skyscrapers_engine.dart';
+import 'game_hint_action.dart';
 
 class SkyscrapersPage extends StatefulWidget {
   const SkyscrapersPage({super.key, this.stageNumber = 1});
@@ -218,6 +219,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
       appBar: AppBar(
         title: const Text('Skyscrapers 4×4'),
         actions: [
+          GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
             tooltip: 'المرحلة السابقة',
             onPressed: _switching || _stageIndex == 0

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/laser_lab_engine.dart';
+import 'game_hint_action.dart';
 import '../content/laser_lab_stage_generator.dart';
 
 class LaserLabPage extends StatefulWidget {
@@ -148,7 +149,8 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
     return Scaffold(
       appBar: AppBar(
         title: Text('Laser Lab · ${widget.stageNumber}/500'),
-        actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
+        actions: [
+          GameHintAction(onGenerate: (level) => engine.generateHint(session, level), enabled: !restoring),IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
       ),
       body: Center(
         child: ConstrainedBox(

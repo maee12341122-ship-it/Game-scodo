@@ -9,6 +9,7 @@ import '../../../core/bootstrap/app_bootstrap.dart';
 import '../content/shikaku_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/shikaku_engine.dart';
+import 'game_hint_action.dart';
 
 class ShikakuPage extends StatefulWidget {
   const ShikakuPage({super.key, this.stageNumber = 1});
@@ -326,6 +327,7 @@ class _ShikakuPageState extends State<ShikakuPage>
       appBar: AppBar(
         title: const Text('Shikaku 5×5'),
         actions: [
+          GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
             tooltip: 'المرحلة السابقة',
             onPressed: _switching || _stageIndex == 0

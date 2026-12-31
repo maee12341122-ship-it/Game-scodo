@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/tangram_engine.dart';
+import 'game_hint_action.dart';
 import '../content/tangram_stage_generator.dart';
 
 class TangramPage extends StatefulWidget {
@@ -196,7 +197,8 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text('Tangram · ${widget.stageNumber}/500 · 7 قطع'),
-      actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
+      actions: [
+          GameHintAction(onGenerate: (level) => engine.generateHint(session, level), enabled: !restoring),IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
     ),
     body: Center(
       child: ConstrainedBox(
