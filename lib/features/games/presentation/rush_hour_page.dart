@@ -210,7 +210,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                           : () => context.go(
                                 '/games/rush_hour?stage=${widget.stageNumber - 1}',
                               ),
-                      icon: const Icon(Icons.chevron_left),
+                      icon: Icon(Icons.chevron_left),
                       label: const Text('السابق'),
                     ),
                     FilledButton.icon(
@@ -219,7 +219,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                           : () => context.go(
                                 '/games/rush_hour?stage=${widget.stageNumber + 1}',
                               ),
-                      icon: const Icon(Icons.chevron_right),
+                      icon: Icon(Icons.chevron_right),
                       label: const Text('التالي'),
                     ),
                   ],

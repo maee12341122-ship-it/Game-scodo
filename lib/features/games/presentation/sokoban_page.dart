@@ -298,7 +298,7 @@ class _SokobanPageState extends State<SokobanPage>
                   child: GridView.builder(
                     physics: const NeverScrollableScrollPhysics(),
                     gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
+                        SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: _stage.width,
                       mainAxisSpacing: 3,
                       crossAxisSpacing: 3,

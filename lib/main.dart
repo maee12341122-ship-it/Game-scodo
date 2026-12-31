@@ -109,7 +109,10 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/tangram',
-          builder: (context, state) => const TangramPage(),
+          builder: (context, state) => TangramPage(
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                .clamp(1, 500),
+          ),
         ),
       ],
     ),

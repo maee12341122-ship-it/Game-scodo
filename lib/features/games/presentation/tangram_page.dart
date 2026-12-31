@@ -3,21 +3,24 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/tangram_engine.dart';
+import '../content/tangram_stage_generator.dart';
 
 class TangramPage extends StatefulWidget {
-  const TangramPage({super.key});
+  const TangramPage({super.key, this.stageNumber = 1});
+  final int stageNumber;
   @override
   State<TangramPage> createState() => _TangramPageState();
 }
 
 class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
-  static const stageId = 'tangram.square.four_triangles.demo';
-  static const pieceIds = ['triangle_a', 'triangle_b', 'triangle_c', 'triangle_d'];
+  late final String stageId;
+  static const pieceIds = TangramStageGenerator.pieceIds;
   late final TangramEngine engine;
-  late final TangramPuzzle puzzle;
+  late TangramPuzzle puzzle;
   late final LocalSessionRepository sessions;
   late final String? userId;
   late TangramSession session;
@@ -28,30 +31,18 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
   int turns = 0;
   bool flipped = false;
   bool restoring = true;
-  String status = 'ركّب المثلثات الأربعة لتكوين مربع كامل.';
+  String status = 'استخدم القطع السبع لتغطية الشكل دون فراغات أو تداخل.';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     engine = TangramEngine();
-    final triangle = [
-      const TangramPoint(0, 0),
-      const TangramPoint(2, 0),
-      const TangramPoint(1, 1),
-    ];
-    puzzle = TangramPuzzle(
-      target: const [
-        TangramPoint(0, 0), TangramPoint(2, 0),
-        TangramPoint(2, 2), TangramPoint(0, 2),
-      ],
-      pieces: [
-        TangramPieceDefinition(id: pieceIds[0], vertices: triangle),
-        TangramPieceDefinition(id: pieceIds[1], vertices: triangle),
-        TangramPieceDefinition(id: pieceIds[2], vertices: triangle),
-        TangramPieceDefinition(id: pieceIds[3], vertices: triangle),
-      ],
-    );
+    final generatedStage = TangramStageGenerator()
+        .generatePack(count: widget.stageNumber)
+        .last;
+    puzzle = generatedStage.puzzle;
+    stageId = generatedStage.stageId;
     sessions = LocalSessionRepository(AppBootstrap.database);
     userId = AppBootstrap.isSupabaseInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
     sessionId = const Uuid().v4();
@@ -142,7 +133,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
   }
 
   List<({Color color, List<Offset> points})> polygons() {
-    const colors = [Color(0xFF6478E9), Color(0xFF35A7A0), Color(0xFFE7A83E), Color(0xFFDA6F85)];
+    const colors = [Color(0xFF6478E9), Color(0xFF35A7A0), Color(0xFFE7A83E), Color(0xFFDA6F85), Color(0xFF54A6D8), Color(0xFF9A6BC6), Color(0xFFD48B43)];
     final items = <({Color color, List<Offset> points})>[];
     var i = 0;
     for (final entry in session.placements.entries) {
@@ -188,12 +179,21 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
   }
 
   void adjust(int dx, int dy) => setState(() { x += dx; y += dy; });
-  String pieceLabel(String id) => String.fromCharCode(65 + pieceIds.indexOf(id));
+  String pieceLabel(String id) => switch (id) {
+    'large_a' => 'مثلث كبير ١',
+    'large_b' => 'مثلث كبير ٢',
+    'medium' => 'مثلث متوسط',
+    'small_a' => 'مثلث صغير ١',
+    'small_b' => 'مثلث صغير ٢',
+    'square' => 'مربع',
+    'parallelogram' => 'متوازي أضلاع',
+    _ => id,
+  };
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Tangram · تدريب المثلثات'),
+      title: Text('Tangram · ${widget.stageNumber}/500 · 7 قطع'),
       actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
     ),
     body: Center(
@@ -206,7 +206,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
             AspectRatio(
               aspectRatio: 1,
               child: CustomPaint(
-                painter: _TangramPainter(polygons()),
+                painter: _TangramPainter(polygons(), puzzle.target),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -237,6 +237,30 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
             FilledButton(onPressed: restoring ? null : placePiece, child: const Text('وضع القطعة')),
             const SizedBox(height: 12),
             Text(status, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: widget.stageNumber <= 1
+                      ? null
+                      : () => context.go(
+                            '/games/tangram?stage=${widget.stageNumber - 1}',
+                          ),
+                  icon: const Icon(Icons.chevron_left),
+                  label: const Text('السابق'),
+                ),
+                FilledButton.icon(
+                  onPressed: widget.stageNumber >= 500
+                      ? null
+                      : () => context.go(
+                            '/games/tangram?stage=${widget.stageNumber + 1}',
+                          ),
+                  icon: const Icon(Icons.chevron_right),
+                  label: const Text('التالي'),
+                ),
+              ],
+            ),
             if (restoring) const Padding(padding: EdgeInsets.all(10), child: Center(child: CircularProgressIndicator())),
           ],
         ),
@@ -247,21 +271,31 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
 
 
 class _TangramPainter extends CustomPainter {
-  _TangramPainter(this.polygons);
+  _TangramPainter(this.polygons, this.target);
   final List<({Color color, List<Offset> points})> polygons;
+  final List<TangramPoint> target;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.width / 2;
+    const boardSize = TangramStageGenerator.boardSize;
+    final scale = size.width / boardSize;
     canvas.save();
     canvas.scale(scale, scale);
-    final target = Paint()..color = const Color(0xFFEAEFFB);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 2, 2), target);
+    final targetPath = Path()
+      ..moveTo(target.first.x.toDouble(), target.first.y.toDouble());
+    for (final point in target.skip(1)) {
+      targetPath.lineTo(point.x.toDouble(), point.y.toDouble());
+    }
+    targetPath.close();
+    canvas.drawPath(
+      targetPath,
+      Paint()..color = const Color(0xFFEAEFFB),
+    );
     final border = Paint()
       ..color = const Color(0xFF47516B)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.025;
-    canvas.drawRect(const Rect.fromLTWH(0, 0, 2, 2), border);
+      ..strokeWidth = 0.04;
+    canvas.drawPath(targetPath, border);
     for (final poly in polygons) {
       if (poly.points.length < 3) continue;
       final path = Path()..moveTo(poly.points.first.dx, poly.points.first.dy);

@@ -21,7 +21,7 @@ void main() {
       expect(counts.values.every((count) => count == 2), isTrue,
           reason: generated.stageId);
       expect(generated.stage.cards.length ~/ 2,
-          generated.toPrivateAnswer()['cardCount']! ~/ 2);
+          (generated.toPrivateAnswer()['cardCount'] as int) ~/ 2);
       expect(generated.toPrivateAnswer()['matchedIndices'],
           List<int>.generate(generated.stage.cards.length, (i) => i));
     }
