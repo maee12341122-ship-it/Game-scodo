@@ -3,18 +3,21 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/rush_hour_engine.dart';
+import '../content/rush_hour_stage_generator.dart';
 
 class RushHourPage extends StatefulWidget {
-  const RushHourPage({super.key});
+  const RushHourPage({super.key, this.stageNumber = 1});
+  final int stageNumber;
   @override
   State<RushHourPage> createState() => _RushHourPageState();
 }
 
 class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver {
-  static const stageId = 'rush_hour.easy.4x4.demo';
+  late final String stageId;
   late final RushHourEngine engine;
   late final RushHourPuzzle puzzle;
   late final LocalSessionRepository sessions;
@@ -30,15 +33,11 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     engine = RushHourEngine();
-    puzzle = RushHourPuzzle(
-      size: 4,
-      exitRow: 1,
-      targetVehicleId: 'red',
-      vehicles: const [
-        RushHourVehicle(id: 'red', length: 2, axis: VehicleAxis.horizontal, row: 1, column: 0),
-        RushHourVehicle(id: 'blue', length: 2, axis: VehicleAxis.vertical, row: 0, column: 2),
-      ],
-    );
+    final generatedStage = RushHourStageGenerator()
+        .generatePack(count: widget.stageNumber)
+        .last;
+    stageId = generatedStage.stageId;
+    puzzle = generatedStage.puzzle;
     sessions = LocalSessionRepository(AppBootstrap.database);
     userId = AppBootstrap.isSupabaseInitialized ? Supabase.instance.client.auth.currentUser?.id : null;
     sessionId = const Uuid().v4();
@@ -79,8 +78,10 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
       userId: userId, moveCount: s.moves,
       completionAnswer: <String, Object?>{
         'finalVehicles': <String, List<int>>{
-          for (final entry in s.vehicles.entries)
-            entry.key: <int>[entry.value.row, entry.value.column],
+          'red': <int>[
+            s.vehicles['red']!.row,
+            s.vehicles['red']!.column,
+          ],
         },
       },
       snapshot: {
@@ -144,7 +145,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
     final horizontal = vehicle.axis == VehicleAxis.horizontal;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Rush Hour'),
+        title: Text('Rush Hour · ${widget.stageNumber}/500'),
         actions: [IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
       ),
       body: Center(
@@ -161,11 +162,11 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                   aspectRatio: 1,
                   child: GridView.builder(
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 3, crossAxisSpacing: 3),
-                    itemCount: 16,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: puzzle.size, mainAxisSpacing: 3, crossAxisSpacing: 3),
+                    itemCount: puzzle.size * puzzle.size,
                     itemBuilder: (context, index) {
-                      final row = index ~/ 4;
-                      final col = index % 4;
+                      final row = index ~/ puzzle.size;
+                      final col = index % puzzle.size;
                       final vehicleId = vehicleAt(row, col);
                       final isSelected = vehicleId != null && vehicleId == selectedVehicle;
                       final color = vehicleId == null
@@ -199,6 +200,30 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                   ],
                 ),
                 Text(status, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: widget.stageNumber <= 1
+                          ? null
+                          : () => context.go(
+                                '/games/rush_hour?stage=${widget.stageNumber - 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_left),
+                      label: const Text('السابق'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: widget.stageNumber >= 500
+                          ? null
+                          : () => context.go(
+                                '/games/rush_hour?stage=${widget.stageNumber + 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_right),
+                      label: const Text('التالي'),
+                    ),
+                  ],
+                ),
                 if (restoring) const Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator()),
               ],
             ),

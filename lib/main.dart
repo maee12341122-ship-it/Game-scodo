@@ -95,7 +95,10 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/rush_hour',
-          builder: (context, state) => const RushHourPage(),
+          builder: (context, state) => RushHourPage(
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                .clamp(1, 500),
+          ),
         ),
         GoRoute(
           path: 'games/laser_lab',
