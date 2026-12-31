@@ -192,25 +192,30 @@ class SyncManager {
     final queue = LocalPurchaseQueue(_database);
     try {
       final purchaseQuery = _database.select(_database.localPendingPurchases)
-        ..where((row) =>
-            row.purchaseRequestId.equals(event.entityId));
+        ..where((row) => row.purchaseRequestId.equals(event.entityId));
       final localPurchase = await purchaseQuery.getSingleOrNull();
       if (localPurchase == null) {
-        await _markOutboxStatus(event, 'rejected', 'local_purchase_request_not_found');
+        await _markOutboxStatus(
+          event,
+          'rejected',
+          'local_purchase_request_not_found',
+        );
         return;
       }
 
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
       final currentUserId = _supabase.auth.currentUser?.id;
       if (currentUserId == null) {
-        // Keep the request pending. A later sign-in can retry it, and the
-        // strict owner check below prevents another account from claiming it.
-        await _markOutboxStatus(event, 'pending', 'account_signed_out_before_purchase_sync');
+        await _markOutboxStatus(
+          event,
+          'pending',
+          'account_signed_out_before_purchase_sync',
+        );
         return;
       }
 
-      // A queued request belongs to the account that created it. Never move
-      // a purchase intent to whichever account happens to be signed in later.
+      // A queued request belongs to its creating account. Never transfer a
+      // purchase intent to whichever account happens to sign in later.
       if (localPurchase.userId != currentUserId ||
           payload['userId']?.toString() != currentUserId ||
           payload['itemId']?.toString() != localPurchase.itemId) {
@@ -221,19 +226,25 @@ class SyncManager {
             'error': 'purchase_owner_mismatch',
           }),
         );
-        await _markOutboxStatus(event, 'local_only', 'purchase_owner_mismatch');
+        await _markOutboxStatus(
+          event,
+          'local_only',
+          'purchase_owner_mismatch',
+        );
         return;
       }
 
       if (localPurchase.requestState != 'pending') {
-        await _markOutboxStatus(event, localPurchase.requestState == 'confirmed'
-            ? 'synced'
-            : 'rejected', null);
+        await _markOutboxStatus(
+          event,
+          localPurchase.requestState == 'confirmed' ? 'synced' : 'rejected',
+          null,
+        );
         return;
       }
-
       if (!await _claim(event)) return;
 
+      Map<String, dynamic> receipt;
       try {
         final response = await _supabase.rpc<dynamic>(
           'purchase_cosmetic',
@@ -242,40 +253,19 @@ class SyncManager {
             'p_idempotency_key': event.operationId,
           },
         );
-
         if (response is! Map || response['success'] != true) {
-          final error = response is Map
+          final rejection = response is Map
               ? (response['error']?.toString() ?? 'purchase_rejected')
               : 'invalid_purchase_response';
           await queue.setStatus(
             requestId: localPurchase.purchaseRequestId,
             status: 'rejected',
-            resultJson: jsonEncode(<String, Object?>{'error': error}),
+            resultJson: jsonEncode(<String, Object?>{'error': rejection}),
           );
-          await _markOutboxStatus(event, 'rejected', error);
+          await _markOutboxStatus(event, 'rejected', rejection);
           return;
         }
-
-        if (localPurchase.category == 'companion') {
-          final companionId =
-              localPurchase.itemId.replaceAll('_companion', '');
-          await _supabase.rpc<dynamic>(
-            'equip_companion',
-            params: <String, Object?>{'p_companion_id': companionId},
-          );
-        } else {
-          await _supabase.rpc<dynamic>(
-            'equip_cosmetic',
-            params: <String, Object?>{'p_item_id': localPurchase.itemId},
-          );
-        }
-
-        await queue.setStatus(
-          requestId: localPurchase.purchaseRequestId,
-          status: 'confirmed',
-          resultJson: jsonEncode(response),
-        );
-        await _markOutboxStatus(event, 'synced', null);
+        receipt = Map<String, dynamic>.from(response);
       } on PostgrestException catch (error, stackTrace) {
         const permanentCodes = <String>{
           'P0001',
@@ -297,36 +287,51 @@ class SyncManager {
           await _markOutboxStatus(event, 'rejected', error.message);
         } else {
           await _recordFailure(event, error.message);
-          if (event.attempts >= 7) {
-            await queue.setStatus(
-              requestId: localPurchase.purchaseRequestId,
-              status: 'failed',
-              resultJson: jsonEncode(<String, Object?>{
-                'error': error.message,
-                'retryLimitReached': true,
-              }),
-            );
-          }
-          debugPrint('MIND ORBIT purchase sync failed: $error\\n$stackTrace');
+          debugPrint('MIND ORBIT purchase RPC failed: $error\\n$stackTrace');
         }
+        return;
+      }
+
+      // Once purchase_cosmetic confirms the wallet/inventory transaction,
+      // purchase is final. A later equip failure is never a rejected purchase.
+      await queue.setStatus(
+        requestId: localPurchase.purchaseRequestId,
+        status: 'confirmed',
+        resultJson: jsonEncode(receipt),
+      );
+      await _markOutboxStatus(event, 'synced', null);
+
+      try {
+        if (localPurchase.category == 'companion') {
+          final companionId =
+              localPurchase.itemId.replaceAll('_companion', '');
+          await _supabase.rpc<dynamic>(
+            'equip_companion',
+            params: <String, Object?>{'p_companion_id': companionId},
+          );
+        } else {
+          await _supabase.rpc<dynamic>(
+            'equip_cosmetic',
+            params: <String, Object?>{'p_item_id': localPurchase.itemId},
+          );
+        }
+      } catch (equipError, stackTrace) {
+        await queue.setStatus(
+          requestId: localPurchase.purchaseRequestId,
+          status: 'confirmed',
+          resultJson: jsonEncode(<String, Object?>{
+            'purchase': receipt,
+            'equip_pending': true,
+            'equip_error': equipError.toString(),
+          }),
+        );
+        debugPrint(
+          'MIND ORBIT purchase confirmed; equipment remains pending: '
+          '$equipError\\n$stackTrace',
+        );
       }
     } catch (error, stackTrace) {
       await _recordFailure(event, error.toString());
-      if (event.attempts >= 7) {
-        final failedQuery = _database.select(_database.localPendingPurchases)
-          ..where((row) => row.purchaseRequestId.equals(event.entityId));
-        final pending = await failedQuery.getSingleOrNull();
-        if (pending != null) {
-          await queue.setStatus(
-            requestId: pending.purchaseRequestId,
-            status: 'failed',
-            resultJson: jsonEncode(<String, Object?>{
-              'error': error.toString(),
-              'retryLimitReached': true,
-            }),
-          );
-        }
-      }
       debugPrint('MIND ORBIT purchase processing failed: $error\\n$stackTrace');
     }
   }

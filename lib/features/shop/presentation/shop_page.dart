@@ -224,29 +224,43 @@ class _ShopPageState extends State<ShopPage> {
           'p_idempotency_key': const Uuid().v4(),
         },
       );
-      if (result is Map && result['success'] != true) {
+      if (result is! Map || result['success'] != true) {
         throw StateError('Purchase was not accepted.');
       }
-      if (category == 'companion') {
-        final companionId = itemId.replaceAll('_companion', '');
-        await Supabase.instance.client.rpc<dynamic>(
-          'equip_companion',
-          params: <String, Object?>{'p_companion_id': companionId},
-        );
-      } else {
-        await Supabase.instance.client.rpc<dynamic>(
-          'equip_cosmetic',
-          params: <String, Object?>{'p_item_id': itemId},
-        );
-      }
+
+      // Refresh ownership and balance as soon as the purchase transaction is
+      // confirmed. Equipment is a separate action and cannot undo the debit.
       await load();
-      if (mounted) setState(() => message = 'تم الشراء وتجهيز العنصر.');
-    } catch (_) {
+      try {
+        if (category == 'companion') {
+          final companionId = itemId.replaceAll('_companion', '');
+          await Supabase.instance.client.rpc<dynamic>(
+            'equip_companion',
+            params: <String, Object?>{'p_companion_id': companionId},
+          );
+        } else {
+          await Supabase.instance.client.rpc<dynamic>(
+            'equip_cosmetic',
+            params: <String, Object?>{'p_item_id': itemId},
+          );
+        }
+        await load();
+        if (mounted) setState(() => message = 'تم الشراء وتجهيز العنصر.');
+      } catch (equipError) {
+        await load();
+        if (mounted) {
+          setState(() => message =
+              'تم الشراء وحُفظت الملكية، لكن تعذر التجهيز الآن. استخدم زر «تجهيز» من المخزون.');
+        }
+        debugPrint('MIND ORBIT item purchased but equipment failed: $equipError');
+      }
+    } catch (error) {
       if (mounted) {
         setState(() {
           message = 'لم يكتمل الشراء. تحقق من الرصيد أو ملكية العنصر.';
         });
       }
+      debugPrint('MIND ORBIT purchase failed: $error');
     } finally {
       probe.close();
       if (mounted) setState(() => busy = false);
