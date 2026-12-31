@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/engine_contract.dart';
+import 'game_text.dart';
 
 /// A common hint entry point for all games.
 ///
@@ -29,7 +30,7 @@ class _GameHintActionState extends State<GameHintAction> {
     if (!widget.enabled) return;
 
     if (!kDebugMode) {
-      _showMessage('التلميحات ستتوفر بعد تفعيل خدمة الإعلانات.');
+      _showMessage(gameText(context, 'التلميحات ستتوفر بعد تفعيل خدمة الإعلانات.', 'Hints will be available after an ad service is enabled.'));
       return;
     }
 
@@ -59,7 +60,7 @@ class _GameHintActionState extends State<GameHintAction> {
     return showDialog<HintLevel>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('اختر نوع التلميح'),
+        title: Text(gameText(context, 'اختر نوع التلميح', 'Choose a hint type')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: HintLevel.values
@@ -75,7 +76,7 @@ class _GameHintActionState extends State<GameHintAction> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('إلغاء'),
+            child: Text(gameText(context, 'إلغاء', 'Cancel')),
           ),
         ],
       ),
@@ -83,11 +84,11 @@ class _GameHintActionState extends State<GameHintAction> {
   }
 
   String _levelLabel(HintLevel level) => switch (level) {
-        HintLevel.direction => 'توجيه',
-        HintLevel.strategy => 'استراتيجية',
-        HintLevel.elimination => 'استبعاد احتمالات',
-        HintLevel.nextStep => 'الخطوة التالية',
-        HintLevel.reveal => 'كشف جزء من الحل',
+        HintLevel.direction => gameText(context, 'توجيه', 'Direction'),
+        HintLevel.strategy => gameText(context, 'استراتيجية', 'Strategy'),
+        HintLevel.elimination => gameText(context, 'استبعاد احتمالات', 'Eliminate possibilities'),
+        HintLevel.nextStep => gameText(context, 'الخطوة التالية', 'Next step'),
+        HintLevel.reveal => gameText(context, 'كشف جزء من الحل', 'Reveal part of the solution'),
       };
 
   String _describeOutcome(HintOutcome outcome) {
@@ -96,59 +97,59 @@ class _GameHintActionState extends State<GameHintAction> {
     }
 
     final coordinates = outcome.row != null && outcome.column != null
-        ? ' الخلية: الصف ${outcome.row! + 1}، العمود ${outcome.column! + 1}.'
+        ? gameText(context, ' الخلية: الصف ${outcome.row! + 1}، العمود ${outcome.column! + 1}.', ' Cell: row ${outcome.row! + 1}, column ${outcome.column! + 1}.')
         : '';
     final message = switch (outcome.message) {
       'hint_next_cell' =>
-        'الخلية التالية فارغة. الرقم المناسب هو ${outcome.value ?? 'غير محدد'}.',
+        gameText(context, 'الخلية التالية فارغة. الرقم المناسب هو ${outcome.value ?? 'غير محدد'}.', 'The next cell is empty. The suitable number is ${outcome.value ?? 'unknown'}.'),
       'hint_consider_cell' =>
-        'راجع الخلية المحددة وافحص الأرقام المتاحة في صفها وعمودها ومربعها.',
+        gameText(context, 'راجع الخلية المحددة وافحص الأرقام المتاحة في صفها وعمودها ومربعها.', 'Review the selected cell and check the available numbers in its row, column, and box.'),
       'nonogram_reveal_cell' => outcome.value == 1
-          ? 'هذه الخلية يجب أن تكون ممتلئة وفق نمط الصورة.'
-          : 'اترك هذه الخلية فارغة؛ لا تنتمي إلى شكل الصورة.',
+          ? gameText(context, 'هذه الخلية يجب أن تكون ممتلئة وفق نمط الصورة.', 'This cell must be filled according to the picture pattern.')
+          : gameText(context, 'اترك هذه الخلية فارغة؛ لا تنتمي إلى شكل الصورة.', 'Leave this cell empty; it is not part of the picture.'),
       'nonogram_consider_cell' =>
-        'قارن تلميحات الصف والعمود لتعرف هل الخلية ممتلئة أم فارغة.',
+        gameText(context, 'قارن تلميحات الصف والعمود لتعرف هل الخلية ممتلئة أم فارغة.', 'Compare the row and column clues to determine whether this cell should be filled or empty.'),
       'consider_kakuro_cross_sum' =>
-        'استخدم مجموعي التقاطع، وتأكد من عدم تكرار الرقم داخل كل مجموعة.',
+        gameText(context, 'استخدم مجموعي التقاطع، وتأكد من عدم تكرار الرقم داخل كل مجموعة.', 'Use both crossing sums and make sure the number is not repeated within either group.'),
       'consider_latin_row_column_and_inequality' =>
-        'راجع الأرقام غير المستخدمة في الصف والعمود، ثم طبّق علامة أصغر من بين الخليتين.',
+        gameText(context, 'راجع الأرقام غير المستخدمة في الصف والعمود، ثم طبّق علامة أصغر من بين الخليتين.', 'Check the unused numbers in the row and column, then apply the less-than sign between the two cells.'),
       'consider_rectangle_area' =>
-        'ارسم مستطيلاً يحتوي هذا الرقم، ويكون عدد خلاياه مساوياً للمساحة ${outcome.value ?? 'المطلوبة'}.',
+        gameText(context, 'ارسم مستطيلاً يحتوي هذا الرقم، ويكون عدد خلاياه مساوياً للمساحة ${outcome.value ?? 'المطلوبة'}.', 'Draw a rectangle containing this number with a cell count equal to the required area ${outcome.value ?? 'required'}.'),
       'consider_ship_length' =>
-        'ابدأ بالسفينة التي يبلغ طولها ${outcome.value ?? 'غير معروف'} خلايا، واترك خلية فاصلة حول السفن الأخرى.',
+        gameText(context, 'ابدأ بالسفينة التي يبلغ طولها ${outcome.value ?? 'غير معروف'} خلايا، واترك خلية فاصلة حول السفن الأخرى.', 'Start with the ${outcome.value ?? 'unknown-length'}-cell ship, leaving a one-cell gap around other ships.'),
       'consider_visible_buildings_from_edges' =>
-        'قارن ارتفاعات المباني من حافة اللوحة، وابدأ بالصف أو العمود ذي التلميح الأكثر تقييداً.',
+        gameText(context, 'قارن ارتفاعات المباني من حافة اللوحة، وابدأ بالصف أو العمود ذي التلميح الأكثر تقييداً.', 'Compare building heights from the board edge, starting with the row or column that has the most restrictive clue.'),
       'consider_mirror_orientation' =>
-        'افحص المرآة على مسار الشعاع. جرّب اتجاه الانعكاس الذي يوجّه الضوء نحو الهدف.',
+        gameText(context, 'افحص المرآة على مسار الشعاع. جرّب اتجاه الانعكاس الذي يوجّه الضوء نحو الهدف.', 'Check the mirror along the beam path. Try the reflection direction that sends the light toward the target.'),
       'consider_shape_and_open_area' =>
-        'اختر قطعة تناسب حدود المساحة المفتوحة، ثم دوّرها قبل تثبيتها.',
+        gameText(context, 'اختر قطعة تناسب حدود المساحة المفتوحة، ثم دوّرها قبل تثبيتها.', 'Choose a piece that fits the open area, then rotate it before placing it.'),
       'consider_unmatched_card' => outcome.row == null
-          ? 'اختر بطاقة لم تجد زوجها بعد.'
-          : 'راجع البطاقة رقم ${outcome.row! + 1} وحاول تذكّر موضع الزوج المطابق.',
+          ? gameText(context, 'اختر بطاقة لم تجد زوجها بعد.', 'Choose a card whose pair has not been found yet.')
+          : gameText(context, 'راجع البطاقة رقم ${outcome.row! + 1} وحاول تذكّر موضع الزوج المطابق.', 'Review card ${outcome.row! + 1} and try to remember where its match is.'),
       'sokoban_no_solution_found' =>
-        'لم يتمكن محلّل المسار من إيجاد حل من الوضع الحالي.',
+        gameText(context, 'لم يتمكن محلّل المسار من إيجاد حل من الوضع الحالي.', 'The path solver could not find a solution from the current position.'),
       'rush_hour_no_solution_found' =>
-        'لم يتمكن محلّل الحركة من إيجاد مسار إلى المخرج من الوضع الحالي.',
-      _ => 'استخدم قيود اللغز لتحديد الخطوة المنطقية التالية.',
+        gameText(context, 'لم يتمكن محلّل الحركة من إيجاد مسار إلى المخرج من الوضع الحالي.', 'The move solver could not find a path to the exit from the current position.'),
+      _ => gameText(context, 'استخدم قيود اللغز لتحديد الخطوة المنطقية التالية.', 'Use the puzzle constraints to determine the next logical step.'),
     };
     return message + coordinates;
   }
 
   String _describeUnavailable(String reason) => switch (reason) {
         'sokoban_hint_requires_search_solver' =>
-          'تلميح المسار لهذه المرحلة يحتاج إلى محلّل بحث لم يكتمل بعد.',
+          gameText(context, 'تلميح المسار لهذه المرحلة يحتاج إلى محلّل بحث لم يكتمل بعد.', 'The path hint for this stage needs a search solver that is not yet complete.'),
         'sokoban_no_solution_found' =>
-          'لم يتمكن محلّل المسار من إيجاد حل من الوضع الحالي.',
+          gameText(context, 'لم يتمكن محلّل المسار من إيجاد حل من الوضع الحالي.', 'The path solver could not find a solution from the current position.'),
         'rush_hour_no_solution_found' =>
-          'لم يتمكن محلّل الحركة من إيجاد مسار إلى المخرج من الوضع الحالي.',
-        'no_hint_available' => 'لا يوجد تلميح مناسب للحالة الحالية.',
+          gameText(context, 'لم يتمكن محلّل الحركة من إيجاد مسار إلى المخرج من الوضع الحالي.', 'The move solver could not find a path to the exit from the current position.'),
+        'no_hint_available' => gameText(context, 'لا يوجد تلميح مناسب للحالة الحالية.', 'No suitable hint is available for the current state.'),
         'kakuro_no_candidate' =>
-          'لا توجد قيمة تحقق مجموعات التقاطع؛ راجع المدخلات السابقة.',
+          gameText(context, 'لا توجد قيمة تحقق مجموعات التقاطع؛ راجع المدخلات السابقة.', 'No value satisfies the intersecting sums. Review your previous entries.'),
         'futoshiki_no_candidate' =>
-          'لا توجد قيمة تحقق الصف والعمود وعلامات المتباينة في الوضع الحالي.',
+          gameText(context, 'لا توجد قيمة تحقق الصف والعمود وعلامات المتباينة في الوضع الحالي.', 'No value satisfies the row, column, and inequality signs in the current state.'),
         'skyscrapers_no_candidate' =>
-          'لا يوجد ارتفاع يحقق قيود الصف والعمود وتلميحات الحواف في الوضع الحالي.',
-        _ => 'لا يتوفر تلميح مناسب الآن.',
+          gameText(context, 'لا يوجد ارتفاع يحقق قيود الصف والعمود وتلميحات الحواف في الوضع الحالي.', 'No height satisfies the row, column, and edge clues in the current state.'),
+        _ => gameText(context, 'لا يتوفر تلميح مناسب الآن.', 'No suitable hint is available right now.'),
       };
 
   void _showMessage(String message) {
@@ -161,7 +162,7 @@ class _GameHintActionState extends State<GameHintAction> {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'تلميح',
+      tooltip: gameText(context, 'تلميح', 'Hint'),
       onPressed: widget.enabled ? _requestHint : null,
       icon: const Icon(Icons.lightbulb_outline),
     );
@@ -175,18 +176,18 @@ class DebugRewardedAdGateway {
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('محاكاة إعلان مكافأة'),
+            title: Text(gameText(context, 'محاكاة إعلان مكافأة', 'Rewarded ad simulation')),
             content: const Text(
-              'هذا اختبار داخلي فقط. لن يتم عرض إعلان حقيقي أو منح رصيد إنتاجي.',
+              gameText(context, 'هذا اختبار داخلي فقط. لن يتم عرض إعلان حقيقي أو منح رصيد إنتاجي.', 'This is an internal test only. No real ad will be shown and no production credits will be granted.'),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('إلغاء'),
+                child: Text(gameText(context, 'إلغاء', 'Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('محاكاة اكتمال الإعلان'),
+                child: Text(gameText(context, 'محاكاة اكتمال الإعلان', 'Simulate ad completion')),
               ),
             ],
           ),
