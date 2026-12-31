@@ -9,6 +9,8 @@ import 'features/games/presentation/memory_match_page.dart';
 import 'features/games/presentation/nonogram_page.dart';
 import 'features/games/presentation/sudoku_practice_page.dart';
 import 'features/games/presentation/sokoban_page.dart';
+import 'features/games/presentation/futoshiki_page.dart';
+import 'features/games/presentation/kakuro_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -37,6 +39,14 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'games/memory_match',
           builder: (context, state) => const MemoryMatchPage(),
+        ),
+        GoRoute(
+          path: 'games/futoshiki',
+          builder: (context, state) => const FutoshikiPage(),
+        ),
+        GoRoute(
+          path: 'games/kakuro',
+          builder: (context, state) => const KakuroPage(),
         ),
       ],
     ),

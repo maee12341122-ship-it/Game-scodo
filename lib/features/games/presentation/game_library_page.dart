@@ -7,8 +7,8 @@ class GameLibraryPage extends StatelessWidget {
   static const _games = <({String id, String ar, String en, IconData icon, bool ready})>[
     (id: 'sudoku', ar: 'سودوكو', en: 'Sudoku', icon: Icons.grid_4x4, ready: true),
     (id: 'nonogram', ar: 'نونوجرام', en: 'Nonogram', icon: Icons.palette_outlined, ready: true),
-    (id: 'kakuro', ar: 'كاكورو', en: 'Kakuro', icon: Icons.calculate_outlined, ready: false),
-    (id: 'futoshiki', ar: 'فوتوشيكي', en: 'Futoshiki', icon: Icons.compare_arrows, ready: false),
+    (id: 'kakuro', ar: 'كاكورو', en: 'Kakuro', icon: Icons.calculate_outlined, ready: true),
+    (id: 'futoshiki', ar: 'فوتوشيكي', en: 'Futoshiki', icon: Icons.compare_arrows, ready: true),
     (id: 'shikaku', ar: 'شيكاكو', en: 'Shikaku', icon: Icons.crop_square, ready: false),
     (id: 'battleships', ar: 'السفن الحربية', en: 'Battleships', icon: Icons.directions_boat, ready: false),
     (id: 'skyscrapers', ar: 'ناطحات السحاب', en: 'Skyscrapers', icon: Icons.location_city, ready: false),
