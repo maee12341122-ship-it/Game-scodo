@@ -221,7 +221,47 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
               )).toList(),
             ),
             const SizedBox(height: 12),
-            Text('موضع القطعة ' + pieceLabel(selectedPiece) + '  ·  X=' + x.toString() + '  Y=' + y.toString(), textAlign: TextAlign.center),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 72,
+                      height: 72,
+                      child: CustomPaint(
+                        painter: _TangramPiecePreview(
+                          puzzle.pieces.firstWhere(
+                            (piece) => piece.id == selectedPiece,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            pieceLabel(selectedPiece),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            'الموضوع: ' + session.placements.length.toString() +
+                                ' من 7',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          Text(
+                            'الموضع X=' + x.toString() + ' · Y=' + y.toString(),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               IconButton(onPressed: () => adjust(-1, 0), icon: const Icon(Icons.arrow_left)),
               IconButton(onPressed: () => adjust(1, 0), icon: const Icon(Icons.arrow_right)),
@@ -311,4 +351,55 @@ class _TangramPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TangramPainter oldDelegate) => true;
+}
+
+
+class _TangramPiecePreview extends CustomPainter {
+  const _TangramPiecePreview(this.piece);
+
+  final TangramPieceDefinition piece;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final minX = piece.vertices.map((point) => point.x).reduce((a, b) => a < b ? a : b);
+    final maxX = piece.vertices.map((point) => point.x).reduce((a, b) => a > b ? a : b);
+    final minY = piece.vertices.map((point) => point.y).reduce((a, b) => a < b ? a : b);
+    final maxY = piece.vertices.map((point) => point.y).reduce((a, b) => a > b ? a : b);
+    final width = (maxX - minX).toDouble();
+    final height = (maxY - minY).toDouble();
+    if (width <= 0 || height <= 0) return;
+
+    final scale = (size.width * 0.78 / width)
+        .clamp(1.0, size.height * 0.78 / height)
+        .toDouble();
+    final dx = (size.width - width * scale) / 2;
+    final dy = (size.height - height * scale) / 2;
+    final path = Path();
+    for (var index = 0; index < piece.vertices.length; index++) {
+      final point = piece.vertices[index];
+      final position = Offset(
+        dx + (point.x - minX) * scale,
+        dy + (point.y - minY) * scale,
+      );
+      if (index == 0) {
+        path.moveTo(position.dx, position.dy);
+      } else {
+        path.lineTo(position.dx, position.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFF6478E9));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFF39435D)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TangramPiecePreview oldDelegate) =>
+      oldDelegate.piece.id != piece.id ||
+      oldDelegate.piece.vertices != piece.vertices;
 }

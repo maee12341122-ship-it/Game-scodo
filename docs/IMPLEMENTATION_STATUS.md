@@ -30,7 +30,7 @@ Important content-quality qualifications:
 - Sokoban uses verified one-cell-wide corridors with 1–5 pushes; it is a valid introductory progression but not a broad library of box-pushing mechanics.
 - Rush Hour uses a blocker/target-car structure with a two-move minimum solution, varied by board size and position; it is not a collection of deeply interlocking traffic jams.
 - Laser Lab uses one-mirror reflection puzzles with a unique valid orientation.
-- Tangram uses the classic seven tans and validates a no-gap/no-overlap square tiling. The 500 generated stages vary scale, board position and global orientation; they reuse the same square silhouette rather than 500 distinct silhouettes.
+- Tangram uses the classic seven tans, shows a preview of the selected piece, and validates a no-gap/no-overlap square tiling. The 500 generated stages vary scale, board position and global orientation; they reuse the same square silhouette rather than 500 distinct silhouettes.
 - Several other generated packs are deterministic starter generators and still need editorial review, wider puzzle variety, difficulty calibration and independent solver benchmarking before commercial release.
 
 ## Flutter application
@@ -49,7 +49,7 @@ Important content-quality qualifications:
 ## Build verification
 - GitHub Actions pins JDK 17 and passes the public Supabase URL/publishable key to Android and Web builds. Codemagic also passes the same public configuration.
 - Earlier CI completed Flutter analysis, tests, Web release build, Android debug APK assembly and artifact upload successfully, before the latest generated content additions.
-- The latest CI run for commit `99ca557` is still being validated; it must complete analysis, tests, Web build, Android debug APK assembly and artifact upload before the current revision can be called build-ready.
+- The latest CI run is still being validated. The current revision must pass analysis, all engine/generator tests, Web release build, Android debug APK assembly and artifact upload before it can be called debug-build-ready.
 - No signed Release APK/AAB has been produced through Codemagic in this work.
 
 ## Remaining production work
