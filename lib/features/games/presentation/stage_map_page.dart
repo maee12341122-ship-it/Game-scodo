@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../../../core/database/app_database.dart';
+import '../domain/stage_unlock_progress.dart';
 
 class StageMapPage extends StatefulWidget {
   const StageMapPage({super.key, required this.gameId});
@@ -18,7 +19,7 @@ class StageMapPage extends StatefulWidget {
 }
 
 class _StageMapPageState extends State<StageMapPage> {
-  late Future<Map<int, String>> _difficultyFuture;
+  late Future<_StageMapData> _stageMapFuture;
 
   static const Map<String, ({String ar, String en, IconData icon})> _games = {
     'sudoku': (ar: 'سودوكو', en: 'Sudoku', icon: Icons.grid_4x4),
@@ -38,14 +39,14 @@ class _StageMapPageState extends State<StageMapPage> {
   @override
   void initState() {
     super.initState();
-    _difficultyFuture = _loadDifficulties();
+    _stageMapFuture = _loadStageMapData();
   }
 
   @override
   void didUpdateWidget(covariant StageMapPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.gameId != widget.gameId) {
-      _difficultyFuture = _loadDifficulties();
+      _stageMapFuture = _loadStageMapData();
     }
   }
 
@@ -137,6 +138,106 @@ class _StageMapPageState extends State<StageMapPage> {
     }
   }
 
+  Future<_StageMapData> _loadStageMapData() async {
+    final difficulties = await _loadDifficulties();
+    final progress = await _loadStageProgress();
+    return _StageMapData(
+      difficulties: difficulties,
+      progress: progress,
+    );
+  }
+
+  Future<StageUnlockProgress> _loadStageProgress() async {
+    if (!AppBootstrap.isSupabaseInitialized ||
+        Supabase.instance.client.auth.currentUser == null) {
+      final row = await (AppBootstrap.database.select(
+        AppBootstrap.database.localGameProgress,
+      )..where((progress) => progress.gameId.equals(widget.gameId)))
+          .getSingleOrNull();
+      if (row == null) return StageUnlockProgress();
+      return StageUnlockProgress(
+        currentStageNumber: row.currentStageNumber,
+        completedStages: row.completedStages,
+      );
+    }
+
+    final client = Supabase.instance.client;
+    final userId = client.auth.currentUser!.id;
+    final cached = await _readAccountProgressCache(userId);
+    try {
+      final remote = await client
+          .from('user_game_progress')
+          .select('current_stage_number,completed_stages')
+          .eq('user_id', userId)
+          .eq('game_id', widget.gameId)
+          .maybeSingle();
+
+      final progress = StageUnlockProgress(
+        currentStageNumber:
+            (remote?['current_stage_number'] as num?)?.toInt() ?? 1,
+        completedStages:
+            (remote?['completed_stages'] as num?)?.toInt() ?? 0,
+      );
+      try {
+        await _saveAccountProgressCache(userId, progress);
+      } on Object catch (cacheError) {
+        debugPrint('MIND ORBIT progress cache write skipped: $cacheError');
+      }
+      return progress;
+    } on Object catch (error, stackTrace) {
+      debugPrint('MIND ORBIT account progress cache used: $error\n$stackTrace');
+      return cached ?? StageUnlockProgress();
+    }
+  }
+
+  Future<StageUnlockProgress?> _readAccountProgressCache(
+    String userId,
+  ) async {
+    final key = 'stage_progress_cache:' + userId + ':' + widget.gameId;
+    final row = await (AppBootstrap.database.select(
+      AppBootstrap.database.localUserSettings,
+    )..where((setting) => setting.settingKey.equals(key)))
+        .getSingleOrNull();
+    if (row == null) return null;
+    try {
+      final payload = jsonDecode(row.settingValue) as Map<String, dynamic>;
+      return StageUnlockProgress(
+        currentStageNumber:
+            (payload['current_stage_number'] as num?)?.toInt() ?? 1,
+        completedStages:
+            (payload['completed_stages'] as num?)?.toInt() ?? 0,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> _saveAccountProgressCache(
+    String userId,
+    StageUnlockProgress progress,
+  ) async {
+    final key = 'stage_progress_cache:' + userId + ':' + widget.gameId;
+    final payload = jsonEncode(<String, Object?>{
+      'current_stage_number': progress.currentStageNumber,
+      'completed_stages': progress.completedStages,
+    });
+    await AppBootstrap.database.into(
+      AppBootstrap.database.localUserSettings,
+    ).insertOnConflictUpdate(
+      LocalUserSettingsCompanion.insert(
+        settingKey: key,
+        settingValue: payload,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+  }
+
+  void _refreshStageMap() {
+    setState(() {
+      _stageMapFuture = _loadStageMapData();
+    });
+  }
+
   String _difficultyLabel(String? value, bool isArabic) {
     return switch (value) {
       'beginner' => isArabic ? 'مبتدئ' : 'Beginner',
@@ -171,6 +272,11 @@ class _StageMapPageState extends State<StageMapPage> {
           title: Text(isArabic ? game.ar : game.en),
           actions: <Widget>[
             IconButton(
+              tooltip: isArabic ? 'تحديث التقدم' : 'Refresh progress',
+              onPressed: _refreshStageMap,
+              icon: const Icon(Icons.refresh),
+            ),
+            IconButton(
               tooltip: isArabic ? 'العودة للألعاب' : 'Back to games',
               onPressed: () => context.go('/'),
               icon: const Icon(Icons.grid_view_rounded),
@@ -192,17 +298,30 @@ class _StageMapPageState extends State<StageMapPage> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(isArabic ? '500 مرحلة' : '500 stages'),
-                            const SizedBox(height: 4),
-                            Text(
-                              isArabic
-                                  ? 'اختر رقماً لبدء المرحلة أو استكمالها.'
-                                  : 'Choose a stage to start or continue.',
-                            ),
-                          ],
+                        child: FutureBuilder<_StageMapData>(
+                          future: _stageMapFuture,
+                          builder: (context, snapshot) {
+                            final progress =
+                                snapshot.data?.progress ?? StageUnlockProgress();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(isArabic ? '500 مرحلة' : '500 stages'),
+                                const SizedBox(height: 4),
+                                Text(
+                                  isArabic
+                                      ? 'المكتمل: ${progress.completedStages}/500'
+                                      : 'Completed: ${progress.completedStages}/500',
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  isArabic
+                                      ? 'متاح حتى المرحلة ${progress.unlockedThrough}'
+                                      : 'Unlocked through stage ${progress.unlockedThrough}',
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                       const Text('1–500'),
@@ -212,10 +331,12 @@ class _StageMapPageState extends State<StageMapPage> {
               ),
             ),
             Expanded(
-              child: FutureBuilder<Map<int, String>>(
-                future: _difficultyFuture,
+              child: FutureBuilder<_StageMapData>(
+                future: _stageMapFuture,
                 builder: (context, snapshot) {
-                  final difficulties = snapshot.data ?? <int, String>{};
+                  final data = snapshot.data;
+                  final difficulties = data?.difficulties ?? <int, String>{};
+                  final progress = data?.progress ?? StageUnlockProgress();
                   return LayoutBuilder(
                     builder: (context, constraints) {
                       final columns = constraints.maxWidth >= 900
@@ -235,21 +356,26 @@ class _StageMapPageState extends State<StageMapPage> {
                         ),
                         itemBuilder: (context, index) {
                           final stage = index + 1;
-                          final difficulty = _difficultyLabel(
+                              final difficulty = _difficultyLabel(
                             difficulties[stage],
                             isArabic,
                           );
+                          final isUnlocked = progress.isUnlocked(stage);
                           return Material(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest,
+                            color: isUnlocked
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainerHighest
+                                : Theme.of(context).colorScheme.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(12),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(12),
-                              onTap: () => context.go(
-                                '/games/' + widget.gameId + '?stage=' +
-                                    stage.toString(),
-                              ),
+                              onTap: isUnlocked
+                                  ? () => context.go(
+                                        '/games/' + widget.gameId + '?stage=' +
+                                            stage.toString(),
+                                      )
+                                  : null,
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: <Widget>[
@@ -262,7 +388,13 @@ class _StageMapPageState extends State<StageMapPage> {
                                           fontWeight: FontWeight.bold,
                                         ),
                                   ),
-                                  if (difficulty.isNotEmpty) ...[
+                                  if (!isUnlocked)
+                                    Icon(
+                                      Icons.lock_outline,
+                                      size: 13,
+                                      color: Theme.of(context).colorScheme.outline,
+                                    )
+                                  else if (difficulty.isNotEmpty) ...[
                                     const SizedBox(height: 2),
                                     Text(
                                       difficulty,
@@ -289,4 +421,15 @@ class _StageMapPageState extends State<StageMapPage> {
       ),
     );
   }
+}
+
+
+class _StageMapData {
+  const _StageMapData({
+    required this.difficulties,
+    required this.progress,
+  });
+
+  final Map<int, String> difficulties;
+  final StageUnlockProgress progress;
 }
