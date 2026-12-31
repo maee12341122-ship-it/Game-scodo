@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../auth/data/local_guest_repository.dart';
 
 class LocalSessionRepository {
   LocalSessionRepository(this._database);
@@ -40,6 +41,13 @@ class LocalSessionRepository {
     Object? completionAnswer,
   }) async {
     final now = DateTime.now().toUtc();
+    final ownerId = state == 'completed' && completionAnswer != null
+        ? userId ??
+            (await LocalGuestRepository(_database).getOrCreate()).guestId
+        : null;
+    final localResultId = ownerId == null
+        ? null
+        : '$ownerId::$gameId::$stageId';
     final sessionJson = jsonEncode(snapshot);
     final outboxPayload = jsonEncode(<String, Object?>{
       'sessionId': sessionId,
@@ -105,18 +113,19 @@ class LocalSessionRepository {
             );
       }
 
-      // A verified result is queued only when the engine has declared the
-      // stage complete. Guest results are kept locally and never attached to
-      // a later account without an explicit account-linking operation.
-      if (state == 'completed' && completionAnswer != null) {
+      // Keep one local result per owner and stage, even after the player
+      // restarts the board and receives a new session ID.
+      if (state == 'completed' &&
+          completionAnswer != null &&
+          localResultId != null) {
         final resultQuery = _database.select(_database.localStageResults)
-          ..where((row) => row.localResultId.equals(sessionId));
+          ..where((row) => row.localResultId.equals(localResultId));
         final existingResult = await resultQuery.getSingleOrNull();
 
         if (existingResult == null) {
           await _database.into(_database.localStageResults).insert(
                 LocalStageResultsCompanion.insert(
-                  localResultId: sessionId,
+                  localResultId: localResultId,
                   gameId: gameId,
                   stageId: stageId,
                   score: Value(moveCount),
@@ -127,22 +136,105 @@ class LocalSessionRepository {
                   completedAt: now,
                 ),
               );
+        } else if (existingResult.verificationStatus != 'verified') {
+          await (_database.update(_database.localStageResults)
+                ..where((row) => row.localResultId.equals(localResultId)))
+              .write(
+            LocalStageResultsCompanion(
+              score: Value(moveCount),
+              elapsedSeconds: Value(elapsedSeconds),
+              errorCount: Value(errorCount),
+              hintCount: Value(hintCount),
+              verificationStatus: const Value('pending_verification'),
+              completedAt: Value(now),
+            ),
+          );
+        }
 
-          if (userId != null) {
-            final completionPayload = jsonEncode(<String, Object?>{
-              'stageId': stageId,
-              'answer': completionAnswer,
-              'elapsedSeconds': elapsedSeconds,
-              'moveCount': moveCount,
-              'errorCount': errorCount,
-              'hintCount': hintCount,
-              'localResultId': sessionId,
-            });
+        // Guest progression is device-local. It updates once per completed
+        // stage and never creates a cloud reward or wallet operation.
+        if (userId == null && existingResult == null) {
+          final progressQuery = _database.select(_database.localGameProgress)
+            ..where((row) => row.gameId.equals(gameId));
+          final progress = await progressQuery.getSingleOrNull();
+          if (progress == null) {
+            await _database.into(_database.localGameProgress).insert(
+                  LocalGameProgressCompanion.insert(
+                    gameId: gameId,
+                    currentStageNumber: const Value(2),
+                    completedStages: const Value(1),
+                    totalStars: const Value(1),
+                    bestScore: Value(moveCount),
+                    lastPlayedAt: Value(now),
+                    updatedAt: now,
+                  ),
+                );
+          } else {
+            await (_database.update(_database.localGameProgress)
+                  ..where((row) => row.gameId.equals(gameId)))
+                .write(
+              LocalGameProgressCompanion(
+                currentStageNumber: Value(
+                  progress.currentStageNumber < 2
+                      ? 2
+                      : progress.currentStageNumber,
+                ),
+                completedStages: Value(progress.completedStages + 1),
+                totalStars: Value(progress.totalStars + 1),
+                bestScore: Value(
+                  moveCount > progress.bestScore
+                      ? moveCount
+                      : progress.bestScore,
+                ),
+                lastPlayedAt: Value(now),
+                updatedAt: Value(now),
+              ),
+            );
+          }
+        }
+
+        // Authenticated results are sent for server verification. Stable
+        // localResultId prevents repeat submissions from awarding twice.
+        if (userId != null &&
+            (existingResult == null ||
+                existingResult.verificationStatus != 'verified')) {
+          final completionPayload = jsonEncode(<String, Object?>{
+            'stageId': stageId,
+            'answer': completionAnswer,
+            'sessionId': sessionId,
+            'elapsedSeconds': elapsedSeconds,
+            'moveCount': moveCount,
+            'errorCount': errorCount,
+            'hintCount': hintCount,
+            'localResultId': localResultId,
+          });
+          final pendingQuery = _database.select(_database.syncOutbox)
+            ..where((row) =>
+                row.entityType.equals('stage_result') &
+                row.entityId.equals(localResultId) &
+                row.syncStatus.equals('pending'))
+            ..orderBy([(row) => OrderingTerm.desc(row.createdAt)])
+            ..limit(1);
+          final pendingResult = await pendingQuery.getSingleOrNull();
+
+          if (pendingResult != null) {
+            await (_database.update(_database.syncOutbox)
+                  ..where((row) =>
+                      row.operationId.equals(pendingResult.operationId)))
+                .write(
+              SyncOutboxCompanion(
+                payloadJson: Value(completionPayload),
+                nextAttemptAt: const Value(null),
+                lastError: const Value(null),
+                createdAt: Value(now),
+              ),
+            );
+          } else {
             await _database.into(_database.syncOutbox).insert(
                   SyncOutboxCompanion.insert(
-                    operationId: sessionId,
+                    operationId: const Uuid().v4(),
                     entityType: 'stage_result',
-                    entityId: sessionId,
+                    entityId: localResultId,
                     operationType: 'complete_verified_stage',
                     payloadJson: completionPayload,
                     createdAt: now,

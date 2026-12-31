@@ -190,15 +190,16 @@ class LocalNotifications extends Table {
   LocalNotifications,
 ])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase()
+  AppDatabase({QueryExecutor? executor})
       : super(
-          driftDatabase(
-            name: 'mind_orbit',
-            web: DriftWebOptions(
-              sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-              driftWorker: Uri.parse('drift_worker.js'),
-            ),
-          ),
+          executor ??
+              driftDatabase(
+                name: 'mind_orbit',
+                web: DriftWebOptions(
+                  sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+                  driftWorker: Uri.parse('drift_worker.js'),
+                ),
+              ),
         );
 
   @override

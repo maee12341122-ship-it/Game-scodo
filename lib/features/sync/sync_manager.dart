@@ -190,28 +190,52 @@ class SyncManager {
         ..where((row) => row.localResultId.equals(event.entityId));
       final localResult = await resultQuery.getSingleOrNull();
       if (localResult == null) {
-        await _markOutboxStatus(event, 'rejected', 'local_stage_result_not_found');
+        await _markOutboxStatus(
+          event,
+          'rejected',
+          'local_stage_result_not_found',
+        );
+        return;
+      }
+
+      final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
+      final sessionId = payload['sessionId']?.toString();
+      if (sessionId == null || sessionId.isEmpty) {
+        await _markOutboxStatus(
+          event,
+          'rejected',
+          'local_session_id_missing',
+        );
         return;
       }
 
       final currentUserId = _supabase.auth.currentUser?.id;
       if (currentUserId == null) return;
+
       final sessionQuery = _database.select(_database.localGameSessions)
-        ..where((row) => row.sessionId.equals(event.entityId));
+        ..where((row) => row.sessionId.equals(sessionId));
       final localSession = await sessionQuery.getSingleOrNull();
-      if (localSession == null || localSession.userId != currentUserId) {
-        await _markOutboxStatus(event, 'local_only', null);
+      if (localSession == null ||
+          localSession.userId != currentUserId ||
+          localSession.stageId != localResult.stageId ||
+          localSession.gameId != localResult.gameId) {
+        await _markOutboxStatus(
+          event,
+          'local_only',
+          'local_session_owner_or_stage_mismatch',
+        );
         return;
       }
       if (!await _claim(event)) return;
 
-      final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
       final response = await _supabase.rpc<dynamic>(
         'complete_verified_stage',
         params: <String, Object?>{
           'p_stage_id': payload['stageId'],
           'p_submitted_answer': payload['answer'],
           'p_idempotency_key': event.operationId,
+          // The session snapshot may still be queued. The server verifies
+          // stage ownership independently and accepts a nullable session ID.
           'p_session_id': null,
           'p_elapsed_seconds': payload['elapsedSeconds'] ?? 0,
           'p_move_count': payload['moveCount'] ?? 0,
@@ -245,7 +269,9 @@ class SyncManager {
       await _markOutboxStatus(event, 'synced', null);
     } catch (error, stackTrace) {
       await _recordFailure(event, error.toString());
-      debugPrint('MIND ORBIT verified completion sync failed: $error\n$stackTrace');
+      debugPrint(
+        'MIND ORBIT verified completion sync failed: $error\\n$stackTrace',
+      );
     }
   }
 
