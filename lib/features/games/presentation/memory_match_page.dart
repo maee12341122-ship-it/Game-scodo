@@ -103,7 +103,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
       moveCount: snapshot.moves,
       errorCount: snapshot.errors,
       completionAnswer: <String, Object?>{
-        'matchedIndices': snapshot.matched,
+        'matchedIndices': snapshot.matched.toList()..sort(),
         'cardCount': _session.stage.cards.length,
       },
       snapshot: <String, Object?>{
