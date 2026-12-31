@@ -10,6 +10,13 @@ declare
   v_friend_code text;
   v_friend_request uuid;
   v_challenge uuid;
+  v_challenge_stage_id text;
+  v_challenge_answer jsonb;
+  v_challenge_results integer;
+  v_challenge_score_a bigint;
+  v_challenge_score_b bigint;
+  v_social_overview jsonb;
+  v_challenge_winner uuid;
   v_task_id uuid;
   v_daily_challenge_id uuid;
   v_daily_stage_id text;
@@ -272,12 +279,73 @@ begin
     v_user_b,'sudoku','sudoku.classic.4x4.demo','fewest_moves',now()+interval '1 day'
   );
   perform set_config('request.jwt.claim.sub',v_user_b::text,true);
+  select stage_id into v_challenge_stage_id
+  from public.friend_challenges where challenge_id=v_challenge;
+  select answer_payload into v_challenge_answer
+  from private.stage_answer_keys k
+  join public.game_stage_catalog s
+    on s.stage_id=k.stage_id and s.content_version=k.content_version
+  where k.stage_id=v_challenge_stage_id
+    and s.validation_status='published';
+  if v_challenge_stage_id is null or v_challenge_answer is null then
+    raise exception 'Friend challenge did not select a published stage with a private answer';
+  end if;
+
+  perform set_config('request.jwt.claim.sub',v_user_b::text,true);
   v_equipped := public.respond_friend_challenge(v_challenge,true);
   if coalesce((v_equipped ->> 'status')='accepted',false) is not true then
     raise exception 'Friend challenge was not accepted: %',v_equipped;
   end if;
 
+  -- The invitee finishes first. The trigger must register the verified result
+  -- without closing a fewest-moves challenge until its other participant acts.
+  v_stage_result := public.complete_verified_stage(
+    v_challenge_stage_id,v_challenge_answer,gen_random_uuid(),null,90,32,2,0
+  );
+  if coalesce((v_stage_result ->> 'success')::boolean,false) is not true then
+    raise exception 'Friend challenge invitee stage completion failed: %',v_stage_result;
+  end if;
+  select count(*) into v_challenge_results
+  from public.challenge_results
+  where challenge_id=v_challenge and verified is true;
+  if v_challenge_results <> 1
+     or (select status from public.friend_challenges where challenge_id=v_challenge) <> 'in_progress' then
+    raise exception 'The first verified challenge result was not recorded as in progress';
+  end if;
+
   perform set_config('request.jwt.claim.sub',v_user_a::text,true);
+  v_stage_result := public.complete_verified_stage(
+    v_challenge_stage_id,v_challenge_answer,gen_random_uuid(),null,55,18,1,0
+  );
+  if coalesce((v_stage_result ->> 'success')::boolean,false) is not true then
+    raise exception 'Friend challenge creator stage completion failed: %',v_stage_result;
+  end if;
+
+  select count(*) into v_challenge_results
+  from public.challenge_results
+  where challenge_id=v_challenge and verified is true;
+  select score into v_challenge_score_a
+  from public.challenge_results
+  where challenge_id=v_challenge and user_id=v_user_a and verified is true;
+  select score into v_challenge_score_b
+  from public.challenge_results
+  where challenge_id=v_challenge and user_id=v_user_b and verified is true;
+  if v_challenge_results <> 2
+     or (select status from public.friend_challenges where challenge_id=v_challenge) <> 'completed' then
+    raise exception 'Friend challenge did not close after both verified results';
+  end if;
+  if v_challenge_score_a <= v_challenge_score_b then
+    raise exception 'Fewest-moves scoring did not rank the lower move count first';
+  end if;
+
+  v_social_overview := public.get_social_overview();
+  select (challenge ->> 'winner_user_id')::uuid into v_challenge_winner
+  from jsonb_array_elements(v_social_overview -> 'challenges') challenge
+  where challenge ->> 'challenge_id' = v_challenge::text;
+  if v_challenge_winner is distinct from v_user_a then
+    raise exception 'Social overview did not expose the verified challenge winner';
+  end if;
+
   perform public.block_user(v_user_b);
   if exists (
     select 1 from public.friendships
