@@ -27,8 +27,9 @@ Last verified: 2026-12-31
 - Each game saves and restores its local session. Stable local result IDs prevent duplicate local progress when a guest restarts the same stage.
 - Guest completion updates device-local game progress only. Authenticated completion is queued once, checked against the private answer key, and then awards baseline XP/coins through Supabase.
 - Drift v2 upgrades earlier local databases. Tests cover guest progress de-duplication and authenticated completion queue behaviour.
-- Authentication supports email/password sign-up, sign-in, password-recovery request and local guest play.
-- Player profile displays account statistics, wallet, tasks, achievements and badges. The shop uses protected purchase/equip RPCs.
+- Authentication supports email/password sign-up, sign-in, password-recovery request, Android recovery deep link and a new-password form, plus local guest play. The required redirect URLs still need to be allow-listed in Supabase.
+- Player profile displays account statistics, wallet, tasks, achievements and badges, with account sign-out. The shop uses protected purchase/equip RPCs.
+- In-app notification center displays local/cloud notifications, marks items read, and updates per-user notification preferences. It does not depend on Firebase Messaging.
 - Social screens provide player search, friend requests, block/remove, friend challenges, challenge summaries and leaderboard data.
 - Daily challenge assignment and verified completion/reward are connected to Supabase. A dedicated SQL smoke test verifies its status transition, result link and one-time wallet bonus.
 - GitHub Actions pins JDK 17 and passes public Supabase configuration to Android and Web builds. Codemagic also passes the selected public client configuration.
@@ -51,7 +52,7 @@ Last verified: 2026-12-31
 - Store operations use the in-game coin wallet; Google Play/App Store billing, refund reconciliation and real-money purchases are not implemented.
 - Server completion checks the submitted final state against a private answer key, not a signed/verifiable move transcript. The current stage content is demo-level and does not provide full anti-cheat for competitive multiplayer.
 - Email confirmation, SMTP delivery and native password-recovery deep links need end-to-end verification.
-- iOS build and device-level Android/iOS/Web runtime testing remain.
+- The repository currently has no iOS project folder; iOS build, Universal Links and iOS device tests remain unimplemented. Device-level Android/Web tests are also still required.
 - Signed Release APK/AAB requires a permanent Android keystore uploaded to Codemagic under `mind-orbit-release-key`. No signing key is committed to GitHub.
 
 A starter screen, engine class, migration, green analysis run or Web build is not proof that the requested 6,000-stage production game is complete.

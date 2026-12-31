@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/bootstrap/app_bootstrap.dart';
 import 'features/auth/presentation/auth_page.dart';
+import 'features/auth/presentation/password_reset_page.dart';
 import 'features/player/presentation/player_dashboard_page.dart';
 import 'features/shop/presentation/shop_page.dart';
 import 'features/social/presentation/social_page.dart';
@@ -87,6 +88,10 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: '/account',
       builder: (context, state) => const AuthPage(),
+    ),
+    GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => const PasswordResetPage(),
     ),
     GoRoute(
       path: '/player',

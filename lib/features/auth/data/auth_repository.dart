@@ -43,7 +43,13 @@ class AuthRepository {
   }
 
   Future<void> requestPasswordRecovery(String email) {
-    return _client.auth.resetPasswordForEmail(email.trim());
+    final redirectTo = kIsWeb
+        ? Uri.base.resolve('/reset-password').toString()
+        : 'mindorbit://reset-password';
+    return _client.auth.resetPasswordForEmail(
+      email.trim(),
+      redirectTo: redirectTo,
+    );
   }
 
   Future<void> signOut() => _client.auth.signOut();
