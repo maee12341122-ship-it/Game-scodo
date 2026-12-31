@@ -42,6 +42,7 @@ class LocalSessionRepository {
     Object? completionAnswer,
   }) async {
     final now = DateTime.now().toUtc();
+    final nextStageNumber = (stageNumber + 1).clamp(1, 501).toInt();
     final ownerId = state == 'completed' && completionAnswer != null
         ? userId ??
             (await LocalGuestRepository(_database).getOrCreate()).guestId
@@ -162,7 +163,7 @@ class LocalSessionRepository {
             await _database.into(_database.localGameProgress).insert(
                   LocalGameProgressCompanion.insert(
                     gameId: gameId,
-                    currentStageNumber: Value((stageNumber + 1).clamp(1, 501)),
+                    currentStageNumber: Value(nextStageNumber),
                     completedStages: const Value(1),
                     totalStars: const Value(1),
                     bestScore: Value(moveCount),
@@ -176,8 +177,8 @@ class LocalSessionRepository {
                 .write(
               LocalGameProgressCompanion(
                 currentStageNumber: Value(
-                  progress.currentStageNumber < (stageNumber + 1).clamp(1, 501)
-                      ? (stageNumber + 1).clamp(1, 501)
+                  progress.currentStageNumber < nextStageNumber
+                      ? nextStageNumber
                       : progress.currentStageNumber,
                 ),
                 completedStages: Value(progress.completedStages + 1),
