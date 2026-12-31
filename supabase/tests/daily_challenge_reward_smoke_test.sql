@@ -148,7 +148,7 @@ begin
     and source='daily_challenge'
     and reference_id=v_daily_id::text;
 
-  if v_ledger_count <> case when v_reward_coins > 0 then 1 else 0 end then
+  if v_ledger_count <> (case when v_reward_coins > 0 then 1 else 0 end) then
     raise exception 'Repeated completion duplicated the daily reward';
   end if;
 
