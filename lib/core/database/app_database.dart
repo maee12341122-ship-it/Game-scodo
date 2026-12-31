@@ -9,6 +9,7 @@ class LocalGuestProfiles extends Table {
   TextColumn get selectedCompanionId => text().nullable()();
   IntColumn get playerLevel => integer().withDefault(const Constant(1))();
   IntColumn get experience => integer().withDefault(const Constant(0))();
+  IntColumn get localCoins => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
@@ -205,7 +206,7 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -231,6 +232,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await migrator.addColumn(localPendingPurchases, localPendingPurchases.userId);
             await migrator.addColumn(localPendingPurchases, localPendingPurchases.category);
+          }
+          if (from < 4) {
+            await migrator.addColumn(localGuestProfiles, localGuestProfiles.localCoins);
           }
         },
       );

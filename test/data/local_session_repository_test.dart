@@ -60,6 +60,10 @@ void main() {
     expect(progress.totalStars, 1);
     expect(progress.currentStageNumber, 2);
     expect(progress.bestScore, 5);
+    final guest = await database.select(database.localGuestProfiles).getSingle();
+    expect(guest.experience, 10);
+    expect(guest.playerLevel, 1);
+    expect(guest.localCoins, 2);
     expect(results, hasLength(1));
     expect(cloudCompletions, isEmpty);
   });
@@ -167,6 +171,11 @@ void main() {
     expect(progress.currentStageNumber, 251);
     expect(progress.completedStages, 2);
     expect(progress.totalStars, 2);
+    final guest = await database.select(database.localGuestProfiles).getSingle();
+    // Stage 250 grants 20 XP and 5 coins; stage 100 grants 10 XP and 2 coins.
+    expect(guest.experience, 30);
+    expect(guest.localCoins, 7);
+    expect(guest.playerLevel, 1);
   });
 
 }

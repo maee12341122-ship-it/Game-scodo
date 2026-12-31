@@ -11,6 +11,22 @@ class LocalSessionRepository {
 
   final AppDatabase _database;
 
+  ({int experience, int coins}) _localRewardForStage(int stageNumber) {
+    if (stageNumber <= 100) return (experience: 10, coins: 2);
+    if (stageNumber <= 200) return (experience: 15, coins: 3);
+    if (stageNumber <= 300) return (experience: 20, coins: 5);
+    if (stageNumber <= 400) return (experience: 30, coins: 8);
+    return (experience: 40, coins: 12);
+  }
+
+  int _levelForExperience(int experience) {
+    var level = 1;
+    while (level < 100 && experience >= level * level * 100) {
+      level++;
+    }
+    return level;
+  }
+
   Future<LocalGameSession?> latest({
     required String gameId,
     required String stageId,
@@ -50,6 +66,7 @@ class LocalSessionRepository {
     final localResultId = ownerId == null
         ? null
         : '$ownerId::$gameId::$stageId';
+    final localReward = _localRewardForStage(stageNumber);
     final sessionJson = jsonEncode(snapshot);
     final outboxPayload = jsonEncode(<String, Object?>{
       'sessionId': sessionId,
@@ -134,7 +151,9 @@ class LocalSessionRepository {
                   elapsedSeconds: Value(elapsedSeconds),
                   errorCount: Value(errorCount),
                   hintCount: Value(hintCount),
-                  verificationStatus: const Value('pending_verification'),
+                  verificationStatus: Value(
+                    userId == null ? 'local_only' : 'pending_verification',
+                  ),
                   completedAt: now,
                 ),
               );
@@ -147,7 +166,9 @@ class LocalSessionRepository {
               elapsedSeconds: Value(elapsedSeconds),
               errorCount: Value(errorCount),
               hintCount: Value(hintCount),
-              verificationStatus: const Value('pending_verification'),
+              verificationStatus: Value(
+                userId == null ? 'local_only' : 'pending_verification',
+              ),
               completedAt: Value(now),
             ),
           );
@@ -156,6 +177,23 @@ class LocalSessionRepository {
         // Guest progression is device-local. It updates once per completed
         // stage and never creates a cloud reward or wallet operation.
         if (userId == null && existingResult == null) {
+          final guestQuery = _database.select(_database.localGuestProfiles)
+            ..where((row) => row.guestId.equals(ownerId));
+          final guest = await guestQuery.getSingleOrNull();
+          if (guest != null) {
+            final nextExperience = guest.experience + localReward.experience;
+            await (_database.update(_database.localGuestProfiles)
+                  ..where((row) => row.guestId.equals(ownerId)))
+                .write(
+              LocalGuestProfilesCompanion(
+                experience: Value(nextExperience),
+                playerLevel: Value(_levelForExperience(nextExperience)),
+                localCoins: Value(guest.localCoins + localReward.coins),
+                updatedAt: Value(now),
+              ),
+            );
+          }
+
           final progressQuery = _database.select(_database.localGameProgress)
             ..where((row) => row.gameId.equals(gameId));
           final progress = await progressQuery.getSingleOrNull();

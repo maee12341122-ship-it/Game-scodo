@@ -57,6 +57,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
             'display_name': guest.displayName,
             'player_level': guest.playerLevel,
             'experience': guest.experience,
+            'local_coins': guest.localCoins,
           };
           localProgress = progress.map((row) => {
             'game_id': row.gameId,
@@ -345,7 +346,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                   childAspectRatio: 1.25,
                   children: [
                     stat('الخبرة', experience.toString(), Icons.bolt),
-                    stat('العملات', signedIn ? coins.toString() : '—',
+                    stat('العملات', signedIn ? coins.toString() : number(profile['local_coins']).toString(),
                         Icons.toll),
                     stat('مراحل مكتملة', completedStages.toString(),
                         Icons.flag_outlined),
