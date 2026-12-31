@@ -6,11 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/nonogram_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/nonogram_engine.dart';
 
 class NonogramPage extends StatefulWidget {
-  const NonogramPage({super.key});
+  const NonogramPage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
 
   @override
   State<NonogramPage> createState() => _NonogramPageState();
@@ -18,66 +21,58 @@ class NonogramPage extends StatefulWidget {
 
 class _NonogramPageState extends State<NonogramPage>
     with WidgetsBindingObserver {
-  static const _stageId = 'nonogram.standard.demo';
-
   late final NonogramEngine _engine;
-  late final NonogramPuzzle _puzzle;
   late final LocalSessionRepository _sessions;
   late final String? _userId;
+  late final List<GeneratedNonogramStage> _stages;
+  late int _stageIndex;
+  late GeneratedNonogramStage _stage;
   late NonogramSession _session;
   late String _sessionId;
 
   bool _restoring = true;
+  bool _switching = false;
   bool _markEmpty = false;
-  String _status = 'املأ الخلايا وفق أرقام الصفوف والأعمدة.';
+  String _status = 'يتم استعادة آخر جلسة محفوظة…';
+
+  String get _stageId => _stage.stageId;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _engine = NonogramEngine();
-    _puzzle = NonogramPuzzle(
-      width: 5,
-      height: 5,
-      rowClues: const <List<int>>[
-        <int>[3],
-        <int>[5],
-        <int>[5],
-        <int>[3],
-        <int>[1],
-      ],
-      columnClues: const <List<int>>[
-        <int>[2],
-        <int>[4],
-        <int>[5],
-        <int>[4],
-        <int>[2],
-      ],
-      solution: const <List<bool>>[
-        <bool>[false, true, true, true, false],
-        <bool>[true, true, true, true, true],
-        <bool>[true, true, true, true, true],
-        <bool>[false, true, true, true, false],
-        <bool>[false, false, true, false, false],
-      ],
-    );
     _sessions = LocalSessionRepository(AppBootstrap.database);
+    _stages = const NonogramStageGenerator().generatePack();
+    _stageIndex = widget.stageNumber.clamp(1, _stages.length).toInt() - 1;
+    _stage = _stages[_stageIndex];
     _userId = AppBootstrap.isSupabaseInitialized
         ? Supabase.instance.client.auth.currentUser?.id
         : null;
     _sessionId = const Uuid().v4();
-    _session = _engine.createSession(_puzzle);
+    _session = _engine.createSession(_stage.puzzle);
     unawaited(_restore());
   }
 
+  String _difficultyLabel(String difficulty) => switch (difficulty) {
+        'beginner' => 'مبتدئ',
+        'easy' => 'سهل',
+        'medium' => 'متوسط',
+        'advanced' => 'متقدم',
+        'expert' => 'خبير',
+        _ => difficulty,
+      };
+
   Future<void> _restore() async {
+    final stage = _stage;
+    final stageId = stage.stageId;
     try {
       final saved = await _sessions.latest(
         gameId: _engine.gameId,
-        stageId: _stageId,
+        stageId: stageId,
         userId: _userId,
       );
-      if (!mounted) return;
+      if (!mounted || _stage.stageId != stageId) return;
       if (saved != null) {
         final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;
         final board = (data['board'] as List<dynamic>)
@@ -85,7 +80,7 @@ class _NonogramPageState extends State<NonogramPage>
             .toList();
         _session = _engine.restoreSession(
           NonogramSnapshot(
-            puzzle: _puzzle,
+            puzzle: stage.puzzle,
             board: board,
             moves: data['moves'] as int,
           ),
@@ -94,11 +89,13 @@ class _NonogramPageState extends State<NonogramPage>
       }
       setState(() {
         _restoring = false;
-        _status = 'تم تحميل تقدمك المحلي.';
+        _status = _engine.validate(_session).isComplete
+            ? 'تم استعادة مرحلة مكتملة.'
+            : 'تم تحميل تقدمك المحلي.';
       });
     } catch (error, stackTrace) {
       debugPrint('Nonogram restore failed: $error\n$stackTrace');
-      if (mounted) {
+      if (mounted && _stage.stageId == stageId) {
         setState(() {
           _restoring = false;
           _status = 'بدأت مرحلة محلية جديدة.';
@@ -116,10 +113,13 @@ class _NonogramPageState extends State<NonogramPage>
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
       userId: _userId,
       moveCount: snapshot.moves,
-      completionAnswer: snapshot.board.map((row) => row.map((cell) => cell == 1).toList()).toList(),
+      completionAnswer: snapshot.board
+          .map((row) => row.map((cell) => cell == 1).toList())
+          .toList(),
       snapshot: <String, Object?>{
         'board': snapshot.board,
         'moves': snapshot.moves,
+        'stageNumber': _stage.stageNumber,
       },
     );
   }
@@ -131,8 +131,34 @@ class _NonogramPageState extends State<NonogramPage>
     }));
   }
 
+  Future<void> _switchStage(int number) async {
+    if (_switching || number < 1 || number > _stages.length) return;
+    if (number == _stage.stageNumber) return;
+    setState(() => _switching = true);
+    try {
+      await _persist();
+      if (!mounted) return;
+      setState(() {
+        _stageIndex = number - 1;
+        _stage = _stages[_stageIndex];
+        _sessionId = const Uuid().v4();
+        _session = _engine.createSession(_stage.puzzle);
+        _markEmpty = false;
+        _status = 'يتم تحميل المرحلة $number…';
+      });
+      await _restore();
+    } catch (error, stackTrace) {
+      debugPrint('Nonogram stage switch failed: $error\n$stackTrace');
+      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة.');
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
   void _changeCell(int row, int column, int state) {
-    if (_restoring) return;
+    if (_restoring || _switching || _engine.validate(_session).isComplete) {
+      return;
+    }
     final result = _engine.applyMove(
       _session,
       NonogramMove(row, column, state),
@@ -141,11 +167,10 @@ class _NonogramPageState extends State<NonogramPage>
     final validation = _engine.validate(_session);
     setState(() {
       _status = validation.isComplete
-          ? 'أحسنت! اكتشفت الصورة.'
-          : validation.message == 'row_clue_mismatch' ||
-                  validation.message == 'column_clue_mismatch'
-              ? 'راجع أرقام الصفوف أو الأعمدة.'
-              : 'تم حفظ الحركة.';
+          ? 'أحسنت! اكتشفت الصورة في المرحلة ${_stage.stageNumber}.'
+          : validation.isValid
+              ? 'تم حفظ الحركة.'
+              : 'راجع أرقام الصفوف أو الأعمدة.';
     });
     _persistQuietly();
   }
@@ -161,8 +186,9 @@ class _NonogramPageState extends State<NonogramPage>
   }
 
   void _restart() {
+    if (_switching) return;
     setState(() {
-      _session = _engine.createSession(_puzzle);
+      _session = _engine.createSession(_stage.puzzle);
       _sessionId = const Uuid().v4();
       _status = 'أعيدت المرحلة.';
     });
@@ -188,13 +214,35 @@ class _NonogramPageState extends State<NonogramPage>
   Widget build(BuildContext context) {
     const cellSize = 48.0;
     final clueWidth = MediaQuery.sizeOf(context).width < 390 ? 48.0 : 58.0;
+    final solved = _engine.validate(_session).isComplete;
+    final puzzle = _stage.puzzle;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nonogram 5×5'),
         actions: <Widget>[
           IconButton(
+            tooltip: 'المرحلة السابقة',
+            onPressed: _switching || _stageIndex == 0
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber - 1)),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Center(
+            child: Text(
+              '${_stage.stageNumber}/${_stages.length}',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          IconButton(
+            tooltip: 'المرحلة التالية',
+            onPressed: _switching || _stageIndex == _stages.length - 1
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber + 1)),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
             tooltip: 'إعادة المرحلة',
-            onPressed: _restoring ? null : _restart,
+            onPressed: _switching ? null : _restart,
             icon: const Icon(Icons.restart_alt),
           ),
         ],
@@ -206,18 +254,27 @@ class _NonogramPageState extends State<NonogramPage>
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('المرحلة ${_stage.stageNumber}'),
+                  Chip(label: Text(_difficultyLabel(_stage.difficulty))),
+                  Text('كثافة ${_stage.densityPercent}%'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   SizedBox(width: clueWidth, height: 70),
-                  for (var column = 0; column < 5; column++)
+                  for (var column = 0; column < puzzle.width; column++)
                     SizedBox(
                       width: cellSize,
                       height: 70,
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
-                        children: _puzzle.columnClues[column]
-                            .map((n) => Text(
-                                  '$n',
+                        children: puzzle.columnClues[column]
+                            .map((number) => Text(
+                                  '$number',
                                   style: Theme.of(context).textTheme.labelMedium,
                                 ))
                             .toList(),
@@ -225,7 +282,7 @@ class _NonogramPageState extends State<NonogramPage>
                     ),
                 ],
               ),
-              for (var row = 0; row < 5; row++)
+              for (var row = 0; row < puzzle.height; row++)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
@@ -234,12 +291,12 @@ class _NonogramPageState extends State<NonogramPage>
                       child: Align(
                         alignment: Alignment.centerRight,
                         child: Text(
-                          _puzzle.rowClues[row].join(' '),
+                          puzzle.rowClues[row].join(' '),
                           style: Theme.of(context).textTheme.labelLarge,
                         ),
                       ),
                     ),
-                    for (var column = 0; column < 5; column++)
+                    for (var column = 0; column < puzzle.width; column++)
                       Padding(
                         padding: const EdgeInsets.all(1),
                         child: SizedBox(
@@ -269,14 +326,25 @@ class _NonogramPageState extends State<NonogramPage>
                   ),
                 ],
                 selected: <bool>{_markEmpty},
-                onSelectionChanged: (value) =>
-                    setState(() => _markEmpty = value.first),
+                onSelectionChanged: _switching || solved
+                    ? null
+                    : (value) => setState(() => _markEmpty = value.first),
               ),
               const SizedBox(height: 14),
               Text(_status, textAlign: TextAlign.center),
-              if (_restoring) ...<Widget>[
+              if (_restoring || _switching) ...<Widget>[
                 const SizedBox(height: 12),
                 const CircularProgressIndicator(),
+              ],
+              if (solved && _stageIndex < _stages.length - 1) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _switching
+                      ? null
+                      : () => unawaited(_switchStage(_stage.stageNumber + 1)),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text('المرحلة التالية'),
+                ),
               ],
             ],
           ),

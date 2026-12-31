@@ -47,7 +47,9 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/nonogram',
-          builder: (context, state) => const NonogramPage(),
+          builder: (context, state) => NonogramPage(
+            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+          ),
         ),
         GoRoute(
           path: 'games/memory_match',
