@@ -89,8 +89,8 @@ begin
   -- Acceptance must backfill the creator's already-verified stage result.
   perform set_config('request.jwt.claim.sub',v_user_b::text,true);
   v_response := public.respond_friend_challenge(v_challenge_id,true);
-  if v_response ->> 'status' <> 'accepted' then
-    raise exception 'Friend challenge acceptance failed: %',v_response;
+  if v_response ->> 'status' <> 'in_progress' then
+    raise exception 'Friend challenge acceptance/backfill did not enter in_progress: %',v_response;
   end if;
 
   select count(*) into v_result_count
