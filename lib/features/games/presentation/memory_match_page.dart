@@ -1,0 +1,307 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/bootstrap/app_bootstrap.dart';
+import '../data/local_session_repository.dart';
+import '../domain/memory_match_engine.dart';
+
+class MemoryMatchPage extends StatefulWidget {
+  const MemoryMatchPage({super.key});
+
+  @override
+  State<MemoryMatchPage> createState() => _MemoryMatchPageState();
+}
+
+class _MemoryMatchPageState extends State<MemoryMatchPage>
+    with WidgetsBindingObserver {
+  late final MemoryMatchEngine _engine;
+  late final MemoryMatchStage _stage;
+  late final LocalSessionRepository _sessions;
+  late final String? _userId;
+  late MemoryMatchSession _session;
+  late String _sessionId;
+  Timer? _mismatchTimer;
+  bool _restoring = true;
+  bool _hidingMismatch = false;
+  String _status = 'تذكّر أماكن البطاقات واعثر على الأزواج';
+
+  static const _stageId = 'memory_match.standard.demo';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _engine = MemoryMatchEngine();
+    _stage = MemoryMatchStage(
+      cards: const <String>[
+        'orbit', 'moon', 'star', 'orbit', 'moon', 'star',
+      ],
+    );
+    _sessions = LocalSessionRepository(AppBootstrap.database);
+    _userId = AppBootstrap.isSupabaseInitialized
+        ? Supabase.instance.client.auth.currentUser?.id
+        : null;
+    _sessionId = const Uuid().v4();
+    _session = _engine.createSession(_stage);
+    unawaited(_restore());
+  }
+
+  Future<void> _restore() async {
+    try {
+      final saved = await _sessions.latest(
+        gameId: _engine.gameId,
+        stageId: _stageId,
+        userId: _userId,
+      );
+      if (!mounted) return;
+      if (saved != null) {
+        final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;
+        final snapshot = MemoryMatchSnapshot(
+          stage: _stage,
+          visible: (data['visible'] as List<dynamic>).cast<int>(),
+          matched: (data['matched'] as List<dynamic>).cast<int>(),
+          moves: data['moves'] as int,
+          errors: data['errors'] as int,
+          firstSelection: data['firstSelection'] as int?,
+        );
+        _session = _engine.restoreSession(snapshot);
+        _sessionId = saved.sessionId;
+      }
+      setState(() {
+        _restoring = false;
+        _status = _session.isComplete
+            ? 'أحسنت! أكملت جميع الأزواج.'
+            : 'تم تحميل تقدمك المحلي.';
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Memory Match restore failed: $error\n$stackTrace');
+      if (mounted) {
+        setState(() {
+          _restoring = false;
+          _status = 'بدأت جلسة محلية جديدة.';
+        });
+      }
+    }
+  }
+
+  Future<void> _persist() async {
+    final snapshot = _engine.saveSession(_session);
+    await _sessions.save(
+      sessionId: _sessionId,
+      gameId: _engine.gameId,
+      stageId: _stageId,
+      state: _session.isComplete ? 'completed' : 'in_progress',
+      userId: _userId,
+      moveCount: snapshot.moves,
+      errorCount: snapshot.errors,
+      snapshot: <String, Object?>{
+        'visible': snapshot.visible,
+        'matched': snapshot.matched,
+        'moves': snapshot.moves,
+        'errors': snapshot.errors,
+        'firstSelection': snapshot.firstSelection,
+      },
+    );
+  }
+
+  void _persistQuietly() {
+    unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
+      debugPrint('Memory Match save failed: $error\n$stackTrace');
+      if (mounted) setState(() => _status = 'تعذر حفظ التقدم على الجهاز.');
+    }));
+  }
+
+  void _selectCard(int index) {
+    if (_restoring || _hidingMismatch || _session.isComplete) return;
+    final result = _engine.applyMove(_session, MemoryMatchMove(index));
+    if (!result.accepted) return;
+
+    setState(() {
+      if (_session.matched.contains(index)) {
+        _status = 'وجدت زوجاً متطابقاً!';
+      } else if (_session.visible.length == 2 &&
+          _session.firstSelection == null) {
+        _status = 'ليستا متطابقتين. حاول تذكّر مكانيهما.';
+        _hidingMismatch = true;
+      } else {
+        _status = 'اختر بطاقة ثانية.';
+      }
+      if (_session.isComplete) _status = 'رائع! أكملت جميع الأزواج.';
+    });
+    _persistQuietly();
+
+    if (_hidingMismatch) {
+      _mismatchTimer?.cancel();
+      _mismatchTimer = Timer(const Duration(milliseconds: 850), () {
+        if (!mounted) return;
+        setState(() {
+          _engine.hideMismatch(_session);
+          _hidingMismatch = false;
+          _status = 'تابع البحث عن الأزواج.';
+        });
+        _persistQuietly();
+      });
+    }
+  }
+
+  Future<void> _restart() async {
+    _mismatchTimer?.cancel();
+    setState(() {
+      _session = _engine.createSession(_stage);
+      _sessionId = const Uuid().v4();
+      _hidingMismatch = false;
+      _status = 'بدأت مرحلة جديدة.';
+    });
+    await _persist();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _persistQuietly();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _mismatchTimer?.cancel();
+    super.dispose();
+  }
+
+  String _symbol(String value) => switch (value) {
+        'orbit' => '🪐',
+        'moon' => '🌙',
+        'star' => '⭐',
+        _ => '✦',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final cardSize = ((width - 64) / 3).clamp(72.0, 140.0).toDouble();
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Memory Match'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'إعادة المرحلة',
+            onPressed: _restoring ? null : _restart,
+            icon: const Icon(Icons.restart_alt),
+          ),
+        ],
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: <Widget>[
+                    _Metric(label: 'الحركات', value: '${_session.moves}'),
+                    _Metric(
+                      label: 'الأزواج',
+                      value: '${_session.matched.length ~/ 2}/3',
+                    ),
+                    _Metric(label: 'الأخطاء', value: '${_session.errors}'),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: List<Widget>.generate(_stage.cards.length, (index) {
+                    final isVisible = _session.visible.contains(index);
+                    final isMatched = _session.matched.contains(index);
+                    final shown = isVisible || isMatched;
+                    return SizedBox(
+                      width: cardSize,
+                      height: cardSize,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          gradient: shown
+                              ? LinearGradient(
+                                  colors: <Color>[
+                                    Theme.of(context).colorScheme.primaryContainer,
+                                    Theme.of(context).colorScheme.secondaryContainer,
+                                  ],
+                                )
+                              : null,
+                          color: shown
+                              ? null
+                              : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          border: Border.all(
+                            color: isMatched
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).colorScheme.outlineVariant,
+                            width: isMatched ? 2 : 1,
+                          ),
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: shown || _restoring || _hidingMismatch
+                                ? null
+                                : () => _selectCard(index),
+                            child: Center(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 160),
+                                child: Text(
+                                  shown ? _symbol(_stage.cards[index]) : '?',
+                                  key: ValueKey<bool>(shown),
+                                  style: TextStyle(
+                                    fontSize: shown ? cardSize * 0.42 : cardSize * 0.50,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 22),
+                Text(_status, textAlign: TextAlign.center),
+                if (_restoring) ...<Widget>[
+                  const SizedBox(height: 12),
+                  const CircularProgressIndicator(),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: <Widget>[
+          Text(value, style: Theme.of(context).textTheme.titleLarge),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+}

@@ -6,7 +6,7 @@ class GameLibraryPage extends StatelessWidget {
 
   static const _games = <({String id, String ar, String en, IconData icon, bool ready})>[
     (id: 'sudoku', ar: 'سودوكو', en: 'Sudoku', icon: Icons.grid_4x4, ready: true),
-    (id: 'nonogram', ar: 'نونوجرام', en: 'Nonogram', icon: Icons.palette_outlined, ready: false),
+    (id: 'nonogram', ar: 'نونوجرام', en: 'Nonogram', icon: Icons.palette_outlined, ready: true),
     (id: 'kakuro', ar: 'كاكورو', en: 'Kakuro', icon: Icons.calculate_outlined, ready: false),
     (id: 'futoshiki', ar: 'فوتوشيكي', en: 'Futoshiki', icon: Icons.compare_arrows, ready: false),
     (id: 'shikaku', ar: 'شيكاكو', en: 'Shikaku', icon: Icons.crop_square, ready: false),
@@ -16,7 +16,7 @@ class GameLibraryPage extends StatelessWidget {
     (id: 'rush_hour', ar: 'ساعة الذروة', en: 'Rush Hour', icon: Icons.directions_car, ready: false),
     (id: 'laser_lab', ar: 'مختبر الليزر', en: 'Laser Lab', icon: Icons.bolt, ready: false),
     (id: 'tangram', ar: 'تانغرام', en: 'Tangram', icon: Icons.change_history, ready: false),
-    (id: 'memory_match', ar: 'تطابق الذاكرة', en: 'Memory Match', icon: Icons.extension, ready: false),
+    (id: 'memory_match', ar: 'تطابق الذاكرة', en: 'Memory Match', icon: Icons.extension, ready: true),
   ];
 
   @override
