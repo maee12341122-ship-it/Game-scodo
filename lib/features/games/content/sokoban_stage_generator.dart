@@ -168,7 +168,6 @@ class SokobanStageGenerator {
 
     final crate = generated.stage.crates.single;
     final goal = generated.stage.goals.single;
-    final horizontal = crate.y == goal.y;
     final corridorCells = <GridPoint>{
       generated.stage.playerStart,
       crate,
