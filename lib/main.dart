@@ -37,7 +37,9 @@ final GoRouter _router = GoRouter(
       routes: <RouteBase>[
         GoRoute(
           path: 'games/sudoku',
-          builder: (context, state) => const SudokuPracticePage(),
+          builder: (context, state) => SudokuPracticePage(
+            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+          ),
         ),
         GoRoute(
           path: 'games/sokoban',

@@ -6,11 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/sudoku_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/sudoku_engine.dart';
 
 class SudokuPracticePage extends StatefulWidget {
-  const SudokuPracticePage({super.key});
+  const SudokuPracticePage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
 
   @override
   State<SudokuPracticePage> createState() => _SudokuPracticePageState();
@@ -20,55 +23,57 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
   late final SudokuEngine _engine;
   late final String? _userId;
   late final LocalSessionRepository _localSessions;
+  late final List<GeneratedSudokuStage> _stages;
+  late int _stageIndex;
+  late GeneratedSudokuStage _stage;
   late SudokuSession _session;
   late String _sessionId;
   int? _selectedRow;
   int? _selectedColumn;
+  bool _switching = false;
   String _status = 'يتم استعادة آخر جلسة محفوظة…';
 
-  static const String _stageId = 'sudoku.classic.4x4.demo';
-
-  SudokuPuzzle _createPuzzle() => SudokuPuzzle(
-        size: 4,
-        boxRows: 2,
-        boxColumns: 2,
-        givens: const <List<int>>[
-          <int>[1, 0, 0, 4],
-          <int>[0, 4, 1, 0],
-          <int>[2, 0, 4, 0],
-          <int>[0, 3, 0, 1],
-        ],
-        solution: const <List<int>>[
-          <int>[1, 2, 3, 4],
-          <int>[3, 4, 1, 2],
-          <int>[2, 1, 4, 3],
-          <int>[4, 3, 2, 1],
-        ],
-      );
+  String get _stageId => _stage.stageId;
 
   @override
   void initState() {
     super.initState();
     _engine = SudokuEngine();
     _localSessions = LocalSessionRepository(AppBootstrap.database);
-    _sessionId = Uuid().v4();
+    _stages = const SudokuStageGenerator().generatePack();
+    _stageIndex = widget.stageNumber.clamp(1, _stages.length).toInt() - 1;
+    _stage = _stages[_stageIndex];
+    _sessionId = const Uuid().v4();
     _userId = AppBootstrap.isSupabaseInitialized
         ? Supabase.instance.client.auth.currentUser?.id
         : null;
-    _session = _engine.createSession(_createPuzzle());
+    _session = _engine.createSession(_stage.puzzle);
     unawaited(_restoreSession());
   }
 
+  String _difficultyLabel(String difficulty) => switch (difficulty) {
+        'beginner' => 'مبتدئ',
+        'easy' => 'سهل',
+        'medium' => 'متوسط',
+        'advanced' => 'متقدم',
+        'expert' => 'خبير',
+        _ => difficulty,
+      };
+
   Future<void> _restoreSession() async {
+    final stage = _stage;
+    final stageId = stage.stageId;
     try {
       final saved = await _localSessions.latest(
         gameId: _engine.gameId,
-        stageId: _stageId,
+        stageId: stageId,
         userId: _userId,
       );
-      if (!mounted) return;
+      if (!mounted || _stage.stageId != stageId) return;
       if (saved == null) {
-        setState(() => _status = 'ابدأ حل اللغز. يتم الحفظ محلياً بعد كل حركة.');
+        setState(() {
+          _status = 'ابدأ المرحلة ${stage.stageNumber}. يتم الحفظ محلياً بعد كل حركة.';
+        });
         return;
       }
 
@@ -81,7 +86,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
           )
           .toList();
       final snapshot = SudokuSnapshot(
-        puzzle: _session.puzzle,
+        puzzle: stage.puzzle,
         board: board,
         moves: data['moves'] as int,
         errors: data['errors'] as int,
@@ -90,12 +95,16 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
       setState(() {
         _session = restored;
         _sessionId = saved.sessionId;
-        _status = 'تمت استعادة الجلسة المحفوظة على هذا الجهاز.';
+        _status = _engine.validate(restored).isComplete
+            ? 'تم استعادة مرحلة مكتملة.'
+            : 'تمت استعادة الجلسة المحفوظة على هذا الجهاز.';
       });
     } catch (error, stackTrace) {
-      debugPrint('MIND ORBIT session restore failed: $error\n$stackTrace');
-      if (mounted) {
-        setState(() => _status = 'تعذر استعادة الجلسة السابقة؛ يمكنك المتابعة من جديد.');
+      debugPrint('MIND ORBIT Sudoku restore failed: $error\n$stackTrace');
+      if (mounted && _stage.stageId == stageId) {
+        setState(() {
+          _status = 'تعذر استعادة الجلسة السابقة؛ يمكنك المتابعة من جديد.';
+        });
       }
     }
   }
@@ -115,6 +124,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
         'board': snapshot.board,
         'moves': snapshot.moves,
         'errors': snapshot.errors,
+        'stageNumber': _stage.stageNumber,
       },
     );
   }
@@ -122,7 +132,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
   void _persistQuietly() {
     unawaited(
       _persistSession().catchError((Object error, StackTrace stackTrace) {
-        debugPrint('MIND ORBIT session save failed: $error\n$stackTrace');
+        debugPrint('MIND ORBIT Sudoku save failed: $error\n$stackTrace');
         if (mounted) {
           setState(() => _status = 'تعذر حفظ الحركة محلياً. أعد المحاولة.');
         }
@@ -130,7 +140,36 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
     );
   }
 
+  Future<void> _switchStage(int requestedStage) async {
+    if (_switching || requestedStage < 1 || requestedStage > _stages.length) {
+      return;
+    }
+    if (requestedStage == _stage.stageNumber) return;
+    setState(() => _switching = true);
+    try {
+      await _persistSession();
+      if (!mounted) return;
+      final nextIndex = requestedStage - 1;
+      setState(() {
+        _stageIndex = nextIndex;
+        _stage = _stages[nextIndex];
+        _sessionId = const Uuid().v4();
+        _session = _engine.createSession(_stage.puzzle);
+        _selectedRow = null;
+        _selectedColumn = null;
+        _status = 'يتم تحميل المرحلة ${_stage.stageNumber}…';
+      });
+      await _restoreSession();
+    } catch (error, stackTrace) {
+      debugPrint('MIND ORBIT Sudoku stage switch failed: $error\n$stackTrace');
+      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة التالية.');
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
   void _enter(int value) {
+    if (_switching) return;
     final row = _selectedRow;
     final column = _selectedColumn;
     if (row == null || column == null) {
@@ -144,50 +183,73 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
           : outcome.message == 'fixed_cell'
               ? 'هذه خلية ثابتة'
               : 'الحركة تخالف قواعد السودوكو';
-      final result = _engine.validate(_session);
-      if (result.isComplete) _status = 'أحسنت! أكملت اللغز.';
+      if (_engine.validate(_session).isComplete) {
+        _status = 'أحسنت! أكملت المرحلة ${_stage.stageNumber}.';
+      }
     });
     _persistQuietly();
   }
 
   void _restart() {
+    if (_switching) return;
     setState(() {
-      _session = _engine.createSession(_session.puzzle);
+      _session = _engine.createSession(_stage.puzzle);
       _selectedRow = null;
       _selectedColumn = null;
-      _status = 'أعيدت المرحلة';
+      _status = 'أعيدت المرحلة ${_stage.stageNumber}.';
     });
     _persistQuietly();
   }
 
   @override
-  void dispose() {
-    super.dispose();
-  }
-
-
-  @override
   Widget build(BuildContext context) {
+    final solved = _engine.validate(_session).isComplete;
+    final clueCount = _stage.puzzle.givens
+        .expand((row) => row)
+        .where((value) => value != 0)
+        .length;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sudoku 4×4'),
         actions: <Widget>[
           IconButton(
+            tooltip: 'المرحلة السابقة',
+            onPressed: _switching || _stageIndex == 0
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber - 1)),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Center(
+            child: Text(
+              '${_stage.stageNumber}/${_stages.length}',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          IconButton(
+            tooltip: 'المرحلة التالية',
+            onPressed: _switching || _stageIndex == _stages.length - 1
+                ? null
+                : () => unawaited(_switchStage(_stage.stageNumber + 1)),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
             tooltip: 'تحقق',
-            onPressed: () {
-              final result = _engine.validate(_session);
-              setState(() => _status = result.isComplete
-                  ? 'تم الحل بنجاح'
-                  : result.isValid
-                      ? 'ما زالت هناك خلايا'
-                      : 'هناك تعارض في اللوحة');
-              _persistQuietly();
-            },
+            onPressed: _switching
+                ? null
+                : () {
+                    final result = _engine.validate(_session);
+                    setState(() => _status = result.isComplete
+                        ? 'تم الحل بنجاح'
+                        : result.isValid
+                            ? 'ما زالت هناك خلايا'
+                            : 'هناك تعارض في اللوحة');
+                    _persistQuietly();
+                  },
             icon: const Icon(Icons.check_circle_outline),
           ),
           IconButton(
             tooltip: 'إعادة',
-            onPressed: _restart,
+            onPressed: _switching ? null : _restart,
             icon: const Icon(Icons.restart_alt),
           ),
         ],
@@ -200,6 +262,18 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'المرحلة ${_stage.stageNumber}',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Chip(label: Text(_difficultyLabel(_stage.difficulty))),
+                    Text('$clueCount/16 تلميحاً'),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 Text(
                   'اختر الخلية ثم الرقم المناسب',
                   style: Theme.of(context).textTheme.titleMedium,
@@ -229,7 +303,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
                         final thickRight = column == 1;
                         final thickBottom = row == 1;
                         return InkWell(
-                          onTap: fixed
+                          onTap: fixed || _switching || solved
                               ? null
                               : () => setState(() {
                                     _selectedRow = row;
@@ -274,13 +348,29 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
                   children: List<Widget>.generate(
                     4,
                     (index) => FilledButton.tonal(
-                      onPressed: () => _enter(index + 1),
+                      onPressed: _switching || solved
+                          ? null
+                          : () => _enter(index + 1),
                       child: Text('${index + 1}'),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(_status, textAlign: TextAlign.center),
+                if (_switching) ...[
+                  const SizedBox(height: 10),
+                  const LinearProgressIndicator(),
+                ],
+                if (solved && _stageIndex < _stages.length - 1) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _switching
+                        ? null
+                        : () => unawaited(_switchStage(_stage.stageNumber + 1)),
+                    icon: const Icon(Icons.arrow_forward),
+                    label: const Text('المرحلة التالية'),
+                  ),
+                ],
               ],
             ),
           ),
