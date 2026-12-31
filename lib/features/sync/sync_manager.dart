@@ -202,7 +202,21 @@ class SyncManager {
 
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
       final currentUserId = _supabase.auth.currentUser?.id;
-      if (currentUserId == null) return;
+      if (currentUserId == null) {
+        await queue.setStatus(
+          requestId: localPurchase.purchaseRequestId,
+          status: 'local_only',
+          resultJson: jsonEncode(<String, Object?>{
+            'error': 'account_signed_out_before_purchase_sync',
+          }),
+        );
+        await _markOutboxStatus(
+          event,
+          'local_only',
+          'account_signed_out_before_purchase_sync',
+        );
+        return;
+      }
 
       // A queued request belongs to the account that created it. Never move
       // a purchase intent to whichever account happens to be signed in later.
