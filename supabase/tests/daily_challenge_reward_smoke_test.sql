@@ -110,7 +110,7 @@ begin
     and reference_id=v_daily_id::text
     and amount=v_reward_coins;
 
-  if v_ledger_count <> case when v_reward_coins > 0 then 1 else 0 end then
+  if v_ledger_count <> (case when v_reward_coins > 0 then 1 else 0 end) then
     raise exception 'Daily challenge reward ledger count is incorrect: %',v_ledger_count;
   end if;
 
