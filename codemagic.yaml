@@ -40,7 +40,10 @@ workflows:
         script: flutter test --reporter expanded
       - name: Build installable debug APK
         script: |
-          flutter build apk --debug             --dart-define=SUPABASE_URL="$SUPABASE_URL"             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"             --dart-define=APP_ENV="$APP_ENV"
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
@@ -78,7 +81,10 @@ workflows:
           flutter test --reporter expanded
       - name: Build signed release APK
         script: |
-          flutter build apk --release             --dart-define=SUPABASE_URL="$SUPABASE_URL"             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"             --dart-define=APP_ENV="$APP_ENV"
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
@@ -116,7 +122,10 @@ workflows:
           flutter test --reporter expanded
       - name: Build signed release AAB
         script: |
-          flutter build appbundle --release             --dart-define=SUPABASE_URL="$SUPABASE_URL"             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"             --dart-define=APP_ENV="$APP_ENV"
+          flutter build appbundle --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/app/outputs/bundle/release/*.aab
 
@@ -126,6 +135,10 @@ workflows:
     instance_type: linux_x2
     environment:
       flutter: stable
+      vars:
+        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
+        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
+        APP_ENV: production
     scripts:
       - name: Resolve dependencies
         script: flutter pub get
@@ -138,6 +151,10 @@ workflows:
           flutter analyze
           flutter test --reporter expanded
       - name: Build Web
-        script: flutter build web --release
+        script: |
+          flutter build web --release \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/web/**
