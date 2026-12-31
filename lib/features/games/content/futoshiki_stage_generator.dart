@@ -41,12 +41,12 @@ class GeneratedFutoshikiStage {
 
 /// Deterministic Futoshiki pack generator.
 ///
-/// Every difficulty profile is a solver-checked, unique Latin-square puzzle.
-/// Row/column permutations inside 2×2 bands/stacks and transposition preserve
-/// adjacency; the inequality endpoints are transformed with the cells.
+/// A candidate is built from a valid 4×4 Latin solution, selected givens and
+/// adjacent inequality edges. It is accepted only when the rule engine proves
+/// exactly one solution; duplicate puzzle definitions are discarded.
 class FutoshikiStageGenerator {
   static const int packSize = 500;
-  static const int contentVersion = 2;
+  static const int contentVersion = 3;
   static const int _mask32 = 0xFFFFFFFF;
   static const int _seedBase = 0xF0705123;
   static const int _stageMultiplier = 0x9E3779B9;
@@ -59,73 +59,33 @@ class FutoshikiStageGenerator {
     <int>[4, 1, 2, 3],
   ];
 
-  static const Map<int, List<List<int>>> _baseGivens =
-      <int, List<List<int>>>{
-    8: <List<int>>[
-      <int>[1, 2, 0, 4],
-      <int>[0, 4, 0, 2],
-      <int>[0, 0, 4, 0],
-      <int>[4, 0, 0, 3],
-    ],
-    7: <List<int>>[
-      <int>[0, 0, 0, 0],
-      <int>[3, 0, 1, 0],
-      <int>[0, 3, 4, 1],
-      <int>[0, 0, 2, 3],
-    ],
-    6: <List<int>>[
-      <int>[0, 0, 3, 4],
-      <int>[0, 4, 1, 0],
-      <int>[0, 0, 4, 0],
-      <int>[4, 0, 0, 0],
-    ],
-    5: <List<int>>[
-      <int>[1, 0, 0, 0],
-      <int>[0, 4, 0, 0],
-      <int>[0, 3, 0, 0],
-      <int>[0, 1, 2, 0],
-    ],
-    4: <List<int>>[
-      <int>[1, 2, 0, 0],
-      <int>[0, 0, 0, 0],
-      <int>[2, 0, 0, 0],
-      <int>[0, 0, 0, 3],
-    ],
-  };
-
-  static const Map<int, List<List<int>>> _baseInequalityCells =
-      <int, List<List<int>>>{
-    8: <List<int>>[
-      <int>[1, 2, 0, 2],
-      <int>[1, 2, 1, 3],
-      <int>[0, 0, 1, 0],
-      <int>[3, 2, 2, 2],
-    ],
-    7: <List<int>>[
-      <int>[1, 2, 0, 2],
-      <int>[2, 1, 1, 1],
-      <int>[2, 0, 2, 1],
-      <int>[1, 2, 1, 3],
-    ],
-    6: <List<int>>[
-      <int>[2, 3, 2, 2],
-      <int>[1, 2, 1, 3],
-      <int>[3, 2, 3, 3],
-      <int>[1, 2, 2, 2],
-    ],
-    5: <List<int>>[
-      <int>[1, 3, 0, 3],
-      <int>[0, 0, 1, 0],
-      <int>[0, 2, 0, 3],
-      <int>[1, 2, 0, 2],
-    ],
-    4: <List<int>>[
-      <int>[1, 2, 0, 2],
-      <int>[3, 1, 3, 0],
-      <int>[2, 3, 2, 2],
-      <int>[3, 2, 3, 3],
-    ],
-  };
+  // Every tuple is [smallerRow, smallerColumn, largerRow, largerColumn].
+  static const List<List<int>> _adjacentInequalities = <List<int>>[
+    <int>[0, 0, 0, 1],
+    <int>[0, 0, 1, 0],
+    <int>[0, 1, 0, 2],
+    <int>[0, 1, 1, 1],
+    <int>[0, 2, 0, 3],
+    <int>[1, 2, 0, 2],
+    <int>[1, 3, 0, 3],
+    <int>[1, 0, 1, 1],
+    <int>[2, 0, 1, 0],
+    <int>[1, 2, 1, 1],
+    <int>[2, 1, 1, 1],
+    <int>[1, 2, 1, 3],
+    <int>[1, 2, 2, 2],
+    <int>[2, 3, 1, 3],
+    <int>[2, 0, 2, 1],
+    <int>[2, 0, 3, 0],
+    <int>[2, 1, 2, 2],
+    <int>[3, 1, 2, 1],
+    <int>[2, 3, 2, 2],
+    <int>[3, 2, 2, 2],
+    <int>[2, 3, 3, 3],
+    <int>[3, 1, 3, 0],
+    <int>[3, 1, 3, 2],
+    <int>[3, 2, 3, 3],
+  ];
 
   const FutoshikiStageGenerator();
 
@@ -134,29 +94,69 @@ class FutoshikiStageGenerator {
       throw RangeError.range(count, 1, packSize, 'count');
     }
 
+    final engine = FutoshikiEngine();
     final seen = <String>{};
     final stages = <GeneratedFutoshikiStage>[];
     for (var number = 1; number <= count; number++) {
-      stages.add(_generateUnique(number, seen));
+      stages.add(_generateUnique(number, seen, engine));
     }
     return List<GeneratedFutoshikiStage>.unmodifiable(stages);
   }
 
-  GeneratedFutoshikiStage _generateUnique(int number, Set<String> seen) {
-    final (clues, difficulty) = _tier(number);
-    final baseInequalities = _baseInequalityCells[clues]!;
+  GeneratedFutoshikiStage _generateUnique(
+    int number,
+    Set<String> seen,
+    FutoshikiEngine engine,
+  ) {
+    final (givenCount, inequalityCount, difficulty) = _tier(number);
 
     for (var attempt = 0; attempt < 10000; attempt++) {
       final seed = _seedFor(number, attempt);
-      final transformed = _transform(
-        _baseGivens[clues]!,
-        _solution,
-        baseInequalities,
-        seed,
+      final random = _FutoshikiXorShift32(seed);
+      final positions = random.shuffle(
+        List<int>.generate(16, (index) => index),
+      ).take(givenCount);
+      final inequalityIndices = random.shuffle(
+        List<int>.generate(24, (index) => index),
+      ).take(inequalityCount);
+
+      final givens = List<List<int>>.generate(
+        4,
+        (_) => List<int>.filled(4, 0),
       );
+      for (final position in positions) {
+        final row = position ~/ 4;
+        final column = position % 4;
+        givens[row][column] = _solution[row][column];
+      }
+
+      final inequalities = inequalityIndices.map((index) {
+        final values = _adjacentInequalities[index];
+        return FutoshikiInequality(
+          smaller: FutoshikiCell(values[0], values[1]),
+          larger: FutoshikiCell(values[2], values[3]),
+        );
+      }).toList()
+        ..sort((a, b) {
+          final row = a.smaller.row.compareTo(b.smaller.row);
+          if (row != 0) return row;
+          final column = a.smaller.column.compareTo(b.smaller.column);
+          if (column != 0) return column;
+          final largerRow = a.larger.row.compareTo(b.larger.row);
+          if (largerRow != 0) return largerRow;
+          return a.larger.column.compareTo(b.larger.column);
+        });
+
+      final puzzle = FutoshikiPuzzle(
+        size: 4,
+        givens: givens,
+        inequalities: inequalities,
+      );
+      if (engine.countSolutions(puzzle) != 1) continue;
+
       final fingerprint = jsonEncode(<String, Object?>{
-        'givens': transformed.givens,
-        'inequalities': transformed.inequalities
+        'givens': givens,
+        'inequalities': inequalities
             .map((rule) => <int>[
                   rule.smaller.row,
                   rule.smaller.column,
@@ -167,30 +167,25 @@ class FutoshikiStageGenerator {
       });
       if (!seen.add(fingerprint)) continue;
 
-      final puzzle = FutoshikiPuzzle(
-        size: 4,
-        givens: transformed.givens,
-        inequalities: transformed.inequalities,
-      );
       return GeneratedFutoshikiStage(
         stageNumber: number,
         stageId:
-            'futoshiki.classic.generated.${number.toString().padLeft(3, '0')}',
+            'futoshiki.classic.generated.v3.${number.toString().padLeft(3, '0')}',
         difficulty: difficulty,
         seed: seed,
         puzzle: puzzle,
-        solution: transformed.solution,
+        solution: _solution,
       );
     }
-    throw StateError('Unable to generate a unique Futoshiki board for stage $number.');
+    throw StateError('Unable to generate a unique Futoshiki stage $number.');
   }
 
-  (int, String) _tier(int number) {
-    if (number <= 100) return (8, 'beginner');
-    if (number <= 200) return (7, 'easy');
-    if (number <= 300) return (6, 'medium');
-    if (number <= 400) return (5, 'advanced');
-    return (4, 'expert');
+  (int, int, String) _tier(int number) {
+    if (number <= 100) return (9, 4, 'beginner');
+    if (number <= 200) return (8, 5, 'easy');
+    if (number <= 300) return (7, 6, 'medium');
+    if (number <= 400) return (6, 7, 'advanced');
+    return (5, 8, 'expert');
   }
 
   int _seedFor(int number, int attempt) {
@@ -199,91 +194,6 @@ class FutoshikiStageGenerator {
     final seed = (_seedBase ^ stagePart ^ retryPart) & _mask32;
     return seed == 0 ? 0x9E3779B9 : seed;
   }
-
-  _TransformedFutoshiki _transform(
-    List<List<int>> baseGivens,
-    List<List<int>> baseSolution,
-    List<List<int>> rawInequalities,
-    int seed,
-  ) {
-    final random = _FutoshikiXorShift32(seed);
-    final transpose = random.nextInt(2) == 1;
-
-    final rowOrder = <int>[];
-    for (final band in random.shuffle(<int>[0, 1])) {
-      for (final within in random.shuffle(<int>[0, 1])) {
-        rowOrder.add(band * 2 + within);
-      }
-    }
-
-    final columnOrder = <int>[];
-    for (final stack in random.shuffle(<int>[0, 1])) {
-      for (final within in random.shuffle(<int>[0, 1])) {
-        columnOrder.add(stack * 2 + within);
-      }
-    }
-    final symbols = random.shuffle(<int>[1, 2, 3, 4]);
-
-    List<List<int>> transformGrid(List<List<int>> source) =>
-        List<List<int>>.generate(4, (row) {
-          return List<int>.generate(4, (column) {
-            final sourceRow =
-                transpose ? columnOrder[column] : rowOrder[row];
-            final sourceColumn =
-                transpose ? rowOrder[row] : columnOrder[column];
-            final value = source[sourceRow][sourceColumn];
-            return value == 0 ? 0 : symbols[value - 1];
-          });
-        });
-
-    FutoshikiCell transformCell(int row, int column) {
-      if (transpose) {
-        return FutoshikiCell(
-          rowOrder.indexOf(column),
-          columnOrder.indexOf(row),
-        );
-      }
-      return FutoshikiCell(
-        rowOrder.indexOf(row),
-        columnOrder.indexOf(column),
-      );
-    }
-
-    final inequalities = rawInequalities.map((values) {
-      return FutoshikiInequality(
-        smaller: transformCell(values[0], values[1]),
-        larger: transformCell(values[2], values[3]),
-      );
-    }).toList()
-      ..sort((a, b) {
-        final smallerRow = a.smaller.row.compareTo(b.smaller.row);
-        if (smallerRow != 0) return smallerRow;
-        final smallerColumn =
-            a.smaller.column.compareTo(b.smaller.column);
-        if (smallerColumn != 0) return smallerColumn;
-        final largerRow = a.larger.row.compareTo(b.larger.row);
-        if (largerRow != 0) return largerRow;
-        return a.larger.column.compareTo(b.larger.column);
-      });
-
-    return _TransformedFutoshiki(
-      givens: transformGrid(baseGivens),
-      solution: transformGrid(baseSolution),
-      inequalities: inequalities,
-    );
-  }
-}
-
-class _TransformedFutoshiki {
-  const _TransformedFutoshiki({
-    required this.givens,
-    required this.solution,
-    required this.inequalities,
-  });
-
-  final List<List<int>> givens;
-  final List<List<int>> solution;
-  final List<FutoshikiInequality> inequalities;
 }
 
 class _FutoshikiXorShift32 {

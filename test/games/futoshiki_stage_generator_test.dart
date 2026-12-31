@@ -48,15 +48,25 @@ void main() {
       expect(
         givenCount,
         stage.stageNumber <= 100
-            ? 8
+            ? 9
             : stage.stageNumber <= 200
-                ? 7
+                ? 8
                 : stage.stageNumber <= 300
-                    ? 6
+                    ? 7
                     : stage.stageNumber <= 400
-                        ? 5
-                        : 4,
+                        ? 6
+                        : 5,
       );
+      expect(stage.puzzle.inequalities.length,
+          stage.stageNumber <= 100
+              ? 4
+              : stage.stageNumber <= 200
+                  ? 5
+                  : stage.stageNumber <= 300
+                      ? 6
+                      : stage.stageNumber <= 400
+                          ? 7
+                          : 8);
       counts.update(stage.difficulty, (value) => value + 1,
           ifAbsent: () => 1);
 
