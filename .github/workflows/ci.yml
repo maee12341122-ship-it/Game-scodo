@@ -28,15 +28,6 @@ jobs:
           java-version: '17'
       - name: Java version
         run: java -version
-      - name: Restore Gradle dependency cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper/dists
-          key: ${{ runner.os }}-mind-orbit-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle*', 'android/gradle.properties') }}
-          restore-keys: |
-            ${{ runner.os }}-mind-orbit-gradle-
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
