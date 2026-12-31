@@ -17,7 +17,24 @@ class TangramEngine implements StatefulGameEngine<TangramSession,TangramPuzzle,T
   double _min(double a,double b)=>a<b?a:b;double _max(double a,double b)=>a>b?a:b;
   int _loc(_D p,List<_D> poly){var inside=false;for(var i=0;i<poly.length;i++){final a=poly[i],b=poly[(i+1)%poly.length];if(_on(a,b,p))return 0;if((a.y>p.y)!=(b.y>p.y)){final x=(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x;if(p.x<x)inside=!inside;}}return inside?1:-1;}
   bool _cross(_D a,_D b,_D c,_D d){final x=_ori(a,b,c),y=_ori(a,b,d),z=_ori(c,d,a),w=_ori(c,d,b);return ((x>e&&y< -e)||(x< -e&&y>e))&&((z>e&&w< -e)||(z< -e&&w>e));}
-  bool _overlap(List<_D>a,List<_D>b){for(var i=0;i<a.length;i++){for(var j=0;j<b.length;j++){if(_cross(a[i],a[(i+1)%a.length],b[j],b[(j+1)%b.length]))return true;}}return a.any((p)=>_loc(p,b)==1)||b.any((p)=>_loc(p,a)==1);}
+  _D _centroid(List<_D> polygon) {
+    final x = polygon.fold<double>(0, (sum, point) => sum + point.x) / polygon.length;
+    final y = polygon.fold<double>(0, (sum, point) => sum + point.y) / polygon.length;
+    return _D(x, y);
+  }
+  bool _overlap(List<_D> a, List<_D> b) {
+    for (var i = 0; i < a.length; i++) {
+      for (var j = 0; j < b.length; j++) {
+        if (_cross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) {
+          return true;
+        }
+      }
+    }
+    return a.any((point) => _loc(point, b) == 1) ||
+        b.any((point) => _loc(point, a) == 1) ||
+        _loc(_centroid(a), b) == 1 ||
+        _loc(_centroid(b), a) == 1;
+  }
   double _area(List<_D>p){var a=0.0;for(var i=0;i<p.length;i++){final n=p[(i+1)%p.length];a+=p[i].x*n.y-n.x*p[i].y;}return a.abs();}
   Map<String,List<_D>> _polys(TangramSession s,{String? replace,TangramPlacement? placement}){final m=<String,List<_D>>{};for(final p in s.puzzle.pieces){final t=p.id==replace?placement:s.placements[p.id];if(t!=null)m[p.id]=_transform(p,t);}return m;}
   bool _inside(List<_D>p,List<_D>target)=>p.every((v)=>_loc(v,target)>=0);

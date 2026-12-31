@@ -24,7 +24,7 @@ class LaserLabEngine implements StatefulGameEngine<LaserSession,LaserPuzzle,Lase
     return switch(d){LaserDirection.up=>LaserDirection.left,LaserDirection.left=>LaserDirection.up,LaserDirection.down=>LaserDirection.right,LaserDirection.right=>LaserDirection.down};
   }
   LaserTrace trace(LaserSession s){
-    final p=s.puzzle;var pos=p.source;var dir=p.direction;final path=<LaserCell>[pos];final seen=<String>{};
+    final p=s.puzzle;var pos=p.source;var dir=p.direction;final path=<LaserCell>[pos];final seen=<String>{'${pos.row},${pos.column},${dir.index}'};
     while(true){final n=_step(pos,dir);if(n.row<0||n.row>=p.height||n.column<0||n.column>=p.width||p.walls.contains(n))return LaserTrace(path:List.unmodifiable(path),reachedTarget:false,loopDetected:false,blocked:true);
       pos=n;path.add(pos);if(pos==p.target)return LaserTrace(path:List.unmodifiable(path),reachedTarget:true,loopDetected:false,blocked:false);
       if(!seen.add('${pos.row},${pos.column},${dir.index}'))return LaserTrace(path:List.unmodifiable(path),reachedTarget:false,loopDetected:true,blocked:false);
