@@ -242,7 +242,7 @@ class AppDatabase extends _$AppDatabase {
             );
             // Old purchase intents have no trusted account owner. Keep them
             // local-only rather than associating them with a later sign-in.
-            await migrator.customStatement(
+            await customStatement(
               "UPDATE local_pending_purchases "
               "SET request_state = 'local_only' "
               "WHERE user_id = '' AND request_state = 'pending'",
