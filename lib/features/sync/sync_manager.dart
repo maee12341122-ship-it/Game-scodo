@@ -78,6 +78,17 @@ class SyncManager {
     await syncPending();
   }
 
+  Future<void> _recoverInterruptedOperations() async {
+    await (_database.update(_database.syncOutbox)
+          ..where((row) => row.syncStatus.equals('syncing')))
+        .write(
+      const SyncOutboxCompanion(
+        syncStatus: Value('pending'),
+        nextAttemptAt: Value(null),
+      ),
+    );
+  }
+
   Future<bool> _hasConnection() async {
     try {
       final results = await _connectivity.checkConnectivity();
@@ -136,6 +147,18 @@ class SyncManager {
       if (currentUserId == null || localSession.userId != currentUserId) {
         return;
       }
+
+      final claimed = await (_database.update(_database.syncOutbox)
+            ..where((row) =>
+                row.operationId.equals(event.operationId) &
+                row.syncStatus.equals('pending')))
+          .write(
+        const SyncOutboxCompanion(
+          syncStatus: Value('syncing'),
+          nextAttemptAt: Value(null),
+        ),
+      );
+      if (claimed == 0) return;
 
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
       await _supabase.rpc(

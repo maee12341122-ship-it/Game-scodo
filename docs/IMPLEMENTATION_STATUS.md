@@ -1,46 +1,44 @@
 # MIND ORBIT — current implementation status
 
-Last repository update: 2026-12-31
+Last verified update: 2026-12-31
 
-## Connected resources
+## Resources
 - GitHub: `maee12341122-ship-it/Game-scodo`, branch `main`.
-- Supabase project: `culfutvnfyouaibyphtu` (Game scode).
-- No new repository or Supabase project was created.
+- Supabase: project `culfutvnfyouaibyphtu` (the previously selected Game scode project).
+- No replacement repositories or Supabase projects were created.
 
-## Verified Supabase
-- 42 public application tables and 2 private answer/validation tables.
-- 44 application tables have RLS enabled.
-- 52 public RLS policies.
-- 12 game catalog rows, 6 companion rows, 12 achievement definitions, 6 task templates.
-- 9 migrations applied successfully through `202612310009_secure_public_rpc_wrappers`.
-- One published stage: `sudoku.classic.4x4.demo`, with one private answer key.
-- API roles cannot read private answer keys or update wallet balance.
-- There are no SECURITY DEFINER functions exposed from public; privileged RPC implementations are in private and called through invoker wrappers.
-- Private answer tables intentionally have default-deny RLS with no user policies. Supabase Advisor reports this as INFO.
+## Supabase — applied and inspected
+- Migrations 001–012 have been applied to the selected project.
+- 44 public application tables and 2 private validation tables are present after migration 010.
+- RLS is enabled on all 46 application tables.
+- Public RPCs are invoker wrappers; privileged implementations are under the private schema.
+- Supabase Advisor reports only the intentional INFO finding for the two private answer/validation tables, which have default-deny RLS and no API-role read policies.
+- Catalog seeds include 12 games, 6 companions, 6 shop items, 6 cosmetic items, 12 achievements, 10 badges and 6 task templates.
+- Four sample stages are published: 4x4 Sudoku, 5x5 Nonogram, three-pair Memory Match and one-crate Sokoban.
+- A structural SQL security test passed through the connected Supabase SQL tool.
 
-## Flutter implementation present
-- Android Flutter project, GoRouter routes, Arabic-first Material 3 app shell.
-- 12 separate puzzle-engine classes and corresponding unit-test files.
-- One playable 4x4 Sudoku screen.
-- Drift schema for guest profile, settings, progress, sessions, stage results, task events, achievements, inventory, pending purchases, outbox, conflicts, cached content and local notifications.
-- Local Sudoku snapshot persistence and a foreground sync worker for authenticated game-session snapshots.
-- Email sign-up/sign-in/password-recovery-request screens and local guest entry.
-- Supabase RPCs for player lookup, friend requests, blocking/removing friends, friend challenges, session sync, leaderboard, companion equip, achievement claim, and UTC daily/weekly task assignment.
-- Verified stage-result trigger updates supported task and achievement counters and awards mapped badges.
+## Flutter — implemented
+- Android Flutter project and Codemagic workflows for Debug APK, signed Release APK, AAB and Web.
+- GoRouter routes for library, account, Sudoku, Nonogram, Memory Match and Sokoban.
+- Four interactive game screens: Sudoku 4x4, Nonogram 5x5, Memory Match with timed mismatch hide, and Sokoban with directional movement/undo.
+- Twelve separate engine classes exist with unit-test files; the eight remaining engines are not yet connected to complete game UIs.
+- Drift local schema covers guest profiles, settings, progress, sessions, results, task events, achievements, inventory, pending purchases, sync outbox/conflicts, cached stage packs and local notifications.
+- A basic authenticated game-session sync worker probes actual network reachability, coalesces pending snapshots, uses operation IDs, retries with backoff and recovers interrupted sync operations.
+- Email sign-up, sign-in, password-recovery request and local guest entry UI are present.
+- UTC daily/weekly task assignment and verified-result task/achievement progress triggers are defined in PostgreSQL.
 
-## Not complete / not proven
-- 6,000 unique, solver-validated puzzle stages and stage packs.
-- Full interactive boards/screens for 11 games; only Sudoku is presently marked playable in the library UI.
-- Full advanced Sudoku variants, all engine-specific solvers, generators, difficulty calibration and uniqueness validation for every game.
-- Guest-to-account data migration and conflict-resolution flows.
-- Complete task/achievement rules for every template (for example streak and speed criteria need event/time models).
-- End-to-end reward, purchase, friend and challenge UX and comprehensive anti-cheat validation.
-- Full character artwork/animation and finished cosmetic previews.
-- Complete leaderboard, daily/weekly challenge calendar and realtime screens.
-- Deep-link confirmation/recovery testing and verified external SMTP delivery.
-- Full offline and sync integration tests for all data types.
-- Android/iOS/Web runtime device testing.
-- A successful latest CI run and a built APK/AAB have not yet been confirmed.
-- Release signing needs the permanent keystore identity in Codemagic.
+## Remaining before the requested product is complete
+- 6,000 unique, validated stages (currently only 4 sample stages are published).
+- Complete interactive boards and rules for the other 8 games, all advanced variants and all stage-selection screens.
+- Production stage generators, duplicate/uniqueness/difficulty pipeline for every game.
+- Full local-to-cloud guest account merge and conflict resolution.
+- Complete task progress coverage for every task type; streak and speed rules still need reliable activity/time models.
+- Verified purchase/refund flows, complete shop UI, equipping every cosmetic category and full companion artwork/animation assets.
+- Complete challenge submission/fair-result verification and full realtime/social/leaderboard/daily calendar UIs.
+- End-to-end external email delivery, native deep-link callbacks and password recovery verification.
+- Full offline/sync integration tests across all entities and device platforms.
+- Android/iOS/Web device runtime verification and iOS build.
+- A green latest Flutter CI run and actual Android APK/AAB build.
+- Persistent Android release keystore must be configured in Codemagic before signed Release APK/AAB workflows can succeed.
 
-Do not treat seeded catalog counts, engine files, or database schema as proof of completed end-user functionality.
+Do not describe this foundation as a completed 6,000-stage production game. A published sample stage, an engine class, or a passing SQL migration is not proof of full product completion.

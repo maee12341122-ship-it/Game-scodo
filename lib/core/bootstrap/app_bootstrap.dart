@@ -36,6 +36,16 @@ class AppBootstrap {
       supabase: Supabase.instance.client,
     );
     unawaited(_syncManager!.start());
+    unawaited(_ensurePlayerChallenges());
+  }
+
+  static Future<void> _ensurePlayerChallenges() async {
+    if (Supabase.instance.client.auth.currentUser == null) return;
+    try {
+      await Supabase.instance.client.rpc('ensure_player_challenges');
+    } catch (error, stackTrace) {
+      debugPrint('MIND ORBIT challenge assignment deferred: $error\\n$stackTrace');
+    }
   }
 
   static bool get isSupabaseInitialized => _supabaseReady;
