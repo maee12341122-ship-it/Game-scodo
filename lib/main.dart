@@ -43,7 +43,10 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/sokoban',
-          builder: (context, state) => const SokobanPage(),
+          builder: (context, state) => SokobanPage(
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                .clamp(1, 500),
+          ),
         ),
         GoRoute(
           path: 'games/nonogram',

@@ -4,13 +4,17 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/sokoban_engine.dart';
+import '../content/sokoban_stage_generator.dart';
 
 class SokobanPage extends StatefulWidget {
-  const SokobanPage({super.key});
+  const SokobanPage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
 
   @override
   State<SokobanPage> createState() => _SokobanPageState();
@@ -18,7 +22,7 @@ class SokobanPage extends StatefulWidget {
 
 class _SokobanPageState extends State<SokobanPage>
     with WidgetsBindingObserver {
-  static const _stageId = 'sokoban.classic.demo';
+  late final String _stageId;
 
   late final SokobanEngine _engine;
   late final SokobanStage _stage;
@@ -36,19 +40,11 @@ class _SokobanPageState extends State<SokobanPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _engine = SokobanEngine();
-    _stage = SokobanStage(
-      width: 5,
-      height: 5,
-      playerStart: const GridPoint(1, 1),
-      walls: <GridPoint>{
-        for (var x = 0; x < 5; x++) GridPoint(x, 0),
-        for (var x = 0; x < 5; x++) GridPoint(x, 4),
-        for (var y = 0; y < 5; y++) GridPoint(0, y),
-        for (var y = 0; y < 5; y++) GridPoint(4, y),
-      },
-      crates: <GridPoint>{const GridPoint(2, 2)},
-      goals: <GridPoint>{const GridPoint(3, 2)},
-    );
+    final generatedStage = SokobanStageGenerator()
+        .generatePack(count: widget.stageNumber)
+        .last;
+    _stageId = generatedStage.stageId;
+    _stage = generatedStage.stage;
     _sessions = LocalSessionRepository(AppBootstrap.database);
     _userId = AppBootstrap.isSupabaseInitialized
         ? Supabase.instance.client.auth.currentUser?.id
@@ -266,7 +262,7 @@ class _SokobanPageState extends State<SokobanPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sokoban'),
+        title: Text('Sokoban · ${widget.stageNumber}/500'),
         actions: <Widget>[
           IconButton(
             tooltip: 'تراجع',
@@ -293,7 +289,7 @@ class _SokobanPageState extends State<SokobanPage>
                   children: <Widget>[
                     _SokobanMetric(label: 'الحركات', value: '${_session.moves}'),
                     _SokobanMetric(label: 'الدفع', value: '${_session.pushes}'),
-                    _SokobanMetric(label: 'الأهداف', value: '${_session.crates.where(_stage.goals.contains).length}/1'),
+                    _SokobanMetric(label: 'الأهداف', value: '${_session.crates.where(_stage.goals.contains).length}/${_stage.goals.length}'),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -303,7 +299,7 @@ class _SokobanPageState extends State<SokobanPage>
                     physics: const NeverScrollableScrollPhysics(),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 5,
+                      crossAxisCount: _stage.width,
                       mainAxisSpacing: 3,
                       crossAxisSpacing: 3,
                     ),
@@ -336,6 +332,30 @@ class _SokobanPageState extends State<SokobanPage>
                 ),
                 const SizedBox(height: 14),
                 Text(_status, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: widget.stageNumber <= 1
+                          ? null
+                          : () => context.go(
+                                '/games/sokoban?stage=${widget.stageNumber - 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_left),
+                      label: const Text('السابق'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: widget.stageNumber >= 500
+                          ? null
+                          : () => context.go(
+                                '/games/sokoban?stage=${widget.stageNumber + 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_right),
+                      label: const Text('التالي'),
+                    ),
+                  ],
+                ),
                 if (_restoring) ...<Widget>[
                   const SizedBox(height: 10),
                   const CircularProgressIndicator(),
