@@ -95,11 +95,12 @@ void main() {
 
     expect(first, isNotNull);
     expect(duplicate, isNull);
+    final firstPurchase = first!;
     final event = await (database.select(database.syncOutbox)
-          ..where((row) => row.operationId.equals(first!.purchaseRequestId)))
+          ..where((row) => row.operationId.equals(firstPurchase.purchaseRequestId)))
         .getSingle();
     expect(event.syncStatus, 'syncing');
-    expect(event.operationId, first.purchaseRequestId);
+    expect(event.operationId, firstPurchase.purchaseRequestId);
     expect(event.operationType, 'purchase_cosmetic');
   });
 
@@ -110,15 +111,16 @@ void main() {
       category: 'hat',
     );
     expect(request, isNotNull);
+    final savedRequest = request!;
 
     await queue.setOutboxStatus(
-      requestId: request!.purchaseRequestId,
+      requestId: savedRequest.purchaseRequestId,
       status: 'pending',
       error: 'network_timeout_after_server_commit',
     );
 
     final event = await (database.select(database.syncOutbox)
-          ..where((row) => row.operationId.equals(request.purchaseRequestId)))
+          ..where((row) => row.operationId.equals(savedRequest.purchaseRequestId)))
         .getSingle();
     expect(event.syncStatus, 'pending');
     expect(event.lastError, 'network_timeout_after_server_commit');
