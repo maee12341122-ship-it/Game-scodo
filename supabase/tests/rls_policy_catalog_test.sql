@@ -1,4 +1,4 @@
--- Structural RLS/security assertions for MIND ORBIT. Run after migrations 001–021.
+-- Structural RLS/security assertions for MIND ORBIT. Run after migrations 001–038.
 do $$
 declare
   v_expected text[] := array[
@@ -144,6 +144,45 @@ begin
     where stage_id='sudoku.classic.4x4.demo' and content_version=1
   ) then
     raise exception 'The Sudoku sample answer key is missing';
+  end if;
+
+  if has_function_privilege(
+    'authenticated',
+    'private.attach_verified_result_to_friend_challenges(uuid)',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'anon',
+    'private.attach_verified_result_to_friend_challenges(uuid)',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'authenticated',
+    'private.backfill_friend_challenge_on_acceptance()',
+    'EXECUTE'
+  ) or has_function_privilege(
+    'anon',
+    'private.backfill_friend_challenge_on_acceptance()',
+    'EXECUTE'
+  ) then
+    raise exception 'API roles can directly execute private friend challenge trigger functions';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.challenge_results', 'INSERT')
+     or has_table_privilege('authenticated', 'public.challenge_results', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.challenge_results', 'DELETE')
+     or has_table_privilege('authenticated', 'public.challenge_events', 'INSERT') then
+    raise exception 'Authenticated clients can forge or mutate challenge results/events';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname='after_verified_friend_challenge_result'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='after_friend_challenge_participant_acceptance'
+      and not tgisinternal
+  ) then
+    raise exception 'Verified friend challenge result triggers are missing';
   end if;
 end
 $$;
