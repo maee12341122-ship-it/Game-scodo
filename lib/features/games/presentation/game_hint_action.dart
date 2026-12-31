@@ -94,36 +94,45 @@ class _GameHintActionState extends State<GameHintAction> {
     if (outcome.detail != null && outcome.detail!.trim().isNotEmpty) {
       return outcome.detail!;
     }
-    final base = switch (outcome.message) {
-      'hint_next_cell' => 'ركّز على الخلية التالية التي تسمح بها قيود اللغز.',
-      'hint_consider_cell' => 'راجع الخلية المحددة وافحص الاحتمالات المتاحة لها.',
-      'consider_unmatched_card' => 'راجع بطاقة لم تجد زوجها بعد.',
-      'consider_ship_length' => outcome.value == null
-          ? 'ابدأ بالتفكير في السفن التي لم توضع بعد.'
-          : 'فكّر في موضع مناسب لسفينة طولها ${outcome.value}.',
-      'consider_mirror_orientation' => 'افحص المرآة المحددة واتجاه انعكاس الضوء.',
-      'consider_shape_and_open_area' => 'قارن شكل القطعة بالمساحة المفتوحة التي يمكن أن تناسبها.',
-      _ => 'استخدم قيود اللغز لتحديد الخطوة المنطقية التالية.',
-    };
 
     final coordinates = outcome.row != null && outcome.column != null
-        ? ' الصف ${outcome.row! + 1}، العمود ${outcome.column! + 1}.'
+        ? ' الخلية: الصف ${outcome.row! + 1}، العمود ${outcome.column! + 1}.'
         : '';
-    final value = outcome.value != null &&
-            outcome.message != 'consider_ship_length'
-        ? ' القيمة المقترحة: ${outcome.value}.'
-        : '';
-    return '$base$coordinates$value';
+    final message = switch (outcome.message) {
+      'hint_next_cell' =>
+        'الخلية التالية فارغة. الرقم المناسب هو ${outcome.value ?? 'غير محدد'}.',
+      'hint_consider_cell' =>
+        'راجع الخلية المحددة وافحص الأرقام المتاحة في صفها وعمودها ومربعها.',
+      'nonogram_reveal_cell' => outcome.value == 1
+          ? 'هذه الخلية يجب أن تكون ممتلئة وفق نمط الصورة.'
+          : 'اترك هذه الخلية فارغة؛ لا تنتمي إلى شكل الصورة.',
+      'nonogram_consider_cell' =>
+        'قارن تلميحات الصف والعمود لتعرف هل الخلية ممتلئة أم فارغة.',
+      'consider_kakuro_cross_sum' =>
+        'استخدم مجموعي التقاطع، وتأكد من عدم تكرار الرقم داخل كل مجموعة.',
+      'consider_latin_row_column_and_inequality' =>
+        'راجع الأرقام غير المستخدمة في الصف والعمود، ثم طبّق علامة أصغر من بين الخليتين.',
+      'consider_rectangle_area' =>
+        'ارسم مستطيلاً يحتوي هذا الرقم، ويكون عدد خلاياه مساوياً للمساحة ${outcome.value ?? 'المطلوبة'}.',
+      'consider_ship_length' =>
+        'ابدأ بالسفينة التي يبلغ طولها ${outcome.value ?? 'غير معروف'} خلايا، واترك خلية فاصلة حول السفن الأخرى.',
+      'consider_visible_buildings_from_edges' =>
+        'قارن ارتفاعات المباني من حافة اللوحة، وابدأ بالصف أو العمود ذي التلميح الأكثر تقييداً.',
+      'consider_mirror_orientation' =>
+        'افحص المرآة على مسار الشعاع. جرّب اتجاه الانعكاس الذي يوجّه الضوء نحو الهدف.',
+      'consider_shape_and_open_area' =>
+        'اختر قطعة تناسب حدود المساحة المفتوحة، ثم دوّرها قبل تثبيتها.',
+      'consider_unmatched_card' => outcome.row == null
+          ? 'اختر بطاقة لم تجد زوجها بعد.'
+          : 'راجع البطاقة رقم ${outcome.row! + 1} وحاول تذكّر موضع الزوج المطابق.',
+      'sokoban_no_solution_found' =>
+        'لم يتمكن محلّل المسار من إيجاد حل من الوضع الحالي.',
+      'rush_hour_no_solution_found' =>
+        'لم يتمكن محلّل الحركة من إيجاد مسار إلى المخرج من الوضع الحالي.',
+      _ => 'استخدم قيود اللغز لتحديد الخطوة المنطقية التالية.',
+    };
+    return message + coordinates;
   }
-
-  String _describeUnavailable(String reason) => switch (reason) {
-        'sokoban_hint_requires_search_solver' =>
-          'تلميح المسار لهذه المرحلة يحتاج إلى محلّل بحث لم يكتمل بعد.',
-        'path_hint_not_available' =>
-          'لا يتوفر تلميح للمسار في هذه المرحلة حالياً.',
-        'no_hint_available' => 'لا يوجد تلميح مناسب للحالة الحالية.',
-        _ => 'لا يتوفر تلميح مناسب الآن.',
-      };
 
   void _showMessage(String message) {
     if (!mounted) return;

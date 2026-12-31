@@ -38,6 +38,7 @@ class AppSettingsController extends ChangeNotifier {
   bool _syncing = false;
   bool _disposed = false;
   DateTime? _localThemeUpdatedAt;
+  String? _localThemeOwnerId;
 
   ThemeMode _themeMode = ThemeMode.system;
   double _textScale = 1.0;
@@ -57,6 +58,9 @@ class AppSettingsController extends ChangeNotifier {
           _themeMode = _themeModeFromName(row.settingValue);
           _localThemeUpdatedAt = row.updatedAt;
           break;
+        case 'theme_owner_id':
+          _localThemeOwnerId = row.settingValue.isEmpty ? null : row.settingValue;
+          break;
         case 'text_scale':
           final parsed = double.tryParse(row.settingValue);
           if (parsed != null && parsed.isFinite) {
@@ -66,7 +70,7 @@ class AppSettingsController extends ChangeNotifier {
       }
     }
     await refreshPendingSyncCount();
-    await _syncThemeToCloud();
+    unawaited(_syncThemeToCloud());
     _notifySafely();
   }
 
@@ -75,8 +79,10 @@ class AppSettingsController extends ChangeNotifier {
     _themeMode = value;
     final now = DateTime.now().toUtc();
     _localThemeUpdatedAt = now;
+    _localThemeOwnerId = _supabase?.auth.currentUser?.id;
     _notifySafely();
     await _saveLocal('theme_mode', value.name, now);
+    await _saveLocal('theme_owner_id', _localThemeOwnerId ?? '', now);
     unawaited(_syncThemeToCloud());
   }
 
@@ -155,6 +161,9 @@ class AppSettingsController extends ChangeNotifier {
           'user_id': userId,
           'theme_mode': _themeMode.name,
         });
+        _localThemeOwnerId = userId;
+        _localThemeUpdatedAt = DateTime.now().toUtc();
+        await _saveLocal('theme_owner_id', userId, _localThemeUpdatedAt!);
         _cloudSyncStatus = 'تمت مزامنة الإعدادات';
         return;
       }
@@ -168,19 +177,26 @@ class AppSettingsController extends ChangeNotifier {
           DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
       final localUpdatedAt = _localThemeUpdatedAt;
 
-      if (localUpdatedAt != null && localUpdatedAt.isAfter(remoteUpdatedAt)) {
+      final sameAccount = _localThemeOwnerId == userId;
+      if (sameAccount &&
+          localUpdatedAt != null &&
+          localUpdatedAt.isAfter(remoteUpdatedAt)) {
         await client.from('user_settings').update(<String, Object?>{
           'theme_mode': _themeMode.name,
           'updated_at': localUpdatedAt.toIso8601String(),
         }).eq('user_id', userId);
+        _localThemeOwnerId = userId;
+        await _saveLocal('theme_owner_id', userId, localUpdatedAt);
       } else {
         _themeMode = remoteTheme;
+        _localThemeOwnerId = userId;
         _localThemeUpdatedAt = remoteUpdatedAt;
         await _saveLocal(
           'theme_mode',
           remoteTheme.name,
           remoteUpdatedAt,
         );
+        await _saveLocal('theme_owner_id', userId, remoteUpdatedAt);
         _notifySafely();
       }
       _cloudSyncStatus = 'تمت مزامنة الإعدادات';
