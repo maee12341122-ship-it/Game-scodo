@@ -73,6 +73,22 @@ begin
     raise exception 'Authenticated role can directly mutate wallet or inventory';
   end if;
 
+  if has_table_privilege('authenticated', 'public.friend_requests', 'INSERT')
+     or has_table_privilege('authenticated', 'public.friend_challenges', 'INSERT')
+     or has_table_privilege('authenticated', 'public.blocked_users', 'INSERT')
+     or has_table_privilege('authenticated', 'public.user_game_progress', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.companion_customizations', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.profiles', 'selected_companion_id', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.daily_challenge_entries', 'UPDATE') then
+    raise exception 'Authenticated role can bypass social/progression/companion RPC validation';
+  end if;
+
+  if not has_function_privilege('authenticated', 'public.equip_companion(text)', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.equip_cosmetic(text)', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.update_companion_preferences(boolean,numeric,numeric,numeric)', 'EXECUTE') then
+    raise exception 'Authenticated role is missing protected companion RPC grants';
+  end if;
+
   select count(*) into v_public_definers
   from pg_proc p
   join pg_namespace n on n.oid=p.pronamespace
