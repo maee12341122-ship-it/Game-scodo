@@ -162,7 +162,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                   aspectRatio: 1,
                   child: GridView.builder(
                     physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: puzzle.size, mainAxisSpacing: 3, crossAxisSpacing: 3),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: puzzle.size, mainAxisSpacing: 3, crossAxisSpacing: 3),
                     itemCount: puzzle.size * puzzle.size,
                     itemBuilder: (context, index) {
                       final row = index ~/ puzzle.size;

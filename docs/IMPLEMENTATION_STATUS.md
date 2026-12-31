@@ -5,54 +5,63 @@ Last verified: 2026-12-31
 ## Connected resources
 - GitHub: `maee12341122-ship-it/Game-scodo`, branch `main`.
 - Supabase: existing project `culfutvnfyouaibyphtu` (Game scode).
-- The existing project and repository are reused. No paid service, replacement project, Node.js server or Edge Function was created.
+- Existing project/free-tier setup is reused. No paid service, replacement project, Node server, Edge Function or Firebase messaging integration was introduced.
 
-## Supabase state
-- Migrations `202612310001` through `202612310022` are applied.
-- 44 public application tables and 2 private validation tables are present; RLS is enabled on all 46.
+## Supabase — verified state
+- Migrations `202612310001` through `202612310035` are applied.
+- 44 public application tables and 2 private validation tables exist; RLS is enabled on all 46.
 - 50 public RLS policies are present.
-- 12 game catalog entries, 12 current content packs, 12 published starter stages and 12 private answer keys are present — one starter stage per game.
-- Companion/shop/cosmetic, achievement, badge and task-template catalogs are seeded.
-- Private solution/validation tables have default-deny RLS and no API-role read access.
-- Authenticated clients can use the verified completion RPC; anonymous clients cannot. Client roles cannot read private answers or directly update XP, level, wallet or inventory.
-- The game screens submit the current saved board/session state to the verification queue; they no longer attach a fixed solution literal in the screen code. Memory Match, Sokoban, Rush Hour and Laser Lab have matching private state payloads in migration 022.
-- Public `rating_metadata` has been stripped of solution, placement and winning-path keys. A check constraint blocks those keys from future public stage records. Verification found 0 of 12 published rows with a solution-bearing metadata key.
-- Daily challenge rewards are issued by a private database trigger only when a matching stage result is verified. The entry status and wallet/XP changes commit atomically and are idempotent.
-- Migration 018 added missing foreign-key indexes. Remaining performance-advisor findings are unused-index notices while the project has no real workload.
+- 12 games each have 501 published stages (500 generated plus the original starter stage): **6,012 published stages in total**.
+- 6,012 private answer-key rows are present, matching the stage count.
+- A direct count found 0 public stage rows with solution/placement/winning-path metadata keys.
+- A database check constraint prevents solution-bearing keys being reintroduced into public `rating_metadata`.
+- Private answer/validation tables remain default-deny to API roles. Authenticated users can call the protected verification RPC; anonymous users cannot. Client roles cannot directly update XP, level, wallets or inventory.
+- Daily challenge rewards are issued by a private trigger only after a matching verified-stage result. Entry state and reward changes are committed atomically and are idempotent.
+- Structural RLS/security SQL assertions and the synthetic two-user business workflow smoke test both completed successfully (empty result set; no raised assertion).
+- Shop, achievement, badge, task and social catalogs/RPC foundations are present. Store purchases use in-game coins only, not real-money platform billing.
 
-## Flutter implementation
+## Content packs
+Each game has a generated pack of 500 stages in addition to its original starter stage:
+- Sudoku, Futoshiki, Nonogram, Kakuro, Shikaku and Skyscrapers.
+- Memory Match, Battleships, Sokoban, Rush Hour, Laser Lab and Tangram.
+
+Important content-quality qualifications:
+- The 500 Kakuro levels use uniquely solvable 2×2 sum grids; this is a proof-oriented starter format rather than a full-size commercial Kakuro catalogue.
+- Sokoban uses verified one-cell-wide corridors with 1–5 pushes; it is a valid introductory progression but not a broad library of box-pushing mechanics.
+- Rush Hour uses a blocker/target-car structure with a two-move minimum solution, varied by board size and position; it is not a collection of deeply interlocking traffic jams.
+- Laser Lab uses one-mirror reflection puzzles with a unique valid orientation.
+- Tangram uses the classic seven tans and validates a no-gap/no-overlap square tiling. The 500 generated stages vary scale, board position and global orientation; they reuse the same square silhouette rather than 500 distinct silhouettes.
+- Several other generated packs are deterministic starter generators and still need editorial review, wider puzzle variety, difficulty calibration and independent solver benchmarking before commercial release.
+
+## Flutter application
 - Arabic-first Material 3 shell, GoRouter, Drift local storage, Android Gradle project and Codemagic workflows for Debug APK, signed Release APK, AAB and Web.
-- Twelve games have a dedicated starter screen and route: Sudoku, Nonogram, Memory Match, Sokoban, Futoshiki, Kakuro, Shikaku, Battleships, Skyscrapers, Rush Hour, Laser Lab and a four-triangle Tangram exercise.
-- Engine-specific tests cover rules, movement and snapshots. An integration test checks all 12 starter solutions.
-- Each game saves and restores its local session. Stable local result IDs prevent duplicate local progress when a guest restarts the same stage.
-- Guest completion updates device-local game progress only. Authenticated completion is queued once, checked against the private answer key, and then awards baseline XP/coins through Supabase.
-- Drift v2 upgrades earlier local databases. Tests cover guest progress de-duplication and authenticated completion queue behaviour.
-- Authentication supports email/password sign-up, sign-in, password-recovery request, Android recovery deep link and a new-password form, plus local guest play. The required redirect URLs still need to be allow-listed in Supabase.
-- Player profile displays account statistics, wallet, tasks, achievements and badges, with account sign-out. The shop uses protected purchase/equip RPCs.
-- In-app notification center displays local/cloud notifications, marks items read, and updates per-user notification preferences. It does not depend on Firebase Messaging.
-- Social screens provide player search, friend requests, block/remove, friend challenges, challenge summaries and leaderboard data.
-- Daily challenge assignment and verified completion/reward are connected to Supabase. A dedicated SQL smoke test verifies its status transition, result link and one-time wallet bonus.
-- GitHub Actions pins JDK 17 and passes public Supabase configuration to Android and Web builds. Codemagic also passes the selected public client configuration.
+- All 12 games have a route, playable starter interface and stage-number navigation for the generated pack.
+- Seven-piece classic Tangram replaced the earlier four-triangle demo screen.
+- Engine tests cover game rules, movements and snapshots. Generated-pack tests validate the 500-stage packs and their seeded solution conditions.
+- Every game persists/restores a local session. Guest stage progress stays local and is deduplicated by player/stage; authenticated completion is queued for server verification.
+- Supabase checks submitted final-state payloads against private answer keys and grants baseline rewards once. This is not a signed move transcript and is not full anti-cheat.
+- Drift v2 upgrades existing local installations.
+- Authentication UI supports email/password sign-up, sign-in, password recovery and guest play. Recovery redirect URLs still need to be allow-listed and end-to-end tested in Supabase.
+- Player dashboard shows profile, wallet, statistics, tasks, achievements and badges. Shop and equipment actions call protected RPCs.
+- Social screens provide player search, friend requests, blocking/removal, friend challenges, daily/weekly challenge summaries and leaderboard data.
+- Daily challenge assignment and verified completion/rewards are connected to Supabase.
 
 ## Build verification
-- A CI run on commit `660630e` passed Flutter dependency resolution, Drift generation, formatting, analysis, tests and Web release build, then entered Android debug APK assembly. That run did not complete the artifact-upload confirmation.
-- Android Gradle was migrated to AGP 9.3.1 / Gradle 9.5.0. The previous AAPT failure caused by legacy `Theme.Material.*.NoTitleBar` resources has been addressed by using a base Android theme with `windowNoTitle=true`; a fresh CI run is validating the fix.
-- CI must be checked against the newest commit after the six generated content packs and screens; do not call the latest run green until analyze, all generator tests, Web, Android debug APK assembly and artifact upload complete.
-- No signed Release APK/AAB has been produced through Codemagic yet.
+- GitHub Actions pins JDK 17 and passes the public Supabase URL/publishable key to Android and Web builds. Codemagic also passes the same public configuration.
+- Earlier CI completed Flutter analysis, tests, Web release build, Android debug APK assembly and artifact upload successfully, before the latest generated content additions.
+- The latest CI run for commit `99ca557` is still being validated; it must complete analysis, tests, Web build, Android debug APK assembly and artifact upload before the current revision can be called build-ready.
+- No signed Release APK/AAB has been produced through Codemagic in this work.
 
-## Not production-complete
-- 3,000 generated stages are currently published across six games, not the requested 6,000. Six games still need 500 validated stages each.
-- Production generation, uniqueness proof and difficulty calibration for 500 stages per game are not complete.
-- Full stage selection/progression, large content packs and deeper game-specific UI remain incomplete. Advanced Sudoku variants and full generator coverage are not complete.
-- Social flows still lack complete challenge result submission, tournament management and polished real-time updates. The weekly calendar and notification center need further work.
-- Tangram currently contains a four-triangle teaching exercise, not the classic seven-piece set.
-- Full companion/cartoon artwork, animation, cosmetics imagery and a draggable companion overlay are not present.
-- Guest-to-account merge, cross-device conflict resolution and offline sync for every entity are not implemented.
-- Streak/time-based tasks need reliable server activity evidence.
-- Store operations use the in-game coin wallet; Google Play/App Store billing, refund reconciliation and real-money purchases are not implemented.
-- Server completion checks the submitted final state against a private answer key, not a signed/verifiable move transcript. The current stage content is demo-level and does not provide full anti-cheat for competitive multiplayer.
+## Remaining production work
+- Visual polish, tutorials, accessible controls, level maps, game-specific help and richer mechanics are still needed across the 12 game screens.
+- Stage-pack editorial review, true uniqueness/solver evidence for all nontrivial generators, more diverse puzzle patterns and calibrated progression remain necessary; 6,012 database rows do not by themselves certify 6,012 production-quality puzzles.
+- The full tournament/challenge-result lifecycle and rich real-time social interactions are incomplete.
+- Full companion artwork, animated companions, cosmetic artwork and a draggable companion overlay are not included.
+- Guest-to-account merge, cross-device conflict resolution and offline sync for all entities (shop, tasks, achievements, social, inventory) are incomplete.
+- Time/streak challenges need stronger server-side activity evidence.
+- Google Play/App Store billing, refunds and real-money purchases are not implemented.
 - Email confirmation, SMTP delivery and native password-recovery deep links need end-to-end verification.
-- The repository currently has no iOS project folder; iOS build, Universal Links and iOS device tests remain unimplemented. Device-level Android/Web tests are also still required.
-- Signed Release APK/AAB requires a permanent Android keystore uploaded to Codemagic under `mind-orbit-release-key`. No signing key is committed to GitHub.
+- An iOS project and device-level iOS tests are not present; Android/Web device tests also remain.
+- A signed Release APK/AAB requires a permanent Android keystore uploaded to Codemagic with reference name `mind-orbit-release-key`. No signing key is stored in GitHub.
 
-A starter screen, engine class, migration, green analysis run or Web build is not proof that the requested 6,000-stage production game is complete.
+**Do not start a release build until the latest CI run passes.** A generated pack count or passing analyzer is not proof of production readiness.
