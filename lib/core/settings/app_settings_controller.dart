@@ -41,11 +41,13 @@ class AppSettingsController extends ChangeNotifier {
   String? _localThemeOwnerId;
 
   ThemeMode _themeMode = ThemeMode.system;
+  Locale _locale = const Locale('ar');
   double _textScale = 1.0;
   int _pendingSyncOperations = 0;
   String _cloudSyncStatus = 'محلي';
 
   ThemeMode get themeMode => _themeMode;
+  Locale get locale => _locale;
   double get textScale => _textScale;
   int get pendingSyncOperations => _pendingSyncOperations;
   String get cloudSyncStatus => _cloudSyncStatus;
@@ -60,6 +62,12 @@ class AppSettingsController extends ChangeNotifier {
           break;
         case 'theme_owner_id':
           _localThemeOwnerId = row.settingValue.isEmpty ? null : row.settingValue;
+          break;
+        case 'app_locale':
+          final languageCode = row.settingValue.toLowerCase();
+          if (languageCode == 'ar' || languageCode == 'en') {
+            _locale = Locale(languageCode);
+          }
           break;
         case 'text_scale':
           final parsed = double.tryParse(row.settingValue);
@@ -94,6 +102,26 @@ class AppSettingsController extends ChangeNotifier {
     await _saveLocal(
       'text_scale',
       normalized.toStringAsFixed(2),
+      DateTime.now().toUtc(),
+    );
+  }
+
+  Future<void> setLocale(Locale value) async {
+    final languageCode = value.languageCode.toLowerCase();
+    if (languageCode != 'ar' && languageCode != 'en') {
+      throw ArgumentError.value(
+        value,
+        'value',
+        'Only Arabic and English are supported.',
+      );
+    }
+    final normalized = Locale(languageCode);
+    if (_locale == normalized) return;
+    _locale = normalized;
+    _notifySafely();
+    await _saveLocal(
+      'app_locale',
+      languageCode,
       DateTime.now().toUtc(),
     );
   }

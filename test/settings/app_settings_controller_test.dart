@@ -47,4 +47,33 @@ void main() {
 
     settings.dispose();
   });
+
+  test('persists the selected app language locally', () async {
+    final settings = AppSettingsController(database);
+    await settings.load();
+
+    expect(settings.locale, const Locale('ar'));
+    await settings.setLocale(const Locale('en'));
+
+    final restored = AppSettingsController(database);
+    await restored.load();
+
+    expect(restored.locale, const Locale('en'));
+
+    settings.dispose();
+    restored.dispose();
+  });
+
+  test('rejects unsupported app languages', () async {
+    final settings = AppSettingsController(database);
+    await settings.load();
+
+    await expectLater(
+      settings.setLocale(const Locale('fr')),
+      throwsArgumentError,
+    );
+    expect(settings.locale, const Locale('ar'));
+
+    settings.dispose();
+  });
 }

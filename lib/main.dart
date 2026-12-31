@@ -246,7 +246,7 @@ class MindOrbitApp extends StatelessWidget {
           ),
         ),
         themeMode: settings.themeMode,
-        locale: const Locale('ar'),
+        locale: settings.locale,
         supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => MediaQuery(
