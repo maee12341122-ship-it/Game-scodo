@@ -138,7 +138,7 @@ class LocalSessionRepository {
           completionAnswer != null &&
           localResultId != null) {
         final resultQuery = _database.select(_database.localStageResults)
-          ..where((row) => row.localResultId.equals(localResultId));
+          ..where((row) => row.localResultId.equals(localResultId!));
         final existingResult = await resultQuery.getSingleOrNull();
 
         if (existingResult == null) {
@@ -159,7 +159,7 @@ class LocalSessionRepository {
               );
         } else if (existingResult.verificationStatus != 'verified') {
           await (_database.update(_database.localStageResults)
-                ..where((row) => row.localResultId.equals(localResultId)))
+                ..where((row) => row.localResultId.equals(localResultId!)))
               .write(
             LocalStageResultsCompanion(
               score: Value(moveCount),
@@ -253,7 +253,7 @@ class LocalSessionRepository {
           final pendingQuery = _database.select(_database.syncOutbox)
             ..where((row) =>
                 row.entityType.equals('stage_result') &
-                row.entityId.equals(localResultId) &
+                row.entityId.equals(localResultId!) &
                 row.syncStatus.equals('pending'))
             ..orderBy([(row) => OrderingTerm.desc(row.createdAt)])
             ..limit(1);
