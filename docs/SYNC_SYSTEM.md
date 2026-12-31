@@ -12,7 +12,7 @@
 ## Connectivity and retries
 - The sync worker checks platform connectivity and then probes the configured Supabase Auth health route with a timeout. A Wi-Fi/cellular interface alone is not treated as internet availability.
 - Interrupted `syncing` operations are reset to `pending` on startup.
-- Failed requests use capped exponential backoff; after repeated failures the operation remains in a `failed` state for inspection.
+- Failed requests use capped exponential backoff; after repeated failures the operation remains in a `failed` state for inspection. The task, achievement and notification repositories can explicitly requeue a failed operation with its original UUID.
 - Session snapshots, stage completions, cosmetic purchase requests, task reward claims, achievement reward claims and notification read updates use separate operation types and stable idempotency keys.
 
 ## Cloud verification
@@ -22,7 +22,7 @@
 - `claim_task_reward` and `claim_achievement` verify account/task or account/achievement state in Supabase before issuing rewards. The same local operation is retried after transient failure; permanent rejection never creates local currency or XP.
 - `mark_notification_read` updates only the notification row matching both the notification ID and the signed-in owner ID. The RLS policy also restricts all row mutations to the authenticated owner.
 - A rejected or underfunded purchase is marked rejected; it never creates local ownership or a local currency spend.
-- The account ID is stored with each queued purchase and task claim. The sync worker will not attach an old intent to a different account after sign-out/account switching.
+- The account ID is stored with each queued purchase and task claim, achievement claim and notification read. The sync worker leaves an operation pending when another account is signed in, then retries it when the owning account returns.
 - The player dashboard caches the last server-confirmed profile, wallet, task, achievement and badge snapshot in local Drift settings for offline viewing. The cache is informational only; it does not provide offline wallet spending.
 - The client cannot read private answer keys or write wallet balances directly.
 - Retried or duplicate stage completion and purchase operations use idempotency keys to avoid duplicate rewards or purchases.

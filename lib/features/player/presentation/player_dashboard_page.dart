@@ -419,7 +419,18 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
           Expanded(child: Text(reward,
               style: Theme.of(context).textTheme.labelSmall)),
           if (pendingClaim)
-            const Chip(label: Text('بانتظار المزامنة'))
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: [
+                const Chip(label: Text('بانتظار المزامنة')),
+                TextButton.icon(
+                  onPressed: busy ? null : () => claimTask(taskId),
+                  icon: const Icon(Icons.sync, size: 18),
+                  label: const Text('إعادة المحاولة'),
+                ),
+              ],
+            )
           else if (completed)
             FilledButton.tonal(
               onPressed: busy ? null : () => claimTask(taskId),
@@ -462,7 +473,11 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
           : claimed
               ? const Chip(label: Text('تم الاستلام'))
               : pendingClaim
-                  ? const Chip(label: Text('بانتظار المزامنة'))
+                  ? TextButton.icon(
+                      onPressed: busy ? null : () => claimAchievement(id),
+                      icon: const Icon(Icons.sync, size: 18),
+                      label: const Text('إعادة المزامنة'),
+                    )
                   : IconButton(
                       tooltip: 'استلام المكافأة',
                       onPressed: busy ? null : () => claimAchievement(id),

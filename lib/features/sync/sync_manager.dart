@@ -225,20 +225,24 @@ class SyncManager {
 
       // A queued request belongs to its creating account. Never transfer a
       // purchase intent to whichever account happens to sign in later.
-      if (localPurchase.userId != currentUserId ||
-          payload['userId']?.toString() != currentUserId ||
+      // A request may wait while another account is signed in. Do not
+      // transfer it; retry it when its original owner returns.
+      if (localPurchase.userId != currentUserId) return;
+
+      // A mismatched payload means the local request itself is inconsistent.
+      if (payload['userId']?.toString() != localPurchase.userId ||
           payload['itemId']?.toString() != localPurchase.itemId) {
         await queue.setStatus(
           requestId: localPurchase.purchaseRequestId,
           status: 'local_only',
           resultJson: jsonEncode(<String, Object?>{
-            'error': 'purchase_owner_mismatch',
+            'error': 'purchase_payload_mismatch',
           }),
         );
         await _markOutboxStatus(
           event,
           'local_only',
-          'purchase_owner_mismatch',
+          'purchase_payload_mismatch',
         );
         return;
       }

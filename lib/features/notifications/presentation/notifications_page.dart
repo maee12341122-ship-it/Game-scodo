@@ -22,6 +22,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   bool savingPreferences = false;
   String? message;
   List<Map<String, dynamic>> notifications = [];
+  Map<String, String> pendingReadAt = <String, String>{};
   Map<String, dynamic> preferences = {
     'in_app_enabled': true,
     'friend_requests_enabled': true,
@@ -60,6 +61,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             'created_at': row.createdAt.toIso8601String(),
           }).toList()
             ..sort((a, b) => b['created_at'].toString().compareTo(a['created_at'].toString()));
+          pendingReadAt = <String, String>{};
           loading = false;
         });
         return;
@@ -115,6 +117,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       if (!mounted) return;
       setState(() {
         notifications = remoteNotifications;
+        pendingReadAt = pendingReads;
         preferences = savedPreferences;
         loading = false;
       });
@@ -146,6 +149,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             if (!mounted) return;
             setState(() {
               notifications = rows;
+              pendingReadAt = pendingReads;
               preferences = savedPreferences;
               loading = false;
               message = 'تعذر الاتصال. نعرض آخر إشعارات محفوظة؛ تحديث القراءة سيُزامن عند عودة الاتصال.';
@@ -174,6 +178,26 @@ class _NotificationsPageState extends State<NotificationsPage> {
       (isArabic ? row['body_ar'] : row['body_en'])?.toString() ??
       row['body_ar']?.toString() ?? '';
 
+  Future<void> _persistNotificationCache() async {
+    if (!signedIn) return;
+    try {
+      await AppBootstrap.database.into(
+        AppBootstrap.database.localUserSettings,
+      ).insertOnConflictUpdate(
+        LocalUserSettingsCompanion.insert(
+          settingKey: 'notifications_cache:$userId',
+          settingValue: jsonEncode(<String, Object?>{
+            'notifications': notifications,
+            'preferences': preferences,
+          }),
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('MIND ORBIT notification cache update deferred: $error\\n$stackTrace');
+    }
+  }
+
   Future<void> markRead(String id) async {
     if (id.isEmpty) return;
     final readAt = DateTime.now().toUtc().toIso8601String();
@@ -191,6 +215,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
       if (!mounted) return;
       setState(() {
+        if (signedIn) pendingReadAt[id] = readAt;
         final index = notifications.indexWhere(
             (row) => row['notification_id']?.toString() == id);
         if (index >= 0) {
@@ -200,13 +225,18 @@ class _NotificationsPageState extends State<NotificationsPage> {
           };
         }
       });
+      await _persistNotificationCache();
       if (signedIn) {
-        unawaited(AppBootstrap.syncPending());
+        await AppBootstrap.syncPending();
         final status = await LocalNotificationReadRepository(
           AppBootstrap.database,
         ).statusForUser(userId: userId, notificationId: id);
-        if (status == 'rejected' || status == 'local_only') {
+        if (status == 'synced') {
+          if (mounted) setState(() => pendingReadAt.remove(id));
+          await _persistNotificationCache();
+        } else if (status == 'rejected' || status == 'local_only') {
           if (mounted) setState(() {
+            pendingReadAt.remove(id);
             final index = notifications.indexWhere(
               (row) => row['notification_id']?.toString() == id,
             );
@@ -218,6 +248,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             }
             message = 'لم يعتمد الخادم تحديث قراءة هذا الإشعار.';
           });
+          await _persistNotificationCache();
         } else if (status != 'synced' && mounted) {
           setState(() => message = 'تم حفظ القراءة محلياً وستُزامن عند عودة الاتصال.');
         }
@@ -230,14 +261,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> markAllRead() async {
     if (unreadCount == 0) return;
     final readAt = DateTime.now().toUtc().toIso8601String();
+    final unreadIds = notifications
+        .where((row) => row['read_at'] == null)
+        .map((row) => row['notification_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toList();
     try {
       if (signedIn) {
         final repository = LocalNotificationReadRepository(
           AppBootstrap.database,
         );
-        for (final row in notifications.where((item) => item['read_at'] == null)) {
-          final id = row['notification_id']?.toString() ?? '';
-          if (id.isEmpty) continue;
+        for (final id in unreadIds) {
           await repository.queueRead(
             userId: userId,
             notificationId: id,
@@ -249,21 +283,110 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ..where((row) => row.isRead.equals(false)))
             .write(const LocalNotificationsCompanion(isRead: Value(true)));
       }
+
       if (!mounted) return;
       setState(() {
-        notifications = notifications.map((row) => <String, dynamic>{
-          ...row,
-          'read_at': row['read_at'] ?? readAt,
-        }).toList();
+        for (final row in notifications) {
+          final id = row['notification_id']?.toString() ?? '';
+          if (unreadIds.contains(id)) {
+            row['read_at'] = readAt;
+            if (signedIn) pendingReadAt[id] = readAt;
+          }
+        }
       });
+      await _persistNotificationCache();
+
+      final rejected = <String>{};
       if (signedIn) {
-        unawaited(AppBootstrap.syncPending());
-        if (mounted) {
-          setState(() => message = 'حُفظت حالة قراءة الإشعارات وسيتم تأكيدها عند المزامنة.');
+        await AppBootstrap.syncPending();
+        final repository = LocalNotificationReadRepository(
+          AppBootstrap.database,
+        );
+        for (final id in unreadIds) {
+          final status = await repository.statusForUser(
+            userId: userId,
+            notificationId: id,
+          );
+          if (status == 'rejected' || status == 'local_only') {
+            rejected.add(id);
+          }
         }
       }
+
+      final remainingPendingReads = signedIn
+          ? await LocalNotificationReadRepository(
+              AppBootstrap.database,
+            ).pendingReadAtForUser(userId)
+          : <String, String>{};
+      if (!mounted) return;
+      setState(() {
+        pendingReadAt = remainingPendingReads;
+        for (final row in notifications) {
+          final id = row['notification_id']?.toString() ?? '';
+          if (rejected.contains(id)) {
+            row['read_at'] = null;
+          }
+        }
+        if (signedIn && rejected.isNotEmpty) {
+          message = 'تعذر اعتماد قراءة بعض الإشعارات من الخادم.';
+        } else if (signedIn && pendingReadAt.isNotEmpty) {
+          message = 'حُفظت حالة قراءة الإشعارات وسيتم تأكيدها عند المزامنة.';
+        } else if (signedIn) {
+          message = 'تمت مزامنة حالة قراءة الإشعارات.';
+        }
+      });
+      await _persistNotificationCache();
     } catch (_) {
       if (mounted) setState(() => message = 'تعذر حفظ حالة قراءة الإشعارات.');
+    }
+  }
+
+  Future<void> retryPendingRead(String id) async {
+    final readAt = pendingReadAt[id];
+    if (!signedIn || readAt == null) return;
+    try {
+      final repository = LocalNotificationReadRepository(
+        AppBootstrap.database,
+      );
+      await repository.queueRead(
+        userId: userId,
+        notificationId: id,
+        readAt: readAt,
+      );
+      await AppBootstrap.syncPending();
+      final status = await repository.statusForUser(
+        userId: userId,
+        notificationId: id,
+      );
+      if (!mounted) return;
+      if (status == 'synced') {
+        setState(() {
+          pendingReadAt.remove(id);
+          message = 'تمت مزامنة حالة قراءة الإشعار.';
+        });
+        await _persistNotificationCache();
+      } else if (status == 'rejected' || status == 'local_only') {
+        setState(() {
+          pendingReadAt.remove(id);
+          final index = notifications.indexWhere(
+            (row) => row['notification_id']?.toString() == id,
+          );
+          if (index >= 0) {
+            notifications[index] = <String, dynamic>{
+              ...notifications[index],
+              'read_at': null,
+            };
+          }
+          message = 'لم يتم اعتماد قراءة الإشعار من الخادم.';
+        });
+        await _persistNotificationCache();
+      } else {
+        setState(() => message = 'لا يزال تحديث القراءة ينتظر الاتصال.');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => message = 'تعذرت إعادة مزامنة حالة القراءة.');
+      }
     }
   }
 
@@ -355,7 +478,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   ],
                 ),
               ),
-              if (!read)
+              if (pendingReadAt.containsKey(id))
+                IconButton(
+                  tooltip: 'إعادة مزامنة القراءة',
+                  onPressed: () => unawaited(retryPendingRead(id)),
+                  icon: const Icon(Icons.sync),
+                )
+              else if (!read)
                 IconButton(
                   tooltip: 'تحديد كمقروء',
                   onPressed: () => unawaited(markRead(id)),
