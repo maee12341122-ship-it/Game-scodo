@@ -55,7 +55,9 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/futoshiki',
-          builder: (context, state) => const FutoshikiPage(),
+          builder: (context, state) => FutoshikiPage(
+            stageNumber: int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1,
+          ),
         ),
         GoRoute(
           path: 'games/kakuro',
