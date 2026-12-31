@@ -65,10 +65,12 @@ class _SocialPageState extends State<SocialPage> {
           'p_game_id': null,
         }),
         client.from('game_stage_catalog')
-            .select('game_id,stage_id,content_version')
+            .select('game_id,stage_id,stage_number,content_version')
             .eq('validation_status', 'published')
-            .order('game_id')
-            .limit(50),
+            .eq('game_id', 'sudoku')
+            .eq('stage_number', 1)
+            .eq('content_version', 2)
+            .limit(1),
       ]);
       final overview = Map<String, dynamic>.from(
         results[0] as Map? ?? <String, dynamic>{},
@@ -309,33 +311,117 @@ class _SocialPageState extends State<SocialPage> {
   Widget challengeCard(Map<String, dynamic> row) {
     final id = textValue(row['challenge_id'], '');
     final creatorId = textValue(row['creator_user_id'], '');
-    final isInvite = creatorId != userId && row['status'] == 'pending';
+    final status = textValue(row['status']);
+    final isInvite = creatorId != userId && status == 'pending';
+    final stageNumber = number(row['stage_number']).clamp(1, 500);
+    final gameId = textValue(row['game_id'], 'sudoku');
     final participants = _asRows(row['participants']);
+    final winnerId = textValue(row['winner_user_id'], '');
+    final winner = participants.where(
+      (participant) => textValue(participant['user_id'], '') == winnerId,
+    );
+    final winnerName = winner.isEmpty
+        ? '—'
+        : textValue(winner.first['display_name'],
+            textValue(winner.first['username']));
     final names = participants
-        .map((p) => textValue(p['display_name'], textValue(p['username'])))
+        .map((participant) =>
+            textValue(participant['display_name'],
+                textValue(participant['username'])))
         .join('، ');
-    return Card(child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('تحدي ' + textValue(row['game_id']),
-            style: Theme.of(context).textTheme.titleMedium),
-        Text('الحالة: ' + textValue(row['status']) +
-            ' · النوع: ' + textValue(row['competition_type'])),
-        if (names.isNotEmpty) Text('المشاركون: ' + names),
-        if (isInvite)
-          Row(children: [
-            TextButton(
-              onPressed: busy ? null : () => unawaited(respondChallenge(id, false)),
-              child: const Text('رفض'),
+
+    Widget participantResult(Map<String, dynamic> participant) {
+      final result = participant['result'] is Map
+          ? Map<String, dynamic>.from(participant['result'] as Map)
+          : null;
+      final name = textValue(
+        participant['display_name'],
+        textValue(participant['username']),
+      );
+      if (result == null) {
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('• $name: لم يكمل المرحلة بعد'),
+        );
+      }
+      final payload = result['result_payload'] is Map
+          ? Map<String, dynamic>.from(result['result_payload'] as Map)
+          : <String, dynamic>{};
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          '• $name: ' +
+              number(payload['move_count']).toString() + ' حركة · ' +
+              number(payload['error_count']).toString() + ' أخطاء · ' +
+              number(payload['elapsed_seconds']).toString() + ' ثانية',
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'تحدي ' + gameId + ' · المرحلة ' + stageNumber.toString(),
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-            const Spacer(),
-            FilledButton.tonal(
-              onPressed: busy ? null : () => unawaited(respondChallenge(id, true)),
-              child: const Text('قبول التحدي'),
+            Text(
+              'الحالة: $status · النوع: ' +
+                  textValue(row['competition_type']),
             ),
-          ]),
-      ]),
-    ));
+            if (names.isNotEmpty) Text('المشاركون: ' + names),
+            if (participants.any((participant) => participant['result'] != null)) ...[
+              const SizedBox(height: 8),
+              const Text('النتائج الموثّقة:'),
+              ...participants.map(participantResult),
+            ],
+            if (status == 'completed') ...[
+              const SizedBox(height: 8),
+              Text(
+                winnerId.isEmpty || winnerName == '—'
+                    ? 'اكتمل التحدي.'
+                    : 'الفائز: $winnerName',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ],
+            if (isInvite)
+              Row(
+                children: [
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () => unawaited(respondChallenge(id, false)),
+                    child: const Text('رفض'),
+                  ),
+                  const Spacer(),
+                  FilledButton.tonal(
+                    onPressed: busy
+                        ? null
+                        : () => unawaited(respondChallenge(id, true)),
+                    child: const Text('قبول التحدي'),
+                  ),
+                ],
+              )
+            else if (status == 'accepted' || status == 'in_progress')
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => context.go(
+                    '/games/$gameId?stage=$stageNumber',
+                  ),
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('ابدأ المرحلة'),
+                ),
+              )
+            else if (status == 'pending')
+              const Text('بانتظار قبول الصديق للدعوة.'),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget leaderboardRow(Map<String, dynamic> row) => Card(
