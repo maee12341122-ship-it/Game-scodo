@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/database/app_database.dart';
+import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/sudoku_engine.dart';
 
@@ -18,7 +18,7 @@ class SudokuPracticePage extends StatefulWidget {
 
 class _SudokuPracticePageState extends State<SudokuPracticePage> {
   late final SudokuEngine _engine;
-  late final AppDatabase _database;
+  late final String? _userId;
   late final LocalSessionRepository _localSessions;
   late SudokuSession _session;
   late String _sessionId;
@@ -50,11 +50,13 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
   void initState() {
     super.initState();
     _engine = SudokuEngine();
-    _database = AppDatabase();
-    _localSessions = LocalSessionRepository(_database);
+    _localSessions = LocalSessionRepository(AppBootstrap.database);
     _sessionId = Uuid().v4();
+    _userId = AppBootstrap.isSupabaseInitialized
+        ? Supabase.instance.client.auth.currentUser?.id
+        : null;
     _session = _engine.createSession(_createPuzzle());
-    _restoreSession();
+    unawaited(_restoreSession());
   }
 
   Future<void> _restoreSession() async {
@@ -62,6 +64,7 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
       final saved = await _localSessions.latest(
         gameId: _engine.gameId,
         stageId: _stageId,
+        userId: _userId,
       );
       if (!mounted) return;
       if (saved == null) {
@@ -104,6 +107,9 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
       gameId: _engine.gameId,
       stageId: _stageId,
       state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
+      userId: _userId,
+      moveCount: snapshot.moves,
+      errorCount: snapshot.errors,
       snapshot: <String, Object?>{
         'board': snapshot.board,
         'moves': snapshot.moves,
@@ -155,9 +161,9 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
 
   @override
   void dispose() {
-    unawaited(_database.close());
     super.dispose();
   }
+
 
   @override
   Widget build(BuildContext context) {

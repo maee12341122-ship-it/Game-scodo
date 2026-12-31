@@ -3,6 +3,41 @@ import 'package:drift_flutter/drift_flutter.dart';
 
 part 'app_database.g.dart';
 
+class LocalGuestProfiles extends Table {
+  TextColumn get guestId => text()();
+  TextColumn get displayName => text()();
+  TextColumn get selectedCompanionId => text().nullable()();
+  IntColumn get playerLevel => integer().withDefault(const Constant(1))();
+  IntColumn get experience => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{guestId};
+}
+
+class LocalUserSettings extends Table {
+  TextColumn get settingKey => text()();
+  TextColumn get settingValue => text()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{settingKey};
+}
+
+class LocalGameProgress extends Table {
+  TextColumn get gameId => text()();
+  IntColumn get currentStageNumber => integer().withDefault(const Constant(1))();
+  IntColumn get completedStages => integer().withDefault(const Constant(0))();
+  IntColumn get totalStars => integer().withDefault(const Constant(0))();
+  IntColumn get bestScore => integer().withDefault(const Constant(0))();
+  DateTimeColumn get lastPlayedAt => dateTime().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{gameId};
+}
+
 class LocalGameSessions extends Table {
   TextColumn get sessionId => text()();
   TextColumn get userId => text().nullable()();
@@ -14,10 +49,75 @@ class LocalGameSessions extends Table {
   IntColumn get moveCount => integer().withDefault(const Constant(0))();
   IntColumn get errorCount => integer().withDefault(const Constant(0))();
   IntColumn get hintCount => integer().withDefault(const Constant(0))();
+  IntColumn get contentVersion => integer().withDefault(const Constant(1))();
   DateTimeColumn get updatedAt => dateTime()();
 
   @override
   Set<Column> get primaryKey => <Column>{sessionId};
+}
+
+class LocalStageResults extends Table {
+  TextColumn get localResultId => text()();
+  TextColumn get gameId => text()();
+  TextColumn get stageId => text()();
+  IntColumn get stars => integer().withDefault(const Constant(0))();
+  IntColumn get score => integer().withDefault(const Constant(0))();
+  IntColumn get elapsedSeconds => integer().withDefault(const Constant(0))();
+  IntColumn get errorCount => integer().withDefault(const Constant(0))();
+  IntColumn get hintCount => integer().withDefault(const Constant(0))();
+  TextColumn get verificationStatus =>
+      text().withDefault(const Constant('pending_verification'))();
+  DateTimeColumn get completedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{localResultId};
+}
+
+class LocalTaskEvents extends Table {
+  TextColumn get eventId => text()();
+  TextColumn get taskTemplateId => text()();
+  TextColumn get eventType => text()();
+  TextColumn get payloadJson => text()();
+  TextColumn get verificationStatus =>
+      text().withDefault(const Constant('pending'))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{eventId};
+}
+
+class LocalAchievements extends Table {
+  TextColumn get achievementId => text()();
+  IntColumn get progressValue => integer().withDefault(const Constant(0))();
+  BoolColumn get unlockedLocally => boolean().withDefault(const Constant(false))();
+  BoolColumn get cloudVerified => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get unlockedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{achievementId};
+}
+
+class LocalInventory extends Table {
+  TextColumn get itemId => text()();
+  IntColumn get quantity => integer().withDefault(const Constant(1))();
+  TextColumn get ownershipState =>
+      text().withDefault(const Constant('pending_cloud_verification'))();
+  DateTimeColumn get acquiredAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{itemId};
+}
+
+class LocalPendingPurchases extends Table {
+  TextColumn get purchaseRequestId => text()();
+  TextColumn get itemId => text()();
+  TextColumn get requestState =>
+      text().withDefault(const Constant('pending'))();
+  TextColumn get resultJson => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{purchaseRequestId};
 }
 
 class SyncOutbox extends Table {
@@ -28,10 +128,25 @@ class SyncOutbox extends Table {
   TextColumn get payloadJson => text()();
   TextColumn get syncStatus => text().withDefault(const Constant('pending'))();
   IntColumn get attempts => integer().withDefault(const Constant(0))();
+  TextColumn get lastError => text().nullable()();
+  DateTimeColumn get nextAttemptAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime()();
 
   @override
   Set<Column> get primaryKey => <Column>{operationId};
+}
+
+class SyncConflicts extends Table {
+  TextColumn get conflictId => text()();
+  TextColumn get entityType => text()();
+  TextColumn get entityId => text()();
+  TextColumn get localPayload => text()();
+  TextColumn get cloudPayload => text()();
+  TextColumn get resolution => text().nullable()();
+  DateTimeColumn get detectedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{conflictId};
 }
 
 class CachedStagePacks extends Table {
@@ -46,10 +161,33 @@ class CachedStagePacks extends Table {
   Set<Column> get primaryKey => <Column>{packId};
 }
 
+class LocalNotifications extends Table {
+  TextColumn get notificationId => text()();
+  TextColumn get notificationType => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  TextColumn get payloadJson => text().withDefault(const Constant('{}'))();
+  BoolColumn get isRead => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => <Column>{notificationId};
+}
+
 @DriftDatabase(tables: <Type>[
+  LocalGuestProfiles,
+  LocalUserSettings,
+  LocalGameProgress,
   LocalGameSessions,
+  LocalStageResults,
+  LocalTaskEvents,
+  LocalAchievements,
+  LocalInventory,
+  LocalPendingPurchases,
   SyncOutbox,
+  SyncConflicts,
   CachedStagePacks,
+  LocalNotifications,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase()
@@ -64,5 +202,5 @@ class AppDatabase extends _$AppDatabase {
         );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 }
