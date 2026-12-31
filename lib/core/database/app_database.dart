@@ -229,12 +229,30 @@ class AppDatabase extends _$AppDatabase {
             await migrator.createTable(syncConflicts);
             await migrator.createTable(localNotifications);
           }
-          if (from < 3) {
-            await migrator.addColumn(localPendingPurchases, localPendingPurchases.userId);
-            await migrator.addColumn(localPendingPurchases, localPendingPurchases.category);
+          // A v1 database creates these new v2 tables using the current
+          // definitions above, so skip columns that are already present.
+          if (from >= 2 && from < 3) {
+            await migrator.addColumn(
+              localPendingPurchases,
+              localPendingPurchases.userId,
+            );
+            await migrator.addColumn(
+              localPendingPurchases,
+              localPendingPurchases.category,
+            );
+            // Old purchase intents have no trusted account owner. Keep them
+            // local-only rather than associating them with a later sign-in.
+            await migrator.customStatement(
+              "UPDATE local_pending_purchases "
+              "SET request_state = 'local_only' "
+              "WHERE user_id = '' AND request_state = 'pending'",
+            );
           }
-          if (from < 4) {
-            await migrator.addColumn(localGuestProfiles, localGuestProfiles.localCoins);
+          if (from >= 2 && from < 4) {
+            await migrator.addColumn(
+              localGuestProfiles,
+              localGuestProfiles.localCoins,
+            );
           }
         },
       );
