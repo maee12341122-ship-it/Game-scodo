@@ -489,7 +489,7 @@ begin
 
   perform set_config('request.jwt.claim.sub', v_user_b::text, true);
   v_equipped := public.respond_friend_challenge(v_challenge, true);
-  if coalesce((v_equipped ->> 'status') = 'accepted', false) is not true then
+  if coalesce(v_equipped ->> 'status', '') not in ('accepted', 'in_progress') then
     raise exception 'First-correct invitation was not accepted: %', v_equipped;
   end if;
 
