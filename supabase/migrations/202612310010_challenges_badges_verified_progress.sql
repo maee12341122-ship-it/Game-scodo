@@ -24,6 +24,7 @@ create policy badge_catalog_read on public.badge_catalog
   for select to anon, authenticated using (is_active);
 create policy user_badges_self_read on public.user_badges
   for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists weekly_challenges_read on public.weekly_challenges;
 create policy weekly_challenges_read on public.weekly_challenges
   for select to authenticated using (is_active);
 
