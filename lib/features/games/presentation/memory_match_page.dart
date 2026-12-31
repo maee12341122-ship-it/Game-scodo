@@ -4,13 +4,17 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../data/local_session_repository.dart';
 import '../domain/memory_match_engine.dart';
+import '../content/memory_match_stage_generator.dart';
 
 class MemoryMatchPage extends StatefulWidget {
-  const MemoryMatchPage({super.key});
+  const MemoryMatchPage({super.key, this.stageNumber = 1});
+
+  final int stageNumber;
 
   @override
   State<MemoryMatchPage> createState() => _MemoryMatchPageState();
@@ -29,18 +33,18 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
   bool _hidingMismatch = false;
   String _status = 'تذكّر أماكن البطاقات واعثر على الأزواج';
 
-  static const _stageId = 'memory_match.standard.demo';
+  late final String _stageId;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _engine = MemoryMatchEngine();
-    _stage = MemoryMatchStage(
-      cards: const <String>[
-        'orbit', 'moon', 'star', 'orbit', 'moon', 'star',
-      ],
-    );
+    final generatedStage = MemoryMatchStageGenerator()
+        .generatePack(count: widget.stageNumber)
+        .last;
+    _stage = generatedStage.stage;
+    _stageId = generatedStage.stageId;
     _sessions = LocalSessionRepository(AppBootstrap.database);
     _userId = AppBootstrap.isSupabaseInitialized
         ? Supabase.instance.client.auth.currentUser?.id
@@ -183,6 +187,11 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
         'orbit' => '🪐',
         'moon' => '🌙',
         'star' => '⭐',
+        'comet' => '☄️',
+        'nebula' => '🌌',
+        'quasar' => '✨',
+        'galaxy' => '🌠',
+        'pulsar' => '💫',
         _ => '✦',
       };
 
@@ -192,7 +201,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
     final cardSize = ((width - 64) / 3).clamp(72.0, 140.0).toDouble();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Memory Match'),
+        title: Text('Memory Match · ${widget.stageNumber}/500'),
         actions: <Widget>[
           IconButton(
             tooltip: 'إعادة المرحلة',
@@ -215,7 +224,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
                     _Metric(label: 'الحركات', value: '${_session.moves}'),
                     _Metric(
                       label: 'الأزواج',
-                      value: '${_session.matched.length ~/ 2}/3',
+                      value: '${_session.matched.length ~/ 2}/${_stage.cards.length ~/ 2}',
                     ),
                     _Metric(label: 'الأخطاء', value: '${_session.errors}'),
                   ],
@@ -282,6 +291,30 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
                 ),
                 const SizedBox(height: 22),
                 Text(_status, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    OutlinedButton.icon(
+                      onPressed: widget.stageNumber <= 1
+                          ? null
+                          : () => context.go(
+                                '/games/memory_match?stage=${widget.stageNumber - 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_left),
+                      label: const Text('السابق'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: widget.stageNumber >= 500
+                          ? null
+                          : () => context.go(
+                                '/games/memory_match?stage=${widget.stageNumber + 1}',
+                              ),
+                      icon: const Icon(Icons.chevron_right),
+                      label: const Text('التالي'),
+                    ),
+                  ],
+                ),
                 if (_restoring) ...<Widget>[
                   const SizedBox(height: 12),
                   const CircularProgressIndicator(),

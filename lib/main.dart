@@ -53,7 +53,10 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/memory_match',
-          builder: (context, state) => const MemoryMatchPage(),
+          builder: (context, state) => MemoryMatchPage(
+            stageNumber: (int.tryParse(state.uri.queryParameters['stage'] ?? '1') ?? 1)
+                .clamp(1, 500),
+          ),
         ),
         GoRoute(
           path: 'games/futoshiki',
