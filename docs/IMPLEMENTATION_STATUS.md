@@ -48,6 +48,7 @@ Important content-quality qualifications:
 - Authentication UI supports email/password sign-up, sign-in, password recovery and guest play. Recovery redirect URLs still need allow-listing and end-to-end email delivery verification.
 - Player dashboard shows profile, wallet, statistics, tasks, achievements and badges. Shop and equipment actions call protected RPCs.
 - The player dashboard caches the last successfully loaded account snapshot locally and restores it when the network is unavailable. Cached wallet values remain informational; the client does not spend or grant cloud currency offline.
+- Notification read updates and mark-all-read actions are saved to the outbox for the signed-in account and sent to the user-owned notification rows after connectivity returns.
 - Completed task reward requests can be queued locally with a stable UUID, deduplicated by task, bound to the creating account and sent through the existing protected claim_task_reward RPC. Unlocked achievement reward claims are also queued and verified through the existing idempotent claim_achievement RPC. The UI displays pending, verified and rejected states; no local XP or coins are granted before server confirmation.
 - All twelve game screens now expose a shared hint action. Release builds do not show a mock ad or grant free hints. Debug builds contain only a mock rewarded-ad dialog. Sokoban and Rush Hour use bounded search for a first solution move; Futoshiki, Kakuro and Skyscrapers derive candidates from their constraints; Laser Lab checks mirror orientation; Memory Match can identify a pair; other games provide their current engine guidance.
 - Settings now persist theme mode and accessible text scale locally. Theme mode can sync to the account's user_settings row when signed in; text scale stays device-local.
@@ -67,7 +68,7 @@ Important content-quality qualifications:
 - The full tournament lifecycle and richer real-time social updates/notifications are incomplete.
 - Full companion artwork, animated companions, cosmetic artwork and a draggable companion overlay are not included.
 - Guest-to-account progress merge and cross-device conflict resolution are not implemented.
-- Offline processors cover sessions, verified stage completions, account-scoped cosmetic purchase requests, task reward claims and unlocked achievement reward claims. Offline notification read state, social changes, local achievement progress and general inventory projections remain incomplete.
+- Offline processors cover sessions, verified stage completions, account-scoped cosmetic purchase requests, task reward claims, unlocked achievement reward claims and owner-scoped notification read updates. The signed-in notification page caches the last 100 notifications per account and overlays pending local read receipts. Offline social changes, local achievement progress and general inventory projections remain incomplete.
 - Time/streak challenges need stronger server-side activity evidence.
 - Google Play/App Store billing, refunds and real-money purchases are not implemented.
 - Email confirmation, SMTP delivery and native password-recovery deep links need end-to-end verification.

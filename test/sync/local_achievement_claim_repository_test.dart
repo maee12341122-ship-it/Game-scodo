@@ -35,6 +35,35 @@ void main() {
     expect(outbox.single.entityId, 'first_solver');
   });
 
+  test('retries a failed achievement claim using the same UUID', () async {
+    await repository.queueClaim(
+      userId: 'user-a',
+      achievementId: 'retry_achievement',
+    );
+    final original = await database.select(database.syncOutbox).getSingle();
+    await (database.update(database.syncOutbox)
+          ..where((row) => row.operationId.equals(original.operationId)))
+        .write(
+      const SyncOutboxCompanion(
+        syncStatus: Value('failed'),
+        attempts: Value(8),
+        lastError: Value('temporary_network_failure'),
+      ),
+    );
+
+    final retried = await repository.queueClaim(
+      userId: 'user-a',
+      achievementId: 'retry_achievement',
+    );
+    final after = await database.select(database.syncOutbox).get();
+
+    expect(retried, isTrue);
+    expect(after, hasLength(1));
+    expect(after.single.operationId, original.operationId);
+    expect(after.single.syncStatus, 'pending');
+    expect(after.single.attempts, 0);
+  });
+
   test('pending achievement claims are isolated by account', () async {
     await repository.queueClaim(
       userId: 'user-a',

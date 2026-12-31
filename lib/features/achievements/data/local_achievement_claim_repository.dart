@@ -25,7 +25,30 @@ class LocalAchievementClaimRepository {
                 const <String>['pending', 'syncing', 'failed'],
               )))
         .get();
-    if (existing.isNotEmpty) return false;
+    for (final event in existing) {
+      try {
+        final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
+        if (payload['userId']?.toString() != userId) continue;
+        if (event.syncStatus == 'failed') {
+          await (_database.update(_database.syncOutbox)
+                ..where((row) => row.operationId.equals(event.operationId)))
+              .write(
+            const SyncOutboxCompanion(
+              syncStatus: Value('pending'),
+              attempts: Value(0),
+              lastError: Value(null),
+              nextAttemptAt: Value(null),
+            ),
+          );
+          return true;
+        }
+        return false;
+      } on FormatException {
+        // Ignore malformed legacy records and preserve account isolation.
+      } on TypeError {
+        // Ignore malformed legacy records and preserve account isolation.
+      }
+    }
 
     final operationId = const Uuid().v4();
     final payload = jsonEncode(<String, Object?>{

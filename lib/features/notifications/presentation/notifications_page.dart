@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../../../core/database/app_database.dart';
+import '../data/local_notification_read_repository.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -75,16 +77,85 @@ class _NotificationsPageState extends State<NotificationsPage> {
             .eq('user_id', userId)
             .maybeSingle(),
       ]);
+      final remoteNotifications = (result[0] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      final saved = result[1] as Map?;
+      final savedPreferences = saved == null
+          ? Map<String, dynamic>.from(preferences)
+          : Map<String, dynamic>.from(saved);
+      final pendingReads = await LocalNotificationReadRepository(
+        AppBootstrap.database,
+      ).pendingReadAtForUser(userId);
+      for (final row in remoteNotifications) {
+        final id = row['notification_id']?.toString() ?? '';
+        final pendingReadAt = pendingReads[id];
+        if (pendingReadAt != null &&
+            (row['read_at'] == null ||
+                pendingReadAt.compareTo(row['read_at'].toString()) > 0)) {
+          row['read_at'] = pendingReadAt;
+        }
+      }
+      try {
+        await AppBootstrap.database.into(
+          AppBootstrap.database.localUserSettings,
+        ).insertOnConflictUpdate(
+          LocalUserSettingsCompanion.insert(
+            settingKey: 'notifications_cache:$userId',
+            settingValue: jsonEncode(<String, Object?>{
+              'notifications': remoteNotifications,
+              'preferences': savedPreferences,
+            }),
+            updatedAt: DateTime.now().toUtc(),
+          ),
+        );
+      } catch (error, stackTrace) {
+        debugPrint('MIND ORBIT notification cache write deferred: $error\\n$stackTrace');
+      }
       if (!mounted) return;
       setState(() {
-        notifications = (result[0] as List)
-            .map((row) => Map<String, dynamic>.from(row as Map))
-            .toList();
-        final saved = result[1] as Map?;
-        if (saved != null) preferences = Map<String, dynamic>.from(saved);
+        notifications = remoteNotifications;
+        preferences = savedPreferences;
         loading = false;
       });
     } catch (_) {
+      if (signedIn) {
+        try {
+          final cached = await (AppBootstrap.database.select(
+            AppBootstrap.database.localUserSettings,
+          )..where(
+              (row) => row.settingKey.equals('notifications_cache:$userId'),
+            ))
+              .getSingleOrNull();
+          if (cached != null) {
+            final data = jsonDecode(cached.settingValue) as Map<String, dynamic>;
+            final rows = (data['notifications'] as List? ?? <Object?>[])
+                .map((row) => Map<String, dynamic>.from(row as Map))
+                .toList();
+            final savedPreferences = Map<String, dynamic>.from(
+              data['preferences'] as Map? ?? preferences,
+            );
+            final pendingReads = await LocalNotificationReadRepository(
+              AppBootstrap.database,
+            ).pendingReadAtForUser(userId);
+            for (final row in rows) {
+              final id = row['notification_id']?.toString() ?? '';
+              final pendingReadAt = pendingReads[id];
+              if (pendingReadAt != null) row['read_at'] = pendingReadAt;
+            }
+            if (!mounted) return;
+            setState(() {
+              notifications = rows;
+              preferences = savedPreferences;
+              loading = false;
+              message = 'تعذر الاتصال. نعرض آخر إشعارات محفوظة؛ تحديث القراءة سيُزامن عند عودة الاتصال.';
+            });
+            return;
+          }
+        } catch (_) {
+          // Fall through to the ordinary offline/error state.
+        }
+      }
       if (mounted) setState(() {
         loading = false;
         message = 'تعذر تحميل الإشعارات. تحقق من الاتصال وحاول مجدداً.';
@@ -105,14 +176,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   Future<void> markRead(String id) async {
     if (id.isEmpty) return;
+    final readAt = DateTime.now().toUtc().toIso8601String();
     try {
-      final readAt = DateTime.now().toUtc().toIso8601String();
       if (signedIn) {
-        await Supabase.instance.client
-            .from('in_app_notifications')
-            .update({'read_at': readAt})
-            .eq('notification_id', id)
-            .eq('user_id', userId);
+        await LocalNotificationReadRepository(AppBootstrap.database).queueRead(
+          userId: userId,
+          notificationId: id,
+          readAt: readAt,
+        );
       } else {
         await (AppBootstrap.database.update(AppBootstrap.database.localNotifications)
               ..where((row) => row.notificationId.equals(id)))
@@ -129,21 +200,50 @@ class _NotificationsPageState extends State<NotificationsPage> {
           };
         }
       });
+      if (signedIn) {
+        unawaited(AppBootstrap.syncPending());
+        final status = await LocalNotificationReadRepository(
+          AppBootstrap.database,
+        ).statusForUser(userId: userId, notificationId: id);
+        if (status == 'rejected' || status == 'local_only') {
+          if (mounted) setState(() {
+            final index = notifications.indexWhere(
+              (row) => row['notification_id']?.toString() == id,
+            );
+            if (index >= 0) {
+              notifications[index] = <String, dynamic>{
+                ...notifications[index],
+                'read_at': null,
+              };
+            }
+            message = 'لم يعتمد الخادم تحديث قراءة هذا الإشعار.';
+          });
+        } else if (status != 'synced' && mounted) {
+          setState(() => message = 'تم حفظ القراءة محلياً وستُزامن عند عودة الاتصال.');
+        }
+      }
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر تحديث حالة الإشعار.');
+      if (mounted) setState(() => message = 'تعذر حفظ حالة قراءة الإشعار.');
     }
   }
 
   Future<void> markAllRead() async {
     if (unreadCount == 0) return;
+    final readAt = DateTime.now().toUtc().toIso8601String();
     try {
-      final readAt = DateTime.now().toUtc().toIso8601String();
       if (signedIn) {
-        await Supabase.instance.client
-            .from('in_app_notifications')
-            .update({'read_at': readAt})
-            .eq('user_id', userId)
-            .isFilter('read_at', null);
+        final repository = LocalNotificationReadRepository(
+          AppBootstrap.database,
+        );
+        for (final row in notifications.where((item) => item['read_at'] == null)) {
+          final id = row['notification_id']?.toString() ?? '';
+          if (id.isEmpty) continue;
+          await repository.queueRead(
+            userId: userId,
+            notificationId: id,
+            readAt: readAt,
+          );
+        }
       } else {
         await (AppBootstrap.database.update(AppBootstrap.database.localNotifications)
               ..where((row) => row.isRead.equals(false)))
@@ -156,8 +256,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
           'read_at': row['read_at'] ?? readAt,
         }).toList();
       });
+      if (signedIn) {
+        unawaited(AppBootstrap.syncPending());
+        if (mounted) {
+          setState(() => message = 'حُفظت حالة قراءة الإشعارات وسيتم تأكيدها عند المزامنة.');
+        }
+      }
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر تحديد كل الإشعارات كمقروءة.');
+      if (mounted) setState(() => message = 'تعذر حفظ حالة قراءة الإشعارات.');
     }
   }
 

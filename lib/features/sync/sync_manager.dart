@@ -146,6 +146,9 @@ class SyncManager {
       case 'claim_achievement':
         await _processAchievementClaim(event);
         return;
+      case 'mark_notification_read':
+        await _processNotificationRead(event);
+        return;
       default:
         await _markOutboxStatus(event, 'rejected', 'unsupported_operation_type');
         return;
@@ -350,17 +353,18 @@ class SyncManager {
 
       final userId = payload['userId']?.toString();
       final userTaskId = payload['userTaskId']?.toString();
-      if (userId != currentUserId ||
-          userTaskId == null ||
-          userTaskId != event.entityId) {
+      // Do not attach the request to another account. Leave it pending
+      // until the original owner signs in again.
+      if (userId != currentUserId) return;
+      if (userTaskId == null || userTaskId != event.entityId) {
         await (_database.update(_database.localTaskEvents)
               ..where((row) => row.eventId.equals(event.operationId)))
             .write(
           const LocalTaskEventsCompanion(
-            verificationStatus: Value('local_only'),
+            verificationStatus: Value('rejected'),
           ),
         );
-        await _markOutboxStatus(event, 'local_only', 'task_claim_owner_mismatch');
+        await _markOutboxStatus(event, 'rejected', 'invalid_task_claim_payload');
         return;
       }
       if (!await _claim(event)) return;
@@ -433,13 +437,14 @@ class SyncManager {
 
       final userId = payload['userId']?.toString();
       final achievementId = payload['achievementId']?.toString();
-      if (userId != currentUserId ||
-          achievementId == null ||
-          achievementId != event.entityId) {
+      // Keep another account's pending claim untouched until its owner
+      // signs in; never transfer it to the active account.
+      if (userId != currentUserId) return;
+      if (achievementId == null || achievementId != event.entityId) {
         await _markOutboxStatus(
           event,
-          'local_only',
-          'achievement_claim_owner_mismatch',
+          'rejected',
+          'invalid_achievement_claim_payload',
         );
         return;
       }
@@ -483,6 +488,71 @@ class SyncManager {
       await _recordFailure(event, error.toString());
       debugPrint(
         'MIND ORBIT achievement reward processing failed: $error\\n$stackTrace',
+      );
+    }
+  }
+
+  Future<void> _processNotificationRead(SyncOutboxData event) async {
+    try {
+      final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
+      final currentUserId = _supabase.auth.currentUser?.id;
+      if (currentUserId == null) return;
+
+      final userId = payload['userId']?.toString();
+      final notificationId = payload['notificationId']?.toString();
+      final readAt = payload['readAt']?.toString();
+      // Keep this read receipt pending until its owning account returns.
+      if (userId != currentUserId) return;
+      if (notificationId == null ||
+          notificationId != event.entityId ||
+          DateTime.tryParse(readAt ?? '') == null) {
+        await _markOutboxStatus(
+          event,
+          'rejected',
+          'invalid_notification_read_payload',
+        );
+        return;
+      }
+      if (!await _claim(event)) return;
+
+      try {
+        final response = await _supabase
+            .from('in_app_notifications')
+            .update(<String, Object?>{'read_at': readAt})
+            .eq('notification_id', notificationId)
+            .eq('user_id', currentUserId)
+            .select('notification_id');
+        if (response is! List || response.isEmpty) {
+          await _markOutboxStatus(
+            event,
+            'rejected',
+            'notification_not_found_or_not_owned',
+          );
+          return;
+        }
+        await _markOutboxStatus(event, 'synced', null);
+      } on PostgrestException catch (error, stackTrace) {
+        const permanentCodes = <String>{
+          '28000',
+          '22023',
+          '42501',
+          'P0001',
+          'P0002',
+          '23505',
+        };
+        if (error.code != null && permanentCodes.contains(error.code)) {
+          await _markOutboxStatus(event, 'rejected', error.message);
+        } else {
+          await _recordFailure(event, error.message);
+          debugPrint(
+            'MIND ORBIT notification read sync failed: $error\\n$stackTrace',
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      await _recordFailure(event, error.toString());
+      debugPrint(
+        'MIND ORBIT notification read processing failed: $error\\n$stackTrace',
       );
     }
   }
