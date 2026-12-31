@@ -75,6 +75,7 @@ class SyncManager {
       unawaited(syncPending());
     });
 
+    await _recoverInterruptedOperations();
     await syncPending();
   }
 
