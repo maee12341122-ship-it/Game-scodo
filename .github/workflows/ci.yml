@@ -48,6 +48,8 @@ jobs:
         run: flutter analyze
       - name: Tests
         run: flutter test --reporter expanded
+      - name: Audit generated stage packs
+        run: dart run tool/stage_pack_audit.dart --json=build/stage-pack-audit.json
       - name: Web release build
         run: |
           flutter build web --release \
@@ -75,6 +77,11 @@ jobs:
         with:
           name: mind-orbit-android-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+      - name: Upload generated stage-pack audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: mind-orbit-stage-pack-audit
+          path: build/stage-pack-audit.json
       - name: Upload Web build
         uses: actions/upload-artifact@v4
         with:
