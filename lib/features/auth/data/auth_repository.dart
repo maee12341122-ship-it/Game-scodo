@@ -35,7 +35,7 @@ class AuthRepository {
     );
     // Challenge assignment is idempotent and must not fail login itself.
     try {
-      await _client.rpc('ensure_player_challenges');
+      await _client.rpc<dynamic>('ensure_player_challenges');
     } catch (error) {
       debugPrint('MIND ORBIT challenge assignment will retry later: $error');
     }

@@ -161,7 +161,7 @@ class SyncManager {
       if (claimed == 0) return;
 
       final payload = jsonDecode(event.payloadJson) as Map<String, dynamic>;
-      await _supabase.rpc(
+      await _supabase.rpc<dynamic>(
         'sync_game_session',
         params: <String, Object?>{
           'p_operation_id': event.operationId,
