@@ -1,0 +1,10 @@
+{
+  "name": "MIND ORBIT",
+  "short_name": "MIND ORBIT",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#101936",
+  "theme_color": "#101936",
+  "description": "A world of logic and puzzle games.",
+  "orientation": "portrait-primary"
+}

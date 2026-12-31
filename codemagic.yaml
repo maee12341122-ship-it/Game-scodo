@@ -1,0 +1,137 @@
+workflows:
+  mind_orbit_android_debug_apk:
+    name: MIND ORBIT - Android Debug APK
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+      java: 17
+      vars:
+        PACKAGE_NAME: com.maeentech.mindorbit
+        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
+        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
+        APP_ENV: development
+    triggering:
+      events: [push]
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+    scripts:
+      - name: Verify build toolchain
+        script: |
+          flutter --version
+          java -version
+      - name: Resolve dependencies
+        script: flutter pub get
+      - name: Generate Drift data access code
+        script: dart run build_runner build --delete-conflicting-outputs
+      - name: Format check
+        script: dart format --output=none --set-exit-if-changed .
+      - name: Static analysis
+        script: flutter analyze
+      - name: Unit and widget tests
+        script: flutter test --reporter expanded
+      - name: Build installable debug APK
+        script: |
+          flutter build apk --debug             --dart-define=SUPABASE_URL="$SUPABASE_URL"             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"             --dart-define=APP_ENV="$APP_ENV"
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+
+  mind_orbit_android_release_apk:
+    name: MIND ORBIT - Signed Android Release APK
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+      java: 17
+      android_signing:
+        - mind-orbit-release-key
+      vars:
+        PACKAGE_NAME: com.maeentech.mindorbit
+        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
+        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
+        APP_ENV: production
+    scripts:
+      - name: Verify persistent Android signing identity
+        script: |
+          test -n "${CM_KEYSTORE_PATH:-}" && test -f "$CM_KEYSTORE_PATH"
+          test -n "${CM_KEYSTORE_PASSWORD:-}"
+          test -n "${CM_KEY_ALIAS:-}"
+          test -n "${CM_KEY_PASSWORD:-}"
+      - name: Resolve dependencies
+        script: flutter pub get
+      - name: Generate Drift data access code
+        script: dart run build_runner build --delete-conflicting-outputs
+      - name: Format, analyze and test
+        script: |
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze
+          flutter test --reporter expanded
+      - name: Build signed release APK
+        script: |
+          flutter build apk --release             --dart-define=SUPABASE_URL="$SUPABASE_URL"             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"             --dart-define=APP_ENV="$APP_ENV"
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+
+  mind_orbit_android_release_aab:
+    name: MIND ORBIT - Signed Android App Bundle
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+      java: 17
+      android_signing:
+        - mind-orbit-release-key
+      vars:
+        PACKAGE_NAME: com.maeentech.mindorbit
+        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
+        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
+        APP_ENV: production
+    scripts:
+      - name: Verify persistent Android signing identity
+        script: |
+          test -n "${CM_KEYSTORE_PATH:-}" && test -f "$CM_KEYSTORE_PATH"
+          test -n "${CM_KEYSTORE_PASSWORD:-}"
+          test -n "${CM_KEY_ALIAS:-}"
+          test -n "${CM_KEY_PASSWORD:-}"
+      - name: Resolve dependencies
+        script: flutter pub get
+      - name: Generate Drift data access code
+        script: dart run build_runner build --delete-conflicting-outputs
+      - name: Static analysis and tests
+        script: |
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze
+          flutter test --reporter expanded
+      - name: Build signed release AAB
+        script: |
+          flutter build appbundle --release             --dart-define=SUPABASE_URL="$SUPABASE_URL"             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"             --dart-define=APP_ENV="$APP_ENV"
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+
+  mind_orbit_web_release:
+    name: MIND ORBIT - Web Release
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+    scripts:
+      - name: Resolve dependencies
+        script: flutter pub get
+      - name: Generate Drift data access code
+        script: dart run build_runner build --delete-conflicting-outputs
+      - name: Download checksum-verified Drift Web assets
+        script: bash tool/download_drift_web_assets.sh
+      - name: Analyze and test
+        script: |
+          flutter analyze
+          flutter test --reporter expanded
+      - name: Build Web
+        script: flutter build web --release
+    artifacts:
+      - build/web/**

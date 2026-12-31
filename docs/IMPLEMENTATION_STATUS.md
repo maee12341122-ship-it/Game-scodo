@@ -1,27 +1,31 @@
 # MIND ORBIT — Implementation status
 
-Last checked: 2026-12-31
+Last verified: 2026-12-31
 
-## Verified repository state
-- Target repository: maee12341122-ship-it/Game-scodo
-- The repository was empty before initialization (GitHub repository size 0; no branches; README fetch returned the empty-repository response).
-- Initial commit created successfully.
-- A Flutter application entry point and initial project configuration have been added.
+## GitHub
+- Repository: maee12341122-ship-it/Game-scodo
+- Default branch: main
+- Repository was empty before initialization.
+- Android Gradle project files and Codemagic workflows are being added in this phase.
 
-## Not yet implemented or verified
-- All 12 playable game engines.
-- The 6,000 validated stage pack and generator pipeline.
-- Drift schema, repositories, session persistence and offline sync.
-- Supabase schema, RLS, functions, triggers, Realtime and Storage.
-- Auth, account linking, wallet, rewards, shop, tasks, achievements, friends and challenges.
-- Character art, animations, branding assets and final UI.
-- Android/iOS/Web builds and runtime tests.
+## Supabase
+- Exact target ref: culfutvnfyouaibyphtu (Game scode)
+- Status: ACTIVE_HEALTHY
+- Public/private application schemas were inspected and contained no application tables.
+- Migration history was empty.
+- No Supabase application schema existed before this implementation.
+- Supabase-managed extensions were inspected and left unchanged.
+- Initial migrations create application tables, policies, core functions and catalog definitions.
 
-## External dependency blocker
-The supplied Supabase project ref `culfutvnfyouaibyphtu` was not present in any of the currently connected Supabase account project lists. A direct project lookup returned a permission error for every connected account. No Supabase resource was changed. The project must be made available through the connected Supabase account before its schema can be inspected or migrated.
+## Explicitly not complete yet
+- Validated 6,000 puzzle stages and generator/validator pipeline.
+- Twelve fully playable production game engines and dedicated interactive boards.
+- Drift database and end-to-end offline session persistence.
+- Sync outbox, conflict resolution and guest-account merge.
+- All social/matchmaking and competitive anti-cheat RPCs.
+- Character artwork, animation files and finished store assets.
+- Android, iOS and Web runtime tests.
+- Release signing and final store-ready APK/AAB.
 
-## Environment limitation
-The current execution environment does not have Flutter or Dart installed. Therefore `flutter pub get`, `dart format`, `flutter analyze`, `flutter test`, and platform builds have not been run. GitHub Actions will provide a reproducible Flutter CI environment once configured.
-
-## Acceptance policy
-No engine, stage count, RLS policy, offline capability, or platform build is marked complete without executable tests and recorded results.
+## Environment validation
+The current execution container has Java but does not have Flutter or Dart. Flutter package resolution, analysis, Dart tests and Android builds must run in Codemagic. A successful build is not claimed until a workflow has actually completed.

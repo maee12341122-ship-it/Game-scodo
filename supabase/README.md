@@ -1,7 +1,13 @@
-# Supabase setup
+# Supabase project
 
-This directory will contain versioned SQL migrations and database tests for the selected project.
+Target project ref: `culfutvnfyouaibyphtu` (Game scode).
 
-Do not apply migrations until the requested project ref `culfutvnfyouaibyphtu` is visible to the connected Supabase integration and its current schema has been inspected. No project other than the explicitly selected project may be used.
+The target was inspected before schema setup:
+- Project status: ACTIVE_HEALTHY.
+- No application tables in `public` or `private`.
+- No recorded database migrations.
+- Existing Supabase-managed extensions were not changed.
 
-No Edge Functions are permitted for this product.
+SQL migrations in `migrations/` are the source of truth. Apply them in order; do not run remote reset or drop schemas. The private schema contains answer references and is not exposed through the Data API.
+
+No Edge Functions, Node.js server, Firebase, or separate backend are used. The client must use the publishable key only.

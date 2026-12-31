@@ -1,0 +1,58 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mind_orbit/features/games/domain/sokoban_engine.dart';
+
+void main() {
+  test('player pushes a crate onto a goal and completes the stage', () {
+    final stage = SokobanStage(
+      width: 5,
+      height: 3,
+      playerStart: const GridPoint(1, 1),
+      walls: <GridPoint>{
+        const GridPoint(0, 0), const GridPoint(1, 0), const GridPoint(2, 0),
+        const GridPoint(3, 0), const GridPoint(4, 0), const GridPoint(0, 2),
+        const GridPoint(1, 2), const GridPoint(2, 2), const GridPoint(3, 2),
+        const GridPoint(4, 2),
+      },
+      crates: <GridPoint>{const GridPoint(2, 1)},
+      goals: <GridPoint>{const GridPoint(3, 1)},
+    );
+    final engine = SokobanEngine();
+    final session = engine.createSession(stage);
+    final move = engine.applyMove(session, SokobanDirection.right);
+    expect(move.accepted, isTrue);
+    expect(session.isComplete, isTrue);
+    expect(engine.finish(session).completed, isTrue);
+  });
+
+  test('blocks pushing two crates into each other', () {
+    final stage = SokobanStage(
+      width: 5,
+      height: 5,
+      playerStart: const GridPoint(1, 2),
+      walls: <GridPoint>{},
+      crates: <GridPoint>{const GridPoint(2, 2), const GridPoint(3, 2)},
+      goals: <GridPoint>{const GridPoint(0, 4), const GridPoint(4, 4)},
+    );
+    final engine = SokobanEngine();
+    final session = engine.createSession(stage);
+    final result = engine.applyMove(session, SokobanDirection.right);
+    expect(result.accepted, isFalse);
+  });
+
+  test('snapshot restores the player and crate positions', () {
+    final stage = SokobanStage(
+      width: 4,
+      height: 4,
+      playerStart: const GridPoint(1, 1),
+      walls: <GridPoint>{},
+      crates: <GridPoint>{const GridPoint(2, 2)},
+      goals: <GridPoint>{const GridPoint(3, 3)},
+    );
+    final engine = SokobanEngine();
+    final session = engine.createSession(stage);
+    engine.applyMove(session, SokobanDirection.right);
+    final restored = engine.restoreSession(engine.saveSession(session));
+    expect(restored.player, const GridPoint(2, 1));
+    expect(restored.crates, contains(const GridPoint(2, 2)));
+  });
+}

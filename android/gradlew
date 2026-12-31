@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+# Self-bootstrapping Gradle launcher. Avoids committing Gradle wrapper binaries.
+set -eu
+APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+GRADLE_VERSION="8.11.1"
+GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
+GRADLE_INSTALL_ROOT="$GRADLE_USER_HOME/mind-orbit"
+GRADLE_HOME="$GRADLE_INSTALL_ROOT/gradle-$GRADLE_VERSION"
+
+if [ ! -x "$GRADLE_HOME/bin/gradle" ]; then
+  mkdir -p "$GRADLE_INSTALL_ROOT"
+  ARCHIVE="$GRADLE_INSTALL_ROOT/gradle-$GRADLE_VERSION-bin.zip"
+  URL="https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
+  if ! command -v curl >/dev/null 2>&1 || ! command -v unzip >/dev/null 2>&1; then
+    echo "curl and unzip are required to bootstrap Gradle $GRADLE_VERSION." >&2
+    exit 1
+  fi
+  echo "Downloading Gradle $GRADLE_VERSION..."
+  curl --fail --location --retry 3 "$URL" --output "$ARCHIVE"
+  unzip -q -o "$ARCHIVE" -d "$GRADLE_INSTALL_ROOT"
+  rm -f "$ARCHIVE"
+fi
+
+exec "$GRADLE_HOME/bin/gradle" -p "$APP_HOME" "$@"
