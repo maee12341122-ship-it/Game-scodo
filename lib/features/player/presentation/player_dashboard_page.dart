@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -39,7 +40,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
   @override
   void initState() {
     super.initState();
-    load();
+    unawaited(load());
   }
 
   Future<void> load() async {
@@ -70,7 +71,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
 
       final client = Supabase.instance.client;
       final uid = client.auth.currentUser!.id;
-      await client.rpc('ensure_player_challenges');
+      await client.rpc<dynamic>('ensure_player_challenges');
       final result = await Future.wait<dynamic>([
         client.from('profiles').select().eq('id', uid).maybeSingle(),
         client.from('player_wallets').select().eq('user_id', uid).maybeSingle(),
@@ -122,7 +123,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     if (!signedIn || busy) return;
     setState(() { busy = true; message = null; });
     try {
-      await Supabase.instance.client.rpc('claim_task_reward', params: {
+      await Supabase.instance.client.rpc<dynamic>('claim_task_reward', params: {
         'p_user_task_id': taskId,
         'p_idempotency_key': const Uuid().v4(),
       });
@@ -139,7 +140,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     if (!signedIn || busy) return;
     setState(() { busy = true; message = null; });
     try {
-      await Supabase.instance.client.rpc(
+      await Supabase.instance.client.rpc<dynamic>(
         'claim_achievement',
         params: {'p_achievement_id': id},
       );

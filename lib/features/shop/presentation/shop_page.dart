@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -27,7 +28,7 @@ class _ShopPageState extends State<ShopPage> {
   @override
   void initState() {
     super.initState();
-    load();
+    unawaited(load());
   }
 
   Future<void> load() async {
@@ -92,12 +93,12 @@ class _ShopPageState extends State<ShopPage> {
       }
       if (item['category'] == 'companion') {
         final companionId = itemId.replaceAll('_companion', '');
-        await Supabase.instance.client.rpc(
+        await Supabase.instance.client.rpc<dynamic>(
           'equip_companion',
           params: <String, Object?>{'p_companion_id': companionId},
         );
       } else {
-        await Supabase.instance.client.rpc(
+        await Supabase.instance.client.rpc<dynamic>(
           'equip_cosmetic',
           params: <String, Object?>{'p_item_id': itemId},
         );
