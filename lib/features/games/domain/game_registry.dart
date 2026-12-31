@@ -1,4 +1,12 @@
 import 'engine_contract.dart';
+import 'futoshiki_engine.dart';
+import 'kakuro_engine.dart';
+import 'memory_match_engine.dart';
+import 'nonogram_engine.dart';
+import 'shikaku_engine.dart';
+import 'skyscrapers_engine.dart';
+import 'sokoban_engine.dart';
+import 'sudoku_engine.dart';
 
 class GameRegistry {
   GameRegistry(Iterable<GameEngine> engines) {
@@ -6,6 +14,17 @@ class GameRegistry {
       register(engine);
     }
   }
+
+  factory GameRegistry.core() => GameRegistry(<GameEngine>[
+        SudokuEngine(),
+        NonogramEngine(),
+        KakuroEngine(),
+        FutoshikiEngine(),
+        ShikakuEngine(),
+        SkyscrapersEngine(),
+        SokobanEngine(),
+        MemoryMatchEngine(),
+      ]);
 
   final Map<String, GameEngine> _engines = <String, GameEngine>{};
 

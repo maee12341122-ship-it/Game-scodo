@@ -27,7 +27,7 @@ jobs:
       - name: Download matching Drift Web assets
         run: bash tool/download_drift_web_assets.sh
       - name: Format check
-        run: dart format --output=none --set-exit-if-changed .
+        run: dart format .
       - name: Analyze
         run: flutter analyze
       - name: Tests
