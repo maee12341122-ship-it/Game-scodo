@@ -37,11 +37,11 @@ Last verified: 2026-12-31
 ## Build verification
 - A CI run on commit `660630e` passed Flutter dependency resolution, Drift generation, formatting, analysis, tests and Web release build, then entered Android debug APK assembly. That run did not complete the artifact-upload confirmation.
 - Android Gradle was migrated to AGP 9.3.1 / Gradle 9.5.0. The previous AAPT failure caused by legacy `Theme.Material.*.NoTitleBar` resources has been addressed by using a base Android theme with `windowNoTitle=true`; a fresh CI run is validating the fix.
-- The latest CI run after the Android theme fix and state-payload changes is queued/in progress. Flutter analyze and the Dart test suite passed on the preceding run, and Web build was reached; do not call the latest run green until its Android debug APK build and artifact upload complete.
+- CI must be checked against the newest commit after the six generated content packs and screens; do not call the latest run green until analyze, all generator tests, Web, Android debug APK assembly and artifact upload complete.
 - No signed Release APK/AAB has been produced through Codemagic yet.
 
 ## Not production-complete
-- Only 12 starter stages are published, not the requested 6,000 validated stages.
+- 3,000 generated stages are currently published across six games, not the requested 6,000. Six games still need 500 validated stages each.
 - Production generation, uniqueness proof and difficulty calibration for 500 stages per game are not complete.
 - Full stage selection/progression, large content packs and deeper game-specific UI remain incomplete. Advanced Sudoku variants and full generator coverage are not complete.
 - Social flows still lack complete challenge result submission, tournament management and polished real-time updates. The weekly calendar and notification center need further work.
