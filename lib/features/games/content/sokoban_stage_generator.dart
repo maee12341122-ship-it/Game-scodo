@@ -182,11 +182,9 @@ class SokobanStageGenerator {
     for (var row = 1; row < generated.stage.height - 1; row++) {
       for (var column = 1; column < generated.stage.width - 1; column++) {
         final cell = GridPoint(column, row);
-        if (horizontal ? row == crate.y : column == crate.x) {
-          if (!corridorCells.contains(cell)) return 0;
-        } else if (!generated.stage.walls.contains(cell)) {
-          return 0;
-        }
+        final shouldBeOpen = corridorCells.contains(cell);
+        final isWall = generated.stage.walls.contains(cell);
+        if (shouldBeOpen == isWall) return 0;
       }
     }
     return 1;
