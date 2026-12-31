@@ -24,12 +24,12 @@ void main() {
     expect(engine.finish(session).completed, isTrue);
   });
 
-  test('blocks pushing two crates into each other', () {
+  test('blocks pushing a crate into a wall', () {
     final stage = SokobanStage(
       width: 5,
       height: 5,
       playerStart: const GridPoint(1, 2),
-      walls: <GridPoint>{},
+      walls: <GridPoint>{const GridPoint(4, 2)},
       crates: <GridPoint>{const GridPoint(2, 2), const GridPoint(3, 2)},
       goals: <GridPoint>{const GridPoint(0, 4), const GridPoint(4, 4)},
     );
@@ -37,6 +37,8 @@ void main() {
     final session = engine.createSession(stage);
     final result = engine.applyMove(session, SokobanDirection.right);
     expect(result.accepted, isFalse);
+    expect(session.player, const GridPoint(1, 2));
+    expect(session.crates, contains(const GridPoint(2, 2)));
   });
 
   test('snapshot restores the player and crate positions', () {

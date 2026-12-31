@@ -1,5 +1,12 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/database/app_database.dart';
+import '../data/local_session_repository.dart';
 import '../domain/sudoku_engine.dart';
 
 class SudokuPracticePage extends StatefulWidget {
@@ -11,33 +18,109 @@ class SudokuPracticePage extends StatefulWidget {
 
 class _SudokuPracticePageState extends State<SudokuPracticePage> {
   late final SudokuEngine _engine;
-  late final SudokuSession _session;
+  late final AppDatabase _database;
+  late final LocalSessionRepository _localSessions;
+  late SudokuSession _session;
+  late String _sessionId;
   int? _selectedRow;
   int? _selectedColumn;
-  String _status = '';
+  String _status = 'يتم استعادة آخر جلسة محفوظة…';
+
+  static const String _stageId = 'sudoku.classic.4x4.demo';
+
+  SudokuPuzzle _createPuzzle() => SudokuPuzzle(
+        size: 4,
+        boxRows: 2,
+        boxColumns: 2,
+        givens: const <List<int>>[
+          <int>[1, 0, 0, 4],
+          <int>[0, 4, 1, 0],
+          <int>[2, 0, 4, 0],
+          <int>[0, 3, 0, 1],
+        ],
+        solution: const <List<int>>[
+          <int>[1, 2, 3, 4],
+          <int>[3, 4, 1, 2],
+          <int>[2, 1, 4, 3],
+          <int>[4, 3, 2, 1],
+        ],
+      );
 
   @override
   void initState() {
     super.initState();
     _engine = SudokuEngine();
-    final puzzle = SudokuPuzzle(
-      size: 4,
-      boxRows: 2,
-      boxColumns: 2,
-      givens: const <List<int>>[
-        <int>[1, 0, 0, 4],
-        <int>[0, 4, 1, 0],
-        <int>[2, 0, 4, 0],
-        <int>[0, 3, 0, 1],
-      ],
-      solution: const <List<int>>[
-        <int>[1, 2, 3, 4],
-        <int>[3, 4, 1, 2],
-        <int>[2, 1, 4, 3],
-        <int>[4, 3, 2, 1],
-      ],
+    _database = AppDatabase();
+    _localSessions = LocalSessionRepository(_database);
+    _sessionId = Uuid().v4();
+    _session = _engine.createSession(_createPuzzle());
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final saved = await _localSessions.latest(
+        gameId: _engine.gameId,
+        stageId: _stageId,
+      );
+      if (!mounted) return;
+      if (saved == null) {
+        setState(() => _status = 'ابدأ حل اللغز. يتم الحفظ محلياً بعد كل حركة.');
+        return;
+      }
+
+      final data = jsonDecode(saved.snapshotJson) as Map<String, dynamic>;
+      final board = (data['board'] as List<dynamic>)
+          .map(
+            (row) => (row as List<dynamic>)
+                .map((value) => value as int)
+                .toList(),
+          )
+          .toList();
+      final snapshot = SudokuSnapshot(
+        puzzle: _session.puzzle,
+        board: board,
+        moves: data['moves'] as int,
+        errors: data['errors'] as int,
+      );
+      final restored = _engine.restoreSession(snapshot);
+      setState(() {
+        _session = restored;
+        _sessionId = saved.sessionId;
+        _status = 'تمت استعادة الجلسة المحفوظة على هذا الجهاز.';
+      });
+    } catch (error, stackTrace) {
+      debugPrint('MIND ORBIT session restore failed: $error\n$stackTrace');
+      if (mounted) {
+        setState(() => _status = 'تعذر استعادة الجلسة السابقة؛ يمكنك المتابعة من جديد.');
+      }
+    }
+  }
+
+  Future<void> _persistSession() async {
+    final snapshot = _engine.saveSession(_session);
+    await _localSessions.save(
+      sessionId: _sessionId,
+      gameId: _engine.gameId,
+      stageId: _stageId,
+      state: _engine.validate(_session).isComplete ? 'completed' : 'in_progress',
+      snapshot: <String, Object?>{
+        'board': snapshot.board,
+        'moves': snapshot.moves,
+        'errors': snapshot.errors,
+      },
     );
-    _session = _engine.createSession(puzzle);
+  }
+
+  void _persistQuietly() {
+    unawaited(
+      _persistSession().catchError((Object error, StackTrace stackTrace) {
+        debugPrint('MIND ORBIT session save failed: $error\n$stackTrace');
+        if (mounted) {
+          setState(() => _status = 'تعذر حفظ الحركة محلياً. أعد المحاولة.');
+        }
+      }),
+    );
   }
 
   void _enter(int value) {
@@ -50,13 +133,30 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
     final outcome = _engine.applyMove(_session, SudokuMove(row, column, value));
     setState(() {
       _status = outcome.accepted
-          ? 'تم تسجيل الحركة'
+          ? 'تم تسجيل الحركة وحفظها محلياً'
           : outcome.message == 'fixed_cell'
               ? 'هذه خلية ثابتة'
               : 'الحركة تخالف قواعد السودوكو';
       final result = _engine.validate(_session);
       if (result.isComplete) _status = 'أحسنت! أكملت اللغز.';
     });
+    _persistQuietly();
+  }
+
+  void _restart() {
+    setState(() {
+      _session = _engine.createSession(_session.puzzle);
+      _selectedRow = null;
+      _selectedColumn = null;
+      _status = 'أعيدت المرحلة';
+    });
+    _persistQuietly();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_database.close());
+    super.dispose();
   }
 
   @override
@@ -74,25 +174,13 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
                   : result.isValid
                       ? 'ما زالت هناك خلايا'
                       : 'هناك تعارض في اللوحة');
+              _persistQuietly();
             },
             icon: const Icon(Icons.check_circle_outline),
           ),
           IconButton(
             tooltip: 'إعادة',
-            onPressed: () {
-              setState(() {
-                for (var row = 0; row < 4; row++) {
-                  for (var column = 0; column < 4; column++) {
-                    if (_session.puzzle.givens[row][column] == 0) {
-                      _session.board[row][column] = 0;
-                    }
-                  }
-                }
-                _session.moves = 0;
-                _session.errors = 0;
-                _status = 'أعيدت المرحلة';
-              });
-            },
+            onPressed: _restart,
             icon: const Icon(Icons.restart_alt),
           ),
         ],
@@ -129,14 +217,17 @@ class _SudokuPracticePageState extends State<SudokuPracticePage> {
                         final row = index ~/ 4;
                         final column = index % 4;
                         final fixed = _session.puzzle.givens[row][column] != 0;
-                        final selected = _selectedRow == row && _selectedColumn == column;
+                        final selected =
+                            _selectedRow == row && _selectedColumn == column;
                         final thickRight = column == 1;
                         final thickBottom = row == 1;
                         return InkWell(
-                          onTap: fixed ? null : () => setState(() {
-                            _selectedRow = row;
-                            _selectedColumn = column;
-                          }),
+                          onTap: fixed
+                              ? null
+                              : () => setState(() {
+                                    _selectedRow = row;
+                                    _selectedColumn = column;
+                                  }),
                           child: Container(
                             decoration: BoxDecoration(
                               color: selected
