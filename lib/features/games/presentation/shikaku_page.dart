@@ -85,7 +85,6 @@ class _ShikakuPageState extends State<ShikakuPage> with WidgetsBindingObserver {
 
   void finishDrag(Size size) {
     if (dragStart == null || dragEnd == null || restoring) return;
-    const cellW = 1.0;
     final start = dragStart!;
     final end = dragEnd!;
     final startCol = (start.dx / (size.width / puzzle.width)).floor().clamp(0, puzzle.width - 1);

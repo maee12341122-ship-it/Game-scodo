@@ -13,6 +13,8 @@ import 'features/games/presentation/futoshiki_page.dart';
 import 'features/games/presentation/kakuro_page.dart';
 import 'features/games/presentation/shikaku_page.dart';
 import 'features/games/presentation/battleships_page.dart';
+import 'features/games/presentation/skyscrapers_page.dart';
+import 'features/games/presentation/rush_hour_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,6 +59,14 @@ final GoRouter _router = GoRouter(
         GoRoute(
           path: 'games/battleships',
           builder: (context, state) => const BattleshipsPage(),
+        ),
+        GoRoute(
+          path: 'games/skyscrapers',
+          builder: (context, state) => const SkyscrapersPage(),
+        ),
+        GoRoute(
+          path: 'games/rush_hour',
+          builder: (context, state) => const RushHourPage(),
         ),
       ],
     ),
