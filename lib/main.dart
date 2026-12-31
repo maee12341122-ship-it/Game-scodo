@@ -10,6 +10,7 @@ import 'features/shop/presentation/shop_page.dart';
 import 'features/social/presentation/social_page.dart';
 import 'features/notifications/presentation/notifications_page.dart';
 import 'features/games/presentation/game_library_page.dart';
+import 'features/games/presentation/stage_map_page.dart';
 import 'features/games/presentation/memory_match_page.dart';
 import 'features/games/presentation/nonogram_page.dart';
 import 'features/games/presentation/sudoku_practice_page.dart';
@@ -120,6 +121,12 @@ final GoRouter _router = GoRouter(
           ),
         ),
       ],
+    ),
+    GoRoute(
+      path: '/stages/:gameId',
+      builder: (context, state) => StageMapPage(
+        gameId: state.pathParameters['gameId'] ?? '',
+      ),
     ),
     GoRoute(
       path: '/account',

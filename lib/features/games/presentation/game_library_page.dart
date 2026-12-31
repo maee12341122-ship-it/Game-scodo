@@ -81,7 +81,7 @@ class GameLibraryPage extends StatelessWidget {
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: game.ready
-                                ? () => context.go('/games/${game.id}')
+                                ? () => context.go('/stages/${game.id}')
                                 : null,
                             child: Padding(
                               padding: const EdgeInsets.all(14),
