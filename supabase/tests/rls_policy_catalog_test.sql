@@ -1,4 +1,4 @@
--- Structural checks for the MIND ORBIT schema. Execute after applying migrations.
+-- Structural RLS/security assertions for MIND ORBIT. Run after migrations 001–010.
 do $$
 declare
   v_expected text[] := array[
@@ -11,9 +11,13 @@ declare
     'shop_catalog','player_inventory','purchase_history','friend_requests',
     'friendships','blocked_users','friend_challenges','challenge_participants',
     'challenge_results','daily_challenges','daily_challenge_entries',
-    'in_app_notifications','sync_receipts','player_statistics'
+    'in_app_notifications','sync_receipts','player_statistics',
+    'weekly_challenges','player_devices','account_links',
+    'notification_preferences','user_reports','challenge_events',
+    'achievement_reward_claims','badge_catalog','user_badges'
   ];
   v_name text;
+  v_public_definers integer;
 begin
   foreach v_name in array v_expected loop
     if to_regclass('public.' || v_name) is null then
@@ -28,26 +32,69 @@ begin
     end if;
   end loop;
 
-  if to_regclass('private.stage_answer_keys') is null then
-    raise exception 'Private answer key table is missing';
+  if to_regclass('private.stage_answer_keys') is null
+     or to_regclass('private.challenge_validation_data') is null then
+    raise exception 'Private answer/validation tables are missing';
+  end if;
+  if not (
+    select relrowsecurity from pg_class
+    where oid = to_regclass('private.stage_answer_keys')
+  ) or not (
+    select relrowsecurity from pg_class
+    where oid = to_regclass('private.challenge_validation_data')
+  ) then
+    raise exception 'Private validation tables must have RLS enabled';
   end if;
   if has_table_privilege('anon', 'private.stage_answer_keys', 'SELECT')
-     or has_table_privilege('authenticated', 'private.stage_answer_keys', 'SELECT') then
-    raise exception 'Private answer key table is readable by API roles';
+     or has_table_privilege('authenticated', 'private.stage_answer_keys', 'SELECT')
+     or has_table_privilege('anon', 'private.challenge_validation_data', 'SELECT')
+     or has_table_privilege('authenticated', 'private.challenge_validation_data', 'SELECT') then
+    raise exception 'Private solution tables are readable by API roles';
   end if;
 
-  if has_function_privilege('anon', 'public.purchase_cosmetic(text,uuid)', 'EXECUTE') then
-    raise exception 'Anonymous role can execute purchase_cosmetic';
+  if has_function_privilege('anon', 'public.purchase_cosmetic(text,uuid)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.complete_verified_stage(text,jsonb,uuid,uuid,integer,integer,integer,integer)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.ensure_player_challenges()', 'EXECUTE') then
+    raise exception 'Anonymous role can execute an authenticated RPC';
   end if;
-  if not has_function_privilege('authenticated', 'public.purchase_cosmetic(text,uuid)', 'EXECUTE') then
-    raise exception 'Authenticated role cannot execute purchase_cosmetic';
+  if not has_function_privilege('authenticated', 'public.purchase_cosmetic(text,uuid)', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.complete_verified_stage(text,jsonb,uuid,uuid,integer,integer,integer,integer)', 'EXECUTE')
+     or not has_function_privilege('authenticated', 'public.ensure_player_challenges()', 'EXECUTE') then
+    raise exception 'Authenticated role is missing an expected public RPC grant';
   end if;
 
-  if has_column_privilege('authenticated', 'public.profiles', 'experience', 'UPDATE') then
-    raise exception 'Authenticated role can directly update profile XP';
+  if has_column_privilege('authenticated', 'public.profiles', 'experience', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.profiles', 'player_level', 'UPDATE') then
+    raise exception 'Authenticated role can directly update XP or level';
   end if;
-  if has_table_privilege('authenticated', 'public.player_wallets', 'UPDATE') then
-    raise exception 'Authenticated role can directly update wallet balance';
+  if has_table_privilege('authenticated', 'public.player_wallets', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.wallet_ledger', 'INSERT')
+     or has_table_privilege('authenticated', 'public.player_inventory', 'INSERT') then
+    raise exception 'Authenticated role can directly mutate wallet or inventory';
+  end if;
+
+  select count(*) into v_public_definers
+  from pg_proc p
+  join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname='public'
+    and p.prokind='f'
+    and p.prosecdef;
+  if v_public_definers <> 0 then
+    raise exception 'Found % SECURITY DEFINER functions exposed in public', v_public_definers;
+  end if;
+
+  if not exists (
+    select 1 from public.game_stage_catalog
+    where stage_id='sudoku.classic.4x4.demo'
+      and validation_status='published'
+  ) then
+    raise exception 'The published Sudoku sample stage is missing';
+  end if;
+  if not exists (
+    select 1 from private.stage_answer_keys
+    where stage_id='sudoku.classic.4x4.demo' and content_version=1
+  ) then
+    raise exception 'The Sudoku sample answer key is missing';
   end if;
 end
 $$;
