@@ -8,7 +8,7 @@ class LocalGuestRepository {
 
   final AppDatabase _database;
 
-  Future<LocalGuestProfileData> getOrCreate({
+  Future<LocalGuestProfile> getOrCreate({
     String displayName = 'ضيف',
   }) async {
     final query = _database.select(_database.localGuestProfiles)..limit(1);
