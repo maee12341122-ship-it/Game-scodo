@@ -29,6 +29,7 @@ class QuizQuestion {
     required this.correctIndex,
     required this.explanation,
     required this.sourceLabel,
+    this.difficulty = 1,
   });
 
   final String id;
@@ -38,6 +39,7 @@ class QuizQuestion {
   final int correctIndex;
   final String explanation;
   final String sourceLabel;
+  final int difficulty;
 
   bool get hasValidAnswer =>
       options.length >= 2 && correctIndex >= 0 && correctIndex < options.length;
@@ -49,12 +51,15 @@ class QuizRunConfig {
     this.questionCount = 5,
     this.dailyChallenge = false,
     this.tournamentId,
+    this.difficulty,
   });
 
   final String categoryId;
   final int questionCount;
   final bool dailyChallenge;
   final String? tournamentId;
+  /// Local training difficulty from 1 (warm-up) to 5 (expert); null mixes levels.
+  final int? difficulty;
 }
 
 class QuizAnswerRecord {
