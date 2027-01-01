@@ -39,7 +39,7 @@ class QuizHomePage extends StatelessWidget {
                       crossAxisCount: columns,
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      childAspectRatio: width >= 760 ? 1.55 : 1.46,
+                      childAspectRatio: width >= 760 ? 1.25 : 1.35,
                     ),
                     itemBuilder: (context, index) {
                       final category = QuizQuestionBank.categories[index];

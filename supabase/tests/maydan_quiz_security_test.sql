@@ -90,6 +90,15 @@ begin
     raise exception 'An API role can directly call an internal privileged quiz function';
   end if;
 
+  if has_column_privilege('authenticated','public.quiz_player_profiles','user_id','UPDATE')
+     or has_column_privilege('authenticated','public.quiz_player_profiles','updated_at','UPDATE') then
+    raise exception 'Authenticated users can mutate protected profile identifiers or timestamps';
+  end if;
+  if not has_column_privilege('authenticated','public.quiz_player_profiles','display_name','UPDATE')
+     or not has_column_privilege('authenticated','public.quiz_player_profiles','username','UPDATE') then
+    raise exception 'Authenticated users are missing allowed self-profile update columns';
+  end if;
+
   if has_table_privilege('authenticated','public.quiz_player_stats','UPDATE')
      or has_table_privilege('authenticated','public.quiz_sessions','INSERT')
      or has_table_privilege('authenticated','public.quiz_answers','INSERT')
