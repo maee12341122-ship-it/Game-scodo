@@ -37,11 +37,17 @@ Future<void> main() async {
         publishableKey: AppConfig.supabasePublishableKey,
       );
       maydanCloudReady = true;
-      Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-        if (state.event == AuthChangeEvent.passwordRecovery) {
-          _router.go('/account/recovery');
-        }
-      });
+      Supabase.instance.client.auth.onAuthStateChange.listen(
+        (state) {
+          if (state.event == AuthChangeEvent.passwordRecovery) {
+            _router.go('/account/recovery');
+          }
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('Maydan auth stream error: $error');
+          debugPrintStack(stackTrace: stackTrace);
+        },
+      );
     } catch (error, stackTrace) {
       debugPrint('Maydan cloud startup deferred: $error');
       debugPrintStack(stackTrace: stackTrace);
