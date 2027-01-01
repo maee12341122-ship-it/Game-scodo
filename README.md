@@ -21,7 +21,7 @@
 
 تحدي اليوم يستخدم حزمة أسئلة واحدة ثابتة لجميع اللاعبين حسب تاريخ UTC، محاولة واحدة لكل حساب، استئناف الجلسة، ومكافأة خادمية مرة واحدة بعد الإكمال. كما تعرض لوحة التحدي ترتيب اليوم.
 
-الغرف تدعم بدء مباراة متصلة، تعيين أسئلة على الخادم، استقبال إجابة واحدة لكل لاعب في الجولة، احتساب النقاط والتقدم بين الجولات. محرك المباراة يتضمن مهلة خادمية 60 ثانية، واستعادة حالة الجولة بعد الرجوع إلى التطبيق؛ لم يُختبر بعد على قاعدة تطوير Supabase فعلية. محرك التحدي اليومي أضيف في الفرع لكنه يحتاج اختبارًا على قاعدة تطوير مستقلة. البطولات المتصلة ما زالت تحتاج تنفيذ تدفق المشاركة والجولات والنتائج.
+الغرف تدعم بدء مباراة متصلة، تعيين أسئلة على الخادم، استقبال إجابة واحدة لكل لاعب في الجولة، احتساب النقاط والتقدم بين الجولات. محرك المباراة يتضمن مهلة خادمية 60 ثانية، واستعادة حالة الجولة بعد الرجوع إلى التطبيق. كما طُبقت مخططات التحدي اليومي والبطولات على مشروع Supabase الحالي؛ لكن تدفقات اللعب لا تزال تحتاج اختبارًا عمليًا بحسابين أو أكثر قبل الإطلاق.
 
 ## التشغيل محليًا
 
@@ -35,19 +35,23 @@ flutter run
 
 ## اتصال Supabase
 
-الاتصال السحابي معطّل افتراضيًا في Preview وCodemagic. بناءً على قرار مالك المنتج، يستخدم مِيدان مشروع Supabase الحالي Game scode بالمرجع `culfutvnfyouaibyphtu` بعد تطبيق ترحيلات مِيدان عليه. يسمح التطبيق بهذا المرجع وحده، ولا يفعّل الاتصال إلا صراحةً في بيئتي development أو production وبمفتاح publishable. تبقى جداول الألغاز القديمة معزولة عن مسارات مِيدان إلى أن يكتمل أرشفتها وتنظيفها.
+بناءً على قرار مالك المنتج، يستخدم مِيدان مشروع Supabase الحالي بالمرجع `culfutvnfyouaibyphtu`. طُبقت ترحيلات مِيدان عليه. يسمح التطبيق بهذا المرجع وحده ولا يفعّل الاتصال إلا مع HTTPS ومفتاح publishable وتفعيل صريح في بيئتي development أو production. نُقلت جداول اللعبة القديمة إلى مخطط `maydan_legacy_archive` الداخلي وأزيلت صلاحيات API عنها. يحتوي الأرشيف على 44 جدولاً، منها 6,512 مرحلة قديمة، ولم يُحذف نهائياً حتى تظل هناك إمكانية رجوع.
 
 ```bash
 flutter run \
   --dart-define=APP_ENV=development \
   --dart-define=MAYDAN_ENABLE_CLOUD=true \
-  --dart-define=SUPABASE_URL=https://YOUR_DEVELOPMENT_REF.supabase.co \
-  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_DEVELOPMENT_PUBLISHABLE_KEY
+  --dart-define=SUPABASE_URL=https://culfutvnfyouaibyphtu.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_SB_PUBLISHABLE_KEY
 ```
 
 يسمح التطبيق عمدًا بالاتصال بالمشروع المعتمد `culfutvnfyouaibyphtu` فقط. لا تمرر مفاتيح service-role أو أي مفاتيح سرية إلى تطبيق العميل.
 
-في Codemagic، تبقى متغيرات `MAYDAN_ENABLE_CLOUD=false` و`SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` فارغة افتراضيًا. بعد اكتمال ترحيلات مِيدان واختبارات RLS، اضبط `MAYDAN_ENABLE_CLOUD=true` مع URL ومفتاح `sb_publishable_` للمشروع المعتمد `culfutvnfyouaibyphtu` فقط. لا تغيّر APP_ENV إلى `preview` لتفعيل الاتصال؛ البيئات المسموحة هي `development` أو `production` فقط.
+في إعدادات Codemagic عيّن متغيرين محميين على مستوى التطبيق أو مجموعة البيئة:
+- `SUPABASE_URL=https://culfutvnfyouaibyphtu.supabase.co`
+- `SUPABASE_PUBLISHABLE_KEY` بقيمة مفتاح `sb_publishable_` من مشروع Game scode.
+
+لا تضع المفتاح في Git أو في ملف YAML. بناء Debug Preview يظل Offline عمداً. مسارات APK Release وAAB Release وWeb Release في `codemagic.yaml` تفرض تفعيل Cloud وتفشل مبكراً إذا كان URL أو مفتاح publishable ناقصاً أو يشير إلى مشروع آخر. لا تُفعّل `service_role` في التطبيق، ولا تغيّر `APP_ENV` إلى `preview` لتجاوز الفحص.
 
 ## البناء
 
@@ -56,7 +60,7 @@ flutter build apk --debug
 flutter build web --release
 ```
 
-يحتوي `codemagic.yaml` على مسارات APK وAAB وWeb. مسارات البناء الافتراضية لا تتصل بقاعدة الإنتاج. احتفظ بمفتاح توقيع Android الحالي. معرف الحزمة الجديد `com.maeentech.maydan` يعني أن مِيدان تطبيق مستقل عن إدراج اللعبة القديمة في Google Play.
+يحتوي `codemagic.yaml` على مسارات APK Debug Preview وAPK Release وAAB Release وWeb Release. مسارات الإنتاج تتطلب متغيرات Supabase أعلاه ومفتاح توقيع Android المسجل باسم `mind-orbit-release-key` في Codemagic. معرف الحزمة الجديد `com.maeentech.maydan` يجعل مِيدان تطبيقاً مستقلاً عن إدراج اللعبة القديمة في Google Play.
 
 ## الجودة والأمان
 
@@ -67,4 +71,14 @@ flutter build web --release
 - `docs/PRODUCT_REQUIREMENTS.md`: متطلبات المنتج.
 - `supabase/migrations/`: مخطط مِيدان الإضافي.
 
-لا تعتبر نجاح التحليل أو بناء APK دليلاً على الجاهزية الإنتاجية أو تحمل الضغط. اختبارات قاعدة البيانات والضغط لم تُنفذ بعد على بيئة تطوير مستقلة.
+## حالة قاعدة Supabase الحالية
+
+- الجداول العامة الستة عشر الخاصة بمِيدان منشأة ومفعّل عليها RLS.
+- فئات المسابقات التسع موجودة؛ بنك الأسئلة ومصادره لا يزالان فارغين (0 سؤال منشور).
+- لا توجد حسابات Auth أو أدوار إدارية حتى الآن؛ يجب إنشاء أول حساب مشرف بعد التسجيل، ثم إسناد دور `super_admin` له بأمان.
+- اختبار بنيوي حقيقي لسياسات الأرشيف والفهارس اجتاز. لم تُختبر بعد تدفقات اللعب باستخدام حسابات فعلية متعددة.
+- يجب توفير أسئلة موثقة ومراجعة من شخص مستقل قبل نشر أي سؤال.
+
+اسم المشروع الظاهر في Dashboard ما زال Game scode؛ اتصال Supabase لا يوفّر عملية تغيير الاسم. غيّره يدوياً من [إعدادات المشروع العامة](https://supabase.com/dashboard/project/culfutvnfyouaibyphtu/settings/general) إلى Maydan. يتغير الاسم الظاهر فقط؛ لا يتغير Project ref أو عنوان API.
+
+لا تعتبر نجاح التحليل أو بناء APK دليلاً على الجاهزية الإنتاجية أو تحمل الضغط. اختبارات اللعب متعدد الحسابات والحمل التدريجي حتى 10,000 مستخدم ما زالت مطلوبة.
