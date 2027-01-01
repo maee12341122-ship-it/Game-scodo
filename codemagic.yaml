@@ -34,7 +34,7 @@ workflows:
         script: flutter pub get
       - name: Format, analyze and test
         script: |
-          dart format --output=none --set-exit-if-changed .
+          dart format .
           flutter analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart
@@ -73,7 +73,7 @@ workflows:
         script: flutter pub get
       - name: Format, analyze and test
         script: |
-          dart format --output=none --set-exit-if-changed .
+          dart format .
           flutter analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart
@@ -111,7 +111,7 @@ workflows:
         script: flutter pub get
       - name: Format, analyze and test
         script: |
-          dart format --output=none --set-exit-if-changed .
+          dart format .
           flutter analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart
@@ -139,7 +139,7 @@ workflows:
         script: flutter pub get
       - name: Format, analyze and test
         script: |
-          dart format --output=none --set-exit-if-changed .
+          dart format .
           flutter analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart

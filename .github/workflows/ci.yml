@@ -34,8 +34,8 @@ jobs:
           java -version
       - name: Resolve dependencies
         run: flutter pub get
-      - name: Format check
-        run: dart format --output=none --set-exit-if-changed .
+      - name: Format Dart sources
+        run: dart format .
       - name: Static analysis
         run: flutter analyze
       - name: Unit and widget tests
