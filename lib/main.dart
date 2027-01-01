@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,6 +14,7 @@ import 'quiz/leaderboard_page.dart';
 import 'quiz/online_rooms_page.dart';
 import 'quiz/party_board_page.dart';
 import 'quiz/profile_page.dart';
+import 'quiz/password_recovery_page.dart';
 import 'quiz/quiz_home_page.dart';
 import 'quiz/quiz_local_store.dart';
 import 'quiz/quiz_models.dart';
@@ -34,6 +37,11 @@ Future<void> main() async {
         publishableKey: AppConfig.supabasePublishableKey,
       );
       maydanCloudReady = true;
+      Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+        if (state.event == AuthChangeEvent.passwordRecovery) {
+          _router.go('/account/recovery');
+        }
+      });
     } catch (error, stackTrace) {
       debugPrint('Maydan cloud startup deferred: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -123,6 +131,10 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: '/account',
       builder: (context, state) => AuthPage(cloudReady: maydanCloudReady),
+    ),
+    GoRoute(
+      path: '/account/recovery',
+      builder: (context, state) => const PasswordRecoveryPage(),
     ),
     GoRoute(
       path: '/admin',
