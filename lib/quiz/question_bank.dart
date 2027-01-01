@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'quiz_models.dart';
 import 'question_bank_expansion.dart';
+import 'question_bank_further.dart';
 
 abstract final class QuizQuestionBank {
   static const categories = <QuizCategory>[
@@ -14,7 +15,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.sports_soccer_rounded,
       color: Color(0xFFFF7559),
       darkColor: Color(0xFF7A3328),
-      questionCount: 15,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'culture',
@@ -23,7 +24,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.auto_stories_rounded,
       color: Color(0xFF6178E8),
       darkColor: Color(0xFF2E3A83),
-      questionCount: 15,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'history',
@@ -32,7 +33,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.account_balance_rounded,
       color: Color(0xFFB7834F),
       darkColor: Color(0xFF634328),
-      questionCount: 15,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'geography',
@@ -41,7 +42,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.public_rounded,
       color: Color(0xFF35BFA5),
       darkColor: Color(0xFF155B50),
-      questionCount: 15,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'science',
@@ -50,7 +51,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.science_rounded,
       color: Color(0xFF9475D5),
       darkColor: Color(0xFF4E3C7B),
-      questionCount: 15,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'technology',
@@ -59,7 +60,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.memory_rounded,
       color: Color(0xFF438DAB),
       darkColor: Color(0xFF1E5267),
-      questionCount: 15,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'arab_world',
@@ -68,7 +69,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.flag_rounded,
       color: Color(0xFFD9799C),
       darkColor: Color(0xFF753E52),
-      questionCount: 15,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'islamic',
@@ -77,7 +78,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.mosque_rounded,
       color: Color(0xFF6C9A65),
       darkColor: Color(0xFF355A32),
-      questionCount: 15,
+      questionCount: 20,
     ),
   ];
 
@@ -131,6 +132,7 @@ abstract final class QuizQuestionBank {
     const QuizQuestion(id: 'is-004', categoryId: 'islamic', prompt: 'كم عدد الصلوات المفروضة في اليوم والليلة؟', options: ['ثلاث', 'أربع', 'خمس', 'ست'], correctIndex: 2, explanation: 'الصلوات المفروضة خمس صلوات في اليوم والليلة.', sourceLabel: 'صحيح مسلم — كتاب الإيمان'),
     const QuizQuestion(id: 'is-005', categoryId: 'islamic', prompt: 'ما الشهر الذي يصوم فيه المسلمون شهر رمضان؟', options: ['الشهر السابع', 'الشهر الثامن', 'الشهر التاسع', 'الشهر العاشر'], correctIndex: 2, explanation: 'رمضان هو الشهر التاسع في التقويم الهجري.', sourceLabel: 'التقويم الهجري'),
     ...ExpandedQuizQuestionBank.questions,
+    ...FurtherQuizQuestionBank.questions,
   ];
 
   static const dailyCategory = QuizCategory(
