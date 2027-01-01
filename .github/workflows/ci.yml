@@ -70,13 +70,26 @@ jobs:
         run: supabase db start
       - name: Apply the clean Maydan migration history
         run: supabase db reset --local --no-seed
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
       - name: Run Maydan SQL regression tests
         shell: bash
         run: |
           set -euo pipefail
+          supabase status -o env > "${RUNNER_TEMP}/supabase-local.env"
+          set -a
+          source "${RUNNER_TEMP}/supabase-local.env"
+          set +a
+          test -n "${DB_URL:-}"
+          case "${DB_URL}" in
+            postgresql://postgres:*@127.0.0.1:*) ;;
+            *) echo "Refusing to run SQL tests outside the local Supabase database."; exit 1 ;;
+          esac
           for test_file in supabase/tests/maydan_*_test.sql; do
             echo "Running ${test_file}"
-            supabase db query --file "${test_file}" --output json
+            psql "${DB_URL}" --no-psqlrc --set ON_ERROR_STOP=1 --file "${test_file}"
           done
       - name: Stop local Supabase database
         if: always()
