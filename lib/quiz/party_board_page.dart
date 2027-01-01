@@ -218,13 +218,13 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
   }
 
   Future<void> _renameTeam(int index) async {
-    final controller = TextEditingController(text: _teamNames[index]);
+    var enteredName = _teamNames[index];
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('اسم ' + (index == 0 ? 'الفريق الأول' : 'الفريق الثاني')),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
+          initialValue: enteredName,
           autofocus: true,
           maxLength: 24,
           textCapitalization: TextCapitalization.words,
@@ -232,15 +232,23 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
             hintText: 'اكتب اسمًا يميز فريقك',
             prefixIcon: Icon(Icons.groups_rounded),
           ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+          onChanged: (value) => enteredName = value,
+          onFieldSubmitted: (value) =>
+              Navigator.pop(dialogContext, value.trim()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('حفظ الاسم')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, enteredName.trim()),
+            child: const Text('حفظ الاسم'),
+          ),
         ],
       ),
     );
-    controller.dispose();
     final normalized = name?.trim();
     if (normalized == null || normalized.isEmpty || !mounted) return;
     setState(() => _teamNames[index] = normalized);
