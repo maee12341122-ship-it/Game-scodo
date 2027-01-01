@@ -18,10 +18,19 @@ void main() {
 
     expect(find.text('مِيدان'), findsOneWidget);
     expect(find.text('160'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('اختر ميدانك'), 260);
+    final homeScroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('اختر ميدانك'),
+      260,
+      scrollable: homeScroll,
+    );
     await tester.pumpAndSettle();
     expect(find.text('اختر ميدانك'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('رياضة'), 240);
+    await tester.scrollUntilVisible(
+      find.text('رياضة'),
+      240,
+      scrollable: homeScroll,
+    );
     await tester.pumpAndSettle();
     expect(find.text('رياضة'), findsOneWidget);
     expect(find.text('ثقافة عامة'), findsOneWidget);
