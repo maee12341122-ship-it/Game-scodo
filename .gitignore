@@ -19,3 +19,6 @@ ios/Flutter/flutter_export_environment.sh
 # Local Android signing secrets
 android/key.properties
 key.properties
+
+# Local synthetic load-test credentials
+supabase/load-tests/test-accounts.local.json
