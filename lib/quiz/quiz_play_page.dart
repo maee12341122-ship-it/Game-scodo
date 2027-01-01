@@ -68,7 +68,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   }
 
   void _loadLocalSession() {
-    final pool = QuizQuestionBank.byCategory(widget.config.categoryId).toList()
+    final pool = QuizQuestionBank.forTraining(
+      widget.config.categoryId,
+      difficultyMode: widget.config.trainingDifficulty,
+    ).toList()
       ..shuffle(Random());
     final count = widget.config.questionCount.clamp(1, pool.length).toInt();
     _questions = pool.take(count).toList(growable: false);
