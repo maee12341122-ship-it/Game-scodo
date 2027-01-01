@@ -15,6 +15,7 @@ class QuizLocalStore {
 
   static const _statsKey = 'maydan.player.stats.v1';
   static const _historyKey = 'maydan.player.history.v1';
+  static const _draftPrefix = 'maydan.player.draft.v1.';
 
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final completer = Completer<T>();
@@ -98,6 +99,36 @@ class QuizLocalStore {
     }
     return results;
   }
+
+  String _draftKey(String categoryId) => _draftPrefix + categoryId;
+
+  Future<void> saveDraftSession(
+    String categoryId,
+    Map<String, Object?> draft,
+  ) =>
+      _serialize(() async {
+        await _preferences.setString(_draftKey(categoryId), jsonEncode(draft));
+      });
+
+  Future<Map<String, Object?>?> loadDraftSession(String categoryId) async {
+    final raw = _preferences.getString(_draftKey(categoryId));
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, Object?>) return decoded;
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(key.toString(), value));
+      }
+    } on FormatException {
+      await clearDraftSession(categoryId);
+    }
+    return null;
+  }
+
+  Future<void> clearDraftSession(String categoryId) =>
+      _serialize(() async {
+        await _preferences.remove(_draftKey(categoryId));
+      });
 
   Future<void> _save(PlayerStats stats) async {
     await _preferences.setString(_statsKey, jsonEncode(stats.toJson()));
