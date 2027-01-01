@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/maydan_theme.dart';
 import 'quiz_local_store.dart';
+import 'question_bank.dart';
 import 'quiz_models.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -17,6 +18,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   late Future<PlayerStats> _statsFuture;
+  late Future<List<Map<String, dynamic>>> _historyFuture;
   StreamSubscription<AuthState>? _authSubscription;
 
   bool get _signedIn =>
@@ -26,10 +28,14 @@ class _ProfilePageState extends State<ProfilePage> {
   void initState() {
     super.initState();
     _statsFuture = _loadStats();
+    _historyFuture = _loadHistory();
     if (widget.cloudReady) {
       _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
         (_) {
-          if (mounted) unawaited(_refreshStats());
+          if (mounted) {
+            unawaited(_refreshStats());
+            unawaited(_refreshHistory());
+          }
         },
       );
     }
@@ -77,15 +83,179 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Future<List<Map<String, dynamic>>> _loadHistory() async {
+    final user = _signedIn ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      final local = await appLocalStore.loadRecentResults();
+      return local
+          .map((entry) => Map<String, dynamic>.from(entry))
+          .toList(growable: false);
+    }
+
+    final rows = await Supabase.instance.client
+        .from('quiz_sessions')
+        .select('session_id,category_id,mode,score,correct_count,question_count,completed_at')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .order('completed_at', ascending: false)
+        .limit(10);
+    return rows
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
   Future<void> _refreshStats() async {
     setState(() => _statsFuture = _loadStats());
+  }
+
+  Future<void> _refreshHistory() async {
+    setState(() => _historyFuture = _loadHistory());
+  }
+
+  String _historyDate(Map<String, dynamic> entry) {
+    final raw = entry['completed_at'] ?? entry['completedAt'];
+    final parsed = DateTime.tryParse(raw?.toString() ?? '');
+    if (parsed == null) return 'التاريخ غير متاح';
+    final date = parsed.toLocal();
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+    return '${twoDigits(date.day)}/${twoDigits(date.month)}/${date.year}';
+  }
+
+  Widget _recentHistorySection() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _historyFuture,
+      builder: (context, snapshot) {
+        final entries = snapshot.data ?? const <Map<String, dynamic>>[];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'آخر الجولات',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'تحديث السجل',
+                  onPressed: _refreshHistory,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (snapshot.hasError)
+              const _HistoryMessage(
+                icon: Icons.cloud_off_rounded,
+                message: 'تعذر تحميل سجل الجولات الآن.',
+              )
+            else if (entries.isEmpty)
+              const _HistoryMessage(
+                icon: Icons.history_rounded,
+                message: 'لم تكمل أي جولة بعد. أول نتيجة ستظهر هنا.',
+              )
+            else
+              ...entries.take(10).map((entry) {
+                final categoryId = (entry['category_id'] ??
+                        entry['categoryId'] ??
+                        'culture')
+                    .toString();
+                final mode = entry['mode']?.toString();
+                final title = mode == 'daily'
+                    ? 'تحدي اليوم'
+                    : mode == 'tournament'
+                        ? 'بطولة مِيدان'
+                        : QuizQuestionBank.categoryById(categoryId).title;
+                final score = (entry['score'] as num?)?.toInt() ?? 0;
+                final correct = (entry['correct_count'] ??
+                        entry['correct'] as num? ??
+                        0) as num;
+                final total = (entry['question_count'] ??
+                        entry['total'] as num? ??
+                        0) as num;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: MaydanColors.line),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 39,
+                        height: 39,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: MaydanColors.blue.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: const Icon(
+                          Icons.quiz_rounded,
+                          color: MaydanColors.blue,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                color: MaydanColors.ink,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _historyDate(entry) +
+                                  ' · ${correct.toInt()}/${total.toInt()} صحيحة',
+                              style: const TextStyle(
+                                color: MaydanColors.muted,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        score.toString(),
+                        style: const TextStyle(
+                          color: MaydanColors.ink,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _signOut() async {
     try {
       await Supabase.instance.client.auth.signOut();
       if (!mounted) return;
-      setState(() => _statsFuture = appLocalStore.loadStats());
+      setState(() {
+        _statsFuture = appLocalStore.loadStats();
+        _historyFuture = _loadHistory();
+      });
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -214,6 +384,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   ],
                 ),
                 const SizedBox(height: 22),
+                _recentHistorySection(),
+                const SizedBox(height: 16),
                 Text('حسابك ومزامنتك', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 9),
                 Container(
@@ -337,7 +509,41 @@ class _ProfilePageState extends State<ProfilePage> {
       await appLocalStore.saveDisplayName(name);
     }
     if (!mounted) return;
-    setState(() => _statsFuture = _loadStats());
+    setState(() {
+      _statsFuture = _loadStats();
+      _historyFuture = _loadHistory();
+    });
+  }
+}
+
+class _HistoryMessage extends StatelessWidget {
+  const _HistoryMessage({required this.icon, required this.message});
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: MaydanColors.line),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: MaydanColors.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(color: MaydanColors.muted, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
