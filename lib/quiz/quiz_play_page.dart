@@ -63,20 +63,147 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       _repository = QuizSessionRepository(Supabase.instance.client);
       unawaited(_loadServerSession());
     } else {
-      _loadLocalSession();
+      unawaited(_loadLocalSession());
     }
   }
 
-  void _loadLocalSession() {
+  Future<void> _loadLocalSession({bool forceNew = false}) async {
     final pool = QuizQuestionBank.forTraining(
       widget.config.categoryId,
       difficultyMode: widget.config.trainingDifficulty,
     ).toList()
       ..shuffle(Random());
     final count = widget.config.questionCount.clamp(1, pool.length).toInt();
-    _questions = pool.take(count).toList(growable: false);
-    _loading = false;
-    _startTimer();
+
+    Map<String, Object?>? draft;
+    if (!forceNew) {
+      draft = await appLocalStore.loadDraftSession(widget.config.categoryId);
+    } else {
+      await appLocalStore.clearDraftSession(widget.config.categoryId);
+    }
+
+    var restored = false;
+    List<QuizQuestion> restoredQuestions = <QuizQuestion>[];
+    if (draft != null &&
+        draft['questionCount'] == count &&
+        draft['trainingDifficulty'] == widget.config.trainingDifficulty &&
+        draft['questionIds'] is List &&
+        draft['answers'] is List) {
+      final ids = (draft['questionIds'] as List)
+          .map((value) => value.toString())
+          .toList(growable: false);
+      restoredQuestions = ids
+          .map(QuizQuestionBank.questionById)
+          .whereType<QuizQuestion>()
+          .toList(growable: false);
+      final savedIndex = (draft['currentIndex'] as num?)?.toInt() ?? -1;
+      if (restoredQuestions.length == count &&
+          savedIndex >= 0 &&
+          savedIndex < count) {
+        final restoredRecords = <QuizAnswerRecord>[];
+        for (final raw in draft['answers'] as List) {
+          if (raw is! Map) continue;
+          final answer = raw.map(
+            (key, value) => MapEntry(key.toString(), value),
+          );
+          final question = QuizQuestionBank.questionById(
+            answer['questionId']?.toString() ?? '',
+          );
+          if (question == null) continue;
+          restoredRecords.add(
+            QuizAnswerRecord(
+              question: question,
+              selectedIndex:
+                  (answer['selectedIndex'] as num?)?.toInt() ?? -1,
+              isCorrect: answer['isCorrect'] == true,
+              points: (answer['points'] as num?)?.toInt() ?? 0,
+              elapsedSeconds:
+                  (answer['elapsedSeconds'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        }
+        if (restoredRecords.length <= savedIndex + 1) {
+          _questions = restoredQuestions;
+          _records
+            ..clear()
+            ..addAll(restoredRecords);
+          _index = savedIndex;
+          _score = (draft['score'] as num?)?.toInt() ?? 0;
+          _secondsLeft = ((draft['secondsLeft'] as num?)?.toInt() ??
+                  _secondsPerQuestion)
+              .clamp(0, _secondsPerQuestion)
+              .toInt();
+          _selectedIndex = (draft['selectedIndex'] as num?)?.toInt();
+          _locked = draft['locked'] == true;
+          _startedAt = DateTime.tryParse(
+                draft['startedAt']?.toString() ?? '',
+              ) ??
+              DateTime.now();
+          restored = true;
+        }
+      }
+    }
+
+    if (!restored) {
+      _questions = pool.take(count).toList(growable: false);
+      _records.clear();
+      _index = 0;
+      _score = 0;
+      _secondsLeft = _secondsPerQuestion;
+      _selectedIndex = null;
+      _locked = false;
+      _startedAt = DateTime.now();
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _loadError = null;
+    });
+    await _persistLocalDraft();
+    if (!mounted) return;
+    if (_locked) {
+      unawaited(
+        Future<void>.delayed(
+          const Duration(milliseconds: 450),
+          _nextQuestion,
+        ),
+      );
+    } else {
+      _startTimer();
+    }
+    if (restored) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('استكملنا جولتك السابقة من حيث توقفت.')),
+      );
+    }
+  }
+
+  Future<void> _persistLocalDraft() async {
+    if (_serverMode || _questions.isEmpty || _startedAt == null) return;
+    final draft = <String, Object?>{
+      'questionCount': _questions.length,
+      'trainingDifficulty': widget.config.trainingDifficulty,
+      'questionIds': _questions.map((question) => question.id).toList(),
+      'currentIndex': _index,
+      'score': _score,
+      'secondsLeft': _secondsLeft,
+      'selectedIndex': _selectedIndex,
+      'locked': _locked,
+      'startedAt': _startedAt!.toUtc().toIso8601String(),
+      'answers': _records
+          .map(
+            (record) => <String, Object?>{
+              'questionId': record.question.id,
+              'selectedIndex': record.selectedIndex,
+              'isCorrect': record.isCorrect,
+              'points': record.points,
+              'elapsedSeconds': record.elapsedSeconds,
+            },
+          )
+          .toList(),
+    };
+    await appLocalStore.saveDraftSession(widget.config.categoryId, draft);
   }
 
   Future<void> _loadServerSession() async {
@@ -232,8 +359,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       _pendingAnswerIdempotencyKey = null;
       _loadError = null;
       _startedAt = DateTime.now();
-      _loadLocalSession();
-      if (mounted) setState(() {});
+      setState(() => _loading = true);
+      unawaited(_loadLocalSession(forceNew: true));
     }
   }
 
@@ -294,6 +421,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         ),
       );
     });
+    unawaited(_persistLocalDraft());
     unawaited(Future<void>.delayed(const Duration(milliseconds: 1050), _nextQuestion));
   }
 
@@ -429,6 +557,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);
+        await appLocalStore.clearDraftSession(widget.config.categoryId);
       }
       if (!mounted) return;
       context.go('/quiz/result', extra: result);
@@ -455,6 +584,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       _locked = false;
       _serverFeedback = null;
     });
+    if (!_serverMode) unawaited(_persistLocalDraft());
     _startTimer();
   }
 
@@ -800,23 +930,39 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   }
 
   Future<void> _confirmExit() async {
-    final shouldExit = await showDialog<bool>(
+    final exitAction = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('تنهي المسابقة؟'),
-        content: const Text('لن تُحتسب هذه الجولة ضمن نتائجك.'),
+        title: const Text('تغادر الجولة؟'),
+        content: Text(
+          _serverMode
+              ? 'يمكنك استئناف المسابقة المتصلة من الخادم عند العودة.'
+              : 'يمكنك حفظ تقدمك والعودة لاحقًا، أو إنهاء الجولة دون احتسابها.',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('أكمل اللعب'),
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('متابعة اللعب'),
           ),
+          if (!_serverMode)
+            OutlinedButton(
+              onPressed: () => Navigator.pop(dialogContext, 'save'),
+              child: const Text('حفظ والخروج'),
+            ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('إنهاء'),
+            onPressed: () => Navigator.pop(dialogContext, 'discard'),
+            child: Text(_serverMode ? 'الخروج' : 'إنهاء دون حفظ'),
           ),
         ],
       ),
     );
-    if (shouldExit == true && mounted) context.go('/');
+    if (exitAction == null || !mounted) return;
+    if (!_serverMode) {
+      if (exitAction == 'save') {
+        await _persistLocalDraft();
+      } else if (exitAction == 'discard') {
+        await appLocalStore.clearDraftSession(widget.config.categoryId);
+      }
+    }
+    if (mounted) context.go('/');
   }
-}
