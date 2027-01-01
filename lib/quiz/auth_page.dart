@@ -62,6 +62,7 @@ class _AuthPageState extends State<AuthPage> {
         final response = await client.auth.signUp(
           email: email,
           password: password,
+          emailRedirectTo: _authRedirect,
           data: {
             if (_displayName.text.trim().isNotEmpty)
               'display_name': _displayName.text.trim(),
@@ -98,6 +99,10 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  String get _authRedirect => kIsWeb
+      ? Uri.base.resolve('/').toString()
+      : 'maydan://auth';
+
   String get _recoveryRedirect => kIsWeb
       ? Uri.base.resolve('/account/recovery').toString()
       : 'maydan://auth';
@@ -113,6 +118,7 @@ class _AuthPageState extends State<AuthPage> {
       await Supabase.instance.client.auth.resend(
         type: OtpType.signup,
         email: email,
+        emailRedirectTo: _authRedirect,
       );
       if (!mounted) return;
       setState(() {
