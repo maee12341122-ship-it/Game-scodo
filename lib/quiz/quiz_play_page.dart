@@ -475,6 +475,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
         correctIndex: correctIndex,
         explanation: feedback.explanation,
         sourceLabel: 'محتوى ميدان',
+        difficulty: serverQuestion.difficulty,
       );
       final elapsedSeconds =
           (_pendingElapsedMilliseconds! / 1000).ceil();
