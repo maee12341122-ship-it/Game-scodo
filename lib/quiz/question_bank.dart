@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'quiz_models.dart';
+import 'question_bank_expansion.dart';
 
 abstract final class QuizQuestionBank {
   static const categories = <QuizCategory>[
@@ -127,6 +130,7 @@ abstract final class QuizQuestionBank {
     const QuizQuestion(id: 'is-003', categoryId: 'islamic', prompt: 'إلى أي مدينة هاجر النبي محمد ﷺ؟', options: ['الطائف', 'القدس', 'المدينة المنورة', 'دمشق'], correctIndex: 2, explanation: 'هاجر النبي ﷺ من مكة إلى المدينة المنورة.', sourceLabel: 'السيرة النبوية'),
     const QuizQuestion(id: 'is-004', categoryId: 'islamic', prompt: 'كم عدد الصلوات المفروضة في اليوم والليلة؟', options: ['ثلاث', 'أربع', 'خمس', 'ست'], correctIndex: 2, explanation: 'الصلوات المفروضة خمس صلوات في اليوم والليلة.', sourceLabel: 'صحيح مسلم — كتاب الإيمان'),
     const QuizQuestion(id: 'is-005', categoryId: 'islamic', prompt: 'ما الشهر الذي يصوم فيه المسلمون شهر رمضان؟', options: ['الشهر السابع', 'الشهر الثامن', 'الشهر التاسع', 'الشهر العاشر'], correctIndex: 2, explanation: 'رمضان هو الشهر التاسع في التقويم الهجري.', sourceLabel: 'التقويم الهجري'),
+    ...ExpandedQuizQuestionBank.questions,
   ];
 
   static const dailyCategory = QuizCategory(
@@ -147,14 +151,33 @@ abstract final class QuizQuestionBank {
     );
   }
 
-  static List<QuizQuestion> byCategory(String id) => id == 'mixed'
-      ? List<QuizQuestion>.unmodifiable(questions)
-      : questions.where((question) => question.categoryId == id).toList();
+  static List<QuizQuestion> byCategory(String id, {int? difficulty}) {
+    final result = (id == 'mixed'
+            ? questions
+            : questions.where((question) => question.categoryId == id))
+        .where((question) =>
+            difficulty == null || question.difficulty == difficulty)
+        .toList(growable: false);
+    return List<QuizQuestion>.unmodifiable(result);
+  }
 
-  static QuizQuestion? partyQuestion(String categoryId, int points) {
-    final list = byCategory(categoryId);
-    if (list.isEmpty) return null;
-    final index = ((points ~/ 100) - 1).clamp(0, list.length - 1).toInt();
-    return list[index];
+  static QuizQuestion? questionById(String id) {
+    for (final question in questions) {
+      if (question.id == id) return question;
+    }
+    return null;
+  }
+
+  static QuizQuestion? partyQuestion(
+    String categoryId,
+    int points, {
+    Set<String> excludedIds = const <String>{},
+  }) {
+    final level = (points ~/ 100).clamp(1, 5).toInt();
+    final candidates = byCategory(categoryId, difficulty: level)
+        .where((question) => !excludedIds.contains(question.id))
+        .toList(growable: false);
+    if (candidates.isEmpty) return null;
+    return candidates[Random().nextInt(candidates.length)];
   }
 }
