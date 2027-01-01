@@ -531,3 +531,9 @@ grant execute on function public.start_quiz_tournament(uuid)
   to authenticated;
 grant execute on function public.get_quiz_tournament_leaderboard(uuid,integer)
   to anon,authenticated;
+
+-- Tournament membership and scores are written only by SECURITY DEFINER RPCs.
+revoke insert,update,delete on public.quiz_tournament_entries
+  from public,anon,authenticated;
+grant select on public.quiz_tournament_entries to authenticated;
+

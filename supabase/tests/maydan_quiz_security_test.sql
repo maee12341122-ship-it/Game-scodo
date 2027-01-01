@@ -177,8 +177,11 @@ begin
   if has_function_privilege('anon','public.join_quiz_tournament(uuid)','EXECUTE')
      or has_function_privilege('anon','public.start_quiz_tournament(uuid)','EXECUTE')
      or has_function_privilege('anon','public.admin_create_quiz_tournament(text,text,text,smallint,timestamptz,timestamptz,integer,character)','EXECUTE')
+     or has_table_privilege('anon','public.quiz_tournament_entries','INSERT')
+     or has_table_privilege('anon','public.quiz_tournament_entries','UPDATE')
      or has_table_privilege('authenticated','public.quiz_tournament_entries','INSERT')
-     or has_table_privilege('authenticated','public.quiz_tournament_entries','UPDATE') then
+     or has_table_privilege('authenticated','public.quiz_tournament_entries','UPDATE')
+     or has_table_privilege('authenticated','public.quiz_tournament_entries','DELETE') then
     raise exception 'Tournament participants can bypass protected tournament RPCs';
   end if;
 
