@@ -132,6 +132,11 @@ class PlayerStats {
       ? 0
       : ((totalCorrect / totalQuestions) * 100).round();
 
+  int get playerLevel => (totalXp ~/ 500) + 1;
+  int get levelXp => totalXp % 500;
+  int get xpToNextLevel => 500 - levelXp;
+  double get levelProgress => levelXp / 500;
+
   factory PlayerStats.fromJson(Map<String, Object?> json) => PlayerStats(
         displayName: json['displayName'] as String? ?? 'لاعب ميدان',
         totalQuizzes: (json['totalQuizzes'] as num?)?.toInt() ?? 0,
