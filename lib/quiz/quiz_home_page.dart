@@ -214,13 +214,13 @@ class _FeaturedArena extends StatelessWidget {
                         borderRadius: BorderRadius.circular(30),
                       ),
                       child: const Text(
-                        'تحدي اليوم',
+                        'تحدي متنوع',
                         style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
                       ),
                     ),
                     const Spacer(),
                     const Text(
-                      'جولة واحدة…\nوتعرف مستواك',
+                      'من كل الميادين…\nاختر إجاباتك',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 23,
@@ -232,7 +232,7 @@ class _FeaturedArena extends StatelessWidget {
                     Row(
                       children: [
                         const Text(
-                          '5 أسئلة متنوعة',
+                          '5 أسئلة من مجالات مختلفة',
                           style: TextStyle(color: Color(0xFFD2D8E4), fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(width: 12),

@@ -68,7 +68,7 @@ final GoRouter _router = GoRouter(
           routes: [
             GoRoute(
               path: '/leaderboard',
-              builder: (context, state) => const LeaderboardPage(),
+              builder: (context, state) => LeaderboardPage(cloudReady: maydanCloudReady),
             ),
           ],
         ),
