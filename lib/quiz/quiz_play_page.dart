@@ -20,7 +20,7 @@ class QuizPlayPage extends StatefulWidget {
   State<QuizPlayPage> createState() => _QuizPlayPageState();
 }
 
-class _QuizPlayPageState extends State<QuizPlayPage> {
+class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver {
   static const _secondsPerQuestion = 20;
   late List<QuizQuestion> _questions;
   final List<QuizAnswerRecord> _records = [];
@@ -56,6 +56,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _startedAt = DateTime.now();
     _serverMode = maydanCloudReady &&
         Supabase.instance.client.auth.currentUser != null;
@@ -595,7 +596,25 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _timer?.cancel();
+      if (!_serverMode) unawaited(_persistLocalDraft());
+      return;
+    }
+    if (state == AppLifecycleState.resumed && mounted && !_loading && !_locked) {
+      // Server games recalculate against the server activation timestamp;
+      // local practice resumes with the last safely saved remaining time.
+      _startTimer();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
