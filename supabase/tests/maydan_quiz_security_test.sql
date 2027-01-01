@@ -153,6 +153,26 @@ begin
   end if;
 
   if not exists (
+    select 1 from pg_policies
+    where schemaname='public'
+      and tablename='quiz_room_answers'
+      and policyname='quiz_room_answers_self_read'
+      and position('user_id' in lower(qual)) > 0
+      and position('auth.uid' in lower(qual)) > 0
+  ) then
+    raise exception 'Room-answer rows are not restricted to their submitting user';
+  end if;
+
+  if exists (
+    select 1 from pg_policies
+    where schemaname='public'
+      and tablename='quiz_room_answers'
+      and policyname='quiz_room_answers_member_read'
+  ) then
+    raise exception 'Broad room-member answer visibility remains enabled';
+  end if;
+
+  if not exists (
     select 1 from pg_proc p
     join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public'

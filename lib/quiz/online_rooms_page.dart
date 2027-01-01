@@ -328,17 +328,6 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
           ),
           callback: (_) => unawaited(_refresh()),
         )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'quiz_room_answers',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'room_id',
-            value: widget.roomId,
-          ),
-          callback: (_) => unawaited(_refresh()),
-        )
         .subscribe();
   }
 
