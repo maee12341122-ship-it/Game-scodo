@@ -51,6 +51,13 @@ begin
     raise exception 'Authenticated users cannot inspect their own assigned admin role';
   end if;
 
+  if not has_function_privilege('authenticated','public.leave_quiz_room(uuid)','EXECUTE') then
+    raise exception 'Authenticated users cannot leave a waiting quiz room';
+  end if;
+  if has_function_privilege('anon','public.leave_quiz_room(uuid)','EXECUTE') then
+    raise exception 'Anonymous users can call leave_quiz_room';
+  end if;
+
   if not has_function_privilege('authenticated','public.admin_create_quiz_question(text,text,text,jsonb,text,smallint,text,text,text,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.admin_review_quiz_question(uuid,text,text)','EXECUTE')
      or not has_function_privilege('authenticated','public.admin_publish_quiz_question(uuid)','EXECUTE') then

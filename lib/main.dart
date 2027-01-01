@@ -8,6 +8,7 @@ import 'core/maydan_theme.dart';
 import 'quiz/admin_content_page.dart';
 import 'quiz/auth_page.dart';
 import 'quiz/leaderboard_page.dart';
+import 'quiz/online_rooms_page.dart';
 import 'quiz/party_board_page.dart';
 import 'quiz/profile_page.dart';
 import 'quiz/quiz_home_page.dart';
@@ -102,6 +103,17 @@ final GoRouter _router = GoRouter(
         if (result is QuizRunSummary) return QuizResultPage(result: result);
         return const _MissingResultPage();
       },
+    ),
+    GoRoute(
+      path: '/online',
+      builder: (context, state) => OnlineRoomsPage(cloudReady: maydanCloudReady),
+    ),
+    GoRoute(
+      path: '/online/room/:roomId',
+      builder: (context, state) => OnlineRoomPage(
+        roomId: state.pathParameters['roomId'] ?? '',
+        cloudReady: maydanCloudReady,
+      ),
     ),
     GoRoute(
       path: '/account',

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/maydan_theme.dart';
 import 'question_bank.dart';
@@ -39,6 +40,35 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
+            Material(
+              color: MaydanColors.mint,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                onTap: () => context.push('/online'),
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.public_rounded, color: MaydanColors.ink, size: 25),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('تحدّوا أصحابكم عن بُعد', style: TextStyle(color: MaydanColors.ink, fontWeight: FontWeight.w900)),
+                            SizedBox(height: 3),
+                            Text('أنشئ غرفة وشارك رمز الدعوة', style: TextStyle(color: MaydanColors.inkSoft, fontSize: 11)),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_back_rounded, color: MaydanColors.ink),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 17),
             Text(
               'فريقان، لوحة واحدة، وحماس على كل سؤال.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: MaydanColors.muted),
