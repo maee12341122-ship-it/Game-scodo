@@ -105,10 +105,6 @@ begin
     raise exception 'Expected one tournament entry after duplicate join, got %',v_players;
   end if;
 
-  update public.quiz_tournaments
-  set starts_at=clock_timestamp()-interval '1 second'
-  where tournament_id=v_tournament;
-
   select exists (
     select 1
     from public.list_quiz_tournaments(20) listed
@@ -127,6 +123,10 @@ begin
     when sqlstate '55000' then
       null;
   end;
+
+  update public.quiz_tournaments
+  set starts_at=clock_timestamp()-interval '1 second'
+  where tournament_id=v_tournament;
 
   v_payload := public.start_quiz_tournament(v_tournament);
   v_session := (v_payload ->> 'session_id')::uuid;
