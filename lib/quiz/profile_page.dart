@@ -174,12 +174,8 @@ class _ProfilePageState extends State<ProfilePage> {
                         ? 'بطولة مِيدان'
                         : QuizQuestionBank.categoryById(categoryId).title;
                 final score = (entry['score'] as num?)?.toInt() ?? 0;
-                final correct = (entry['correct_count'] ??
-                        entry['correct'] as num? ??
-                        0) as num;
-                final total = (entry['question_count'] ??
-                        entry['total'] as num? ??
-                        0) as num;
+                final correct = ((entry['correct_count'] ?? entry['correct'] ?? 0) as num).toInt();
+                final total = ((entry['question_count'] ?? entry['total'] ?? 0) as num).toInt();
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(
@@ -221,7 +217,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             const SizedBox(height: 3),
                             Text(
                               _historyDate(entry) +
-                                  ' · ${correct.toInt()}/${total.toInt()} صحيحة',
+                                  ' · ${correct}/${total} صحيحة',
                               style: const TextStyle(
                                 color: MaydanColors.muted,
                                 fontSize: 10,
