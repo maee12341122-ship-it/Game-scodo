@@ -335,7 +335,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 19),
+                const SizedBox(height: 12),
+                _PlayerLevelCard(stats: stats),
+                const SizedBox(height: 18),
                 Row(
                   children: [
                     Expanded(
@@ -381,7 +383,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 22),
                 _recentHistorySection(),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
+                _AchievementsSection(stats: stats),
+                const SizedBox(height: 22),
                 Text('حسابك ومزامنتك', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 9),
                 Container(
@@ -509,6 +513,243 @@ class _ProfilePageState extends State<ProfilePage> {
       _statsFuture = _loadStats();
       _historyFuture = _loadHistory();
     });
+  }
+}
+
+
+class _PlayerLevelCard extends StatelessWidget {
+  const _PlayerLevelCard({required this.stats});
+
+  final PlayerStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF2D1),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: const Color(0xFFECD89D)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: MaydanColors.yellow,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.military_tech_rounded,
+                  color: MaydanColors.ink,
+                  size: 25,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'المستوى ${stats.playerLevel}',
+                      style: const TextStyle(
+                        color: MaydanColors.ink,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${stats.levelXp} / 500 XP للمستوى التالي',
+                      style: const TextStyle(
+                        color: MaydanColors.inkSoft,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '+${stats.xpToNextLevel}',
+                style: const TextStyle(
+                  color: MaydanColors.ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: stats.levelProgress,
+              minHeight: 8,
+              backgroundColor: Colors.white,
+              color: MaydanColors.blue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AchievementsSection extends StatelessWidget {
+  const _AchievementsSection({required this.stats});
+
+  final PlayerStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final achievements = <_AchievementData>[
+      _AchievementData(
+        title: 'أول جولة',
+        subtitle: 'أكمل أول مسابقة',
+        icon: Icons.flag_rounded,
+        unlocked: stats.totalQuizzes >= 1,
+      ),
+      _AchievementData(
+        title: 'عشر جولات',
+        subtitle: 'أكمل 10 مسابقات',
+        icon: Icons.stars_rounded,
+        unlocked: stats.totalQuizzes >= 10,
+      ),
+      _AchievementData(
+        title: 'دقة عالية',
+        subtitle: 'حافظ على دقة 80% في 10 أسئلة',
+        icon: Icons.track_changes_rounded,
+        unlocked: stats.totalQuestions >= 10 && stats.accuracy >= 80,
+      ),
+      _AchievementData(
+        title: 'إتقان كامل',
+        subtitle: 'أجب عن 5 أسئلة صحيحة متتالية في سجل النتائج',
+        icon: Icons.workspace_premium_rounded,
+        unlocked: stats.totalQuestions >= 5 &&
+            stats.totalCorrect >= 5 &&
+            stats.accuracy == 100,
+      ),
+      _AchievementData(
+        title: 'رصيد الخبرة',
+        subtitle: 'اجمع 1,000 نقطة خبرة',
+        icon: Icons.bolt_rounded,
+        unlocked: stats.totalXp >= 1000,
+      ),
+      _AchievementData(
+        title: 'لاعب مثابر',
+        subtitle: 'أكمل 25 مسابقة',
+        icon: Icons.emoji_events_rounded,
+        unlocked: stats.totalQuizzes >= 25,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('إنجازاتك', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 5),
+        Text(
+          '${achievements.where((item) => item.unlocked).length} من ${achievements.length} إنجازات مفتوحة',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 11),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: achievements.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 9,
+            mainAxisSpacing: 9,
+            childAspectRatio: 1.75,
+          ),
+          itemBuilder: (context, index) =>
+              _AchievementCard(item: achievements[index]),
+        ),
+      ],
+    );
+  }
+}
+
+class _AchievementData {
+  const _AchievementData({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.unlocked,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool unlocked;
+}
+
+class _AchievementCard extends StatelessWidget {
+  const _AchievementCard({required this.item});
+
+  final _AchievementData item;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = item.unlocked
+        ? MaydanColors.ink
+        : MaydanColors.muted;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: item.unlocked ? Colors.white : const Color(0xFFF1F2F5),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: item.unlocked ? MaydanColors.yellow : MaydanColors.line,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            item.unlocked ? item.icon : Icons.lock_outline_rounded,
+            color: foreground,
+            size: 22,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  item.subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 9,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
