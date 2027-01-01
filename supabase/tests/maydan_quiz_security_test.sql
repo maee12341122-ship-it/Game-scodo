@@ -1,0 +1,105 @@
+-- Structural security assertions for the additive Maydan quiz schema.
+-- Run only after the Maydan migrations on a dedicated development database.
+do $$
+declare
+  v_table text;
+  v_expected text[] := array[
+    'quiz_categories',
+    'quiz_question_sources',
+    'quiz_questions',
+    'quiz_admin_roles',
+    'quiz_question_reviews',
+    'quiz_player_profiles',
+    'quiz_player_stats',
+    'quiz_sessions',
+    'quiz_answers',
+    'quiz_daily_challenges',
+    'quiz_daily_entries',
+    'quiz_rooms',
+    'quiz_room_members',
+    'quiz_room_answers',
+    'quiz_tournaments',
+    'quiz_tournament_entries'
+  ];
+begin
+  foreach v_table in array v_expected loop
+    if to_regclass('public.' || v_table) is null then
+      raise exception 'Missing Maydan table: public.%',v_table;
+    end if;
+    if not (select relrowsecurity from pg_class
+            where oid=to_regclass('public.' || v_table)) then
+      raise exception 'RLS is not enabled on public.%',v_table;
+    end if;
+  end loop;
+
+  if to_regclass('maydan_private.quiz_answer_keys') is null
+     or to_regclass('maydan_private.quiz_session_questions') is null
+     or to_regclass('maydan_private.quiz_room_rounds') is null then
+    raise exception 'A private Maydan answer/session table is missing';
+  end if;
+
+  if has_table_privilege('anon','maydan_private.quiz_answer_keys','SELECT')
+     or has_table_privilege('authenticated','maydan_private.quiz_answer_keys','SELECT')
+     or has_table_privilege('anon','maydan_private.quiz_session_questions','SELECT')
+     or has_table_privilege('authenticated','maydan_private.quiz_session_questions','SELECT')
+     or has_table_privilege('anon','maydan_private.quiz_room_rounds','SELECT')
+     or has_table_privilege('authenticated','maydan_private.quiz_room_rounds','SELECT') then
+    raise exception 'An API role can directly read private quiz answers or assignments';
+  end if;
+
+  if not has_function_privilege('authenticated','public.start_solo_quiz(text,integer,uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.submit_solo_quiz_answer(uuid,uuid,text,integer,uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.create_quiz_room(text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.join_quiz_room(text)','EXECUTE') then
+    raise exception 'An authenticated quiz RPC is missing its execute grant';
+  end if;
+
+  if has_function_privilege('anon','public.start_solo_quiz(text,integer,uuid)','EXECUTE')
+     or has_function_privilege('anon','public.submit_solo_quiz_answer(uuid,uuid,text,integer,uuid)','EXECUTE')
+     or has_function_privilege('anon','public.create_quiz_room(text,text)','EXECUTE')
+     or has_function_privilege('anon','public.join_quiz_room(text)','EXECUTE') then
+    raise exception 'Anonymous users can call an authenticated quiz RPC';
+  end if;
+
+  if has_function_privilege('anon','maydan_private.start_solo_quiz(text,integer,uuid)','EXECUTE')
+     or has_function_privilege('authenticated','maydan_private.start_solo_quiz(text,integer,uuid)','EXECUTE')
+     or has_function_privilege('anon','maydan_private.submit_solo_quiz_answer(uuid,uuid,text,integer,uuid)','EXECUTE')
+     or has_function_privilege('authenticated','maydan_private.submit_solo_quiz_answer(uuid,uuid,text,integer,uuid)','EXECUTE') then
+    raise exception 'An API role can directly call an internal privileged quiz function';
+  end if;
+
+  if has_table_privilege('authenticated','public.quiz_player_stats','UPDATE')
+     or has_table_privilege('authenticated','public.quiz_sessions','INSERT')
+     or has_table_privilege('authenticated','public.quiz_answers','INSERT')
+     or has_table_privilege('authenticated','public.quiz_room_members','INSERT')
+     or has_table_privilege('authenticated','public.quiz_room_answers','INSERT')
+     or has_table_privilege('authenticated','public.quiz_tournament_entries','INSERT') then
+    raise exception 'Authenticated clients can forge points, sessions, answers or room membership';
+  end if;
+
+  if not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public'
+      and p.proname in (
+        'start_solo_quiz',
+        'submit_solo_quiz_answer',
+        'create_quiz_room',
+        'join_quiz_room'
+      )
+      and p.prosecdef
+  ) then
+    raise exception 'Expected secured RPC wrappers are missing';
+  end if;
+
+  if exists (
+    select 1 from pg_policies
+    where schemaname='public'
+      and tablename='quiz_questions'
+      and policyname='quiz_questions_admin_write'
+      and (qual is null or with_check is null)
+  ) then
+    raise exception 'Admin content policy is missing its check expression';
+  end if;
+end
+$$;

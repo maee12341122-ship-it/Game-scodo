@@ -1,4 +1,4 @@
-project_id = "mind-orbit"
+project_id = "maydan-quiz"
 
 [api]
 enabled = true

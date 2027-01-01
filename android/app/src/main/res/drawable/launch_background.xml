@@ -2,7 +2,7 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/launcher_background" />
     <item
-        android:drawable="@drawable/mind_orbit_mark"
+        android:drawable="@drawable/maydan_mark"
         android:gravity="center"
         android:width="144dp"
         android:height="144dp" />

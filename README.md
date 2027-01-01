@@ -1,18 +1,65 @@
-# MIND ORBIT
+# مِيدان — منصة المسابقات العربية
 
-Flutter + Dart puzzle collection for Android, iOS and Web.
+مِيدان تطبيق Flutter للمسابقات الفردية والجماعية باللغة العربية، ويستهدف الجمهور العربي منذ الإطلاق.
 
-## Current implementation
-- 12 playable puzzle engines with local session persistence and generated stage packs.
-- Supabase Auth, protected stage verification, wallet rewards, tasks, achievements, social/challenge foundations and shop.
-- Drift local persistence and idempotent sync for sessions, verified stage results, cosmetic purchases, task and achievement reward claims, and notification read status.
-- Arabic-first Material 3 interface with persistent theme and text-scale settings.
-- GitHub Actions checks analysis, tests, Web Release and Android Debug APK.
+## توجه المنتج
 
-See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for verified scope and remaining production work.
+- مسابقات فردية قصيرة في الرياضة والثقافة والتاريخ والجغرافيا والعلوم والتقنية والثقافة العربية والمعرفة الإسلامية.
+- لوحة تحدٍّ محلية لفريقين على جهاز واحد.
+- ملف لاعب ونتائج محلية.
+- واجهات عربية RTL وهوية بصرية مستقلة.
+- Supabase للمصادقة والبيانات والتنافس المتصل.
+- Android وWeb في مسار البناء الأول.
 
-## Constraints
-- Flutter/Dart client; Supabase PostgreSQL/Auth/Realtime.
-- Drift for offline-first local persistence.
-- No Node.js, Firebase, Edge Functions, or separate backend.
-- Never commit secrets, signing keys, or service-role credentials.
+**الألعاب المنطقية القديمة، بما فيها السودوكو، ليست جزءًا من المنتج الجديد.** لا تستخدم النسخة القديمة أو جداول المراحل في تدفق مِيدان.
+
+## الحالة التنفيذية
+
+الفرع الحالي يمثل إعادة تأسيس للعميل. التجربة المحلية التجريبية تعمل من بنك أسئلة محدود داخل التطبيق. هذا البنك للاختبار وتجربة UX فقط؛ لا يعرض نفسه على أنه بنك الإطلاق النهائي أو محتوى تمت مراجعته ونشره.
+
+الميزات التي تتطلب حسابًا أو اتصالًا بالخادم لا تعتبر مكتملة لمجرد وجود مخطط قاعدة بيانات أو واجهة. يجب ربطها واختبارها في بيئة تطوير مستقلة قبل تفعيلها.
+
+## التشغيل المحلي
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+لتهيئة Supabase:
+
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY \
+  --dart-define=APP_ENV=development
+```
+
+لا تضع service-role keys أو مفاتيح سرية داخل التطبيق.
+
+## البناء
+
+```bash
+flutter build apk --debug
+flutter build web --release
+```
+
+ملف Codemagic يحتوي مسارات APK وAAB وWeb. احتفظ بمفتاح توقيع Android الحالي؛ تغيير معرف الحزمة سيؤثر في تحديث التطبيق المنشور.
+
+## وثائق المشروع
+
+- `docs/ARCHITECTURE.md`: معمارية العميل والخدمات.
+- `docs/QUALITY_GATES.md`: بوابات الجودة والأمان والضغط.
+- `supabase/migrations/`: مخطط المسابقات الإضافي.
+
+## حدود الجاهزية
+
+لا تدّعِ أن النظام جاهز للإنتاج قبل اكتمال:
+1. محتوى الأسئلة ومراجعها ومراجعتها البشرية.
+2. ربط اللعب الفردي بخدمات RPC والتحقق من الإجابات على الخادم.
+3. إدارة الغرف واللعب المباشر ومزامنة النتائج.
+4. لوحة إدارة المحتوى والصلاحيات.
+5. اختبارات RLS والتكامل والضغط والاستعادة.
+6. بناء Android وWeb والتحقق على أجهزة فعلية.

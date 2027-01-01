@@ -1,23 +1,24 @@
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mind_orbit/core/database/app_database.dart';
-import 'package:mind_orbit/core/settings/app_settings_controller.dart';
-import 'package:mind_orbit/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:maydan_quiz/main.dart';
+import 'package:maydan_quiz/quiz/quiz_local_store.dart';
 
 void main() {
-  testWidgets('renders the MIND ORBIT game library', (tester) async {
-    final database = AppDatabase(executor: NativeDatabase.memory());
-    final settings = AppSettingsController(database);
-    await settings.load();
-    addTearDown(() async {
-      settings.dispose();
-      await database.close();
-    });
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    await tester.pumpWidget(MindOrbitApp(settings: settings));
+  testWidgets('renders the Maydan quiz home without legacy puzzle games', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    appLocalStore = QuizLocalStore(preferences);
+
+    await tester.pumpWidget(const MaydanApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('MIND ORBIT'), findsOneWidget);
-    expect(find.text('سودوكو'), findsOneWidget);
+    expect(find.text('مِيدان'), findsOneWidget);
+    expect(find.text('اختر ميدانك'), findsOneWidget);
+    expect(find.text('رياضة'), findsOneWidget);
+    expect(find.text('ثقافة عامة'), findsOneWidget);
+    expect(find.text('سودوكو'), findsNothing);
+    expect(find.text('كلمات متقاطعة'), findsNothing);
   });
 }

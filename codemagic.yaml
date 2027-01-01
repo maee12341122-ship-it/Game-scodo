@@ -1,13 +1,13 @@
 workflows:
-  mind_orbit_android_debug_apk:
-    name: MIND ORBIT - Android Debug APK
+  maydan_android_debug_apk:
+    name: MAYDAN - Android Debug APK
     max_build_duration: 120
     instance_type: linux_x2
     environment:
       flutter: stable
       java: 17
       vars:
-        PACKAGE_NAME: com.maeentech.mindorbit
+        PACKAGE_NAME: com.maeentech.maydan
         SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
         SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
         APP_ENV: development
@@ -15,6 +15,9 @@ workflows:
       events: [push]
       branch_patterns:
         - pattern: main
+          include: true
+          source: true
+        - pattern: rebuild/maydan-quiz-platform
           include: true
           source: true
     cache:
@@ -29,36 +32,24 @@ workflows:
           java -version
       - name: Resolve dependencies
         script: flutter pub get
-      - name: Generate Drift data access code
-        script: dart run build_runner build --delete-conflicting-outputs
-      - name: Apply safe Dart fixes
-        script: dart fix --apply
-      - name: Format check
-        script: dart format .
-      - name: Static analysis
-        script: flutter analyze
-      - name: Unit and widget tests
-        script: flutter test --reporter expanded
-      - name: Build installable debug APK with dependency retry
+      - name: Format, analyze and test
         script: |
-          for attempt in 1 2 3; do
-            echo "Android debug build attempt $attempt/3"
-            if flutter build apk --debug \
-              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
-              --dart-define=APP_ENV="$APP_ENV"; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              sleep $((attempt * 30))
-            fi
-          done
-          exit 1
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze
+          flutter test --reporter expanded
+          dart run tool/question_bank_audit.dart
+          dart run tool/question_bank_audit.dart
+      - name: Build installable debug APK
+        script: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
-  mind_orbit_android_release_apk:
-    name: MIND ORBIT - Signed Android Release APK
+  maydan_android_release_apk:
+    name: MAYDAN - Signed Android Release APK
     max_build_duration: 120
     instance_type: linux_x2
     environment:
@@ -67,7 +58,7 @@ workflows:
       android_signing:
         - mind-orbit-release-key
       vars:
-        PACKAGE_NAME: com.maeentech.mindorbit
+        PACKAGE_NAME: com.maeentech.maydan
         SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
         SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
         APP_ENV: production
@@ -80,15 +71,12 @@ workflows:
           test -n "${CM_KEY_PASSWORD:-}"
       - name: Resolve dependencies
         script: flutter pub get
-      - name: Generate Drift data access code
-        script: dart run build_runner build --delete-conflicting-outputs
-      - name: Apply safe Dart fixes
-        script: dart fix --apply
       - name: Format, analyze and test
         script: |
-          dart format .
+          dart format --output=none --set-exit-if-changed .
           flutter analyze
           flutter test --reporter expanded
+          dart run tool/question_bank_audit.dart
       - name: Build signed release APK
         script: |
           flutter build apk --release \
@@ -98,8 +86,8 @@ workflows:
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
-  mind_orbit_android_release_aab:
-    name: MIND ORBIT - Signed Android App Bundle
+  maydan_android_release_aab:
+    name: MAYDAN - Signed Android App Bundle
     max_build_duration: 120
     instance_type: linux_x2
     environment:
@@ -108,7 +96,7 @@ workflows:
       android_signing:
         - mind-orbit-release-key
       vars:
-        PACKAGE_NAME: com.maeentech.mindorbit
+        PACKAGE_NAME: com.maeentech.maydan
         SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
         SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
         APP_ENV: production
@@ -121,15 +109,12 @@ workflows:
           test -n "${CM_KEY_PASSWORD:-}"
       - name: Resolve dependencies
         script: flutter pub get
-      - name: Generate Drift data access code
-        script: dart run build_runner build --delete-conflicting-outputs
-      - name: Apply safe Dart fixes
-        script: dart fix --apply
-      - name: Static analysis and tests
+      - name: Format, analyze and test
         script: |
-          dart format .
+          dart format --output=none --set-exit-if-changed .
           flutter analyze
           flutter test --reporter expanded
+          dart run tool/question_bank_audit.dart
       - name: Build signed release AAB
         script: |
           flutter build appbundle --release \
@@ -139,8 +124,8 @@ workflows:
     artifacts:
       - build/app/outputs/bundle/release/*.aab
 
-  mind_orbit_web_release:
-    name: MIND ORBIT - Web Release
+  maydan_web_release:
+    name: MAYDAN - Web Release
     max_build_duration: 120
     instance_type: linux_x2
     environment:
@@ -152,18 +137,12 @@ workflows:
     scripts:
       - name: Resolve dependencies
         script: flutter pub get
-      - name: Generate Drift data access code
-        script: dart run build_runner build --delete-conflicting-outputs
-      - name: Download checksum-verified Drift Web assets
-        script: bash tool/download_drift_web_assets.sh
-      - name: Apply safe Dart fixes and format
+      - name: Format, analyze and test
         script: |
-          dart fix --apply
-          dart format .
-      - name: Analyze and test
-        script: |
+          dart format --output=none --set-exit-if-changed .
           flutter analyze
           flutter test --reporter expanded
+          dart run tool/question_bank_audit.dart
       - name: Build Web
         script: |
           flutter build web --release \

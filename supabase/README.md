@@ -1,38 +1,28 @@
-# Supabase project
+# Supabase — مِيدان
 
-Target project ref: `culfutvnfyouaibyphtu` (Game scode).
+ملفات الترحيل التاريخية للعبة الألغاز تبقى في سجل Git والقاعدة الحالية لأنها سبق أن طُبقت في المشروع القديم. لا تشغّلها مرة أخرى على قاعدة جديدة بعد إنشاء مخطط المسابقات.
 
-This repository is connected to the existing Supabase Free project. The project is already initialized and contains the production-development schema and puzzle content. Do not create another project, run a remote reset, drop schemas, or delete existing player data.
+## الترحيلات
 
-## Migration ledger
+- الترحيلات القديمة تمثل تاريخ Mind Orbit / Game-scodo.
+- 20270101060000_maydan_quiz_platform.sql يضيف مخطط مِيدان بشكل مستقل.
+- لا يسقط الجداول القديمة أو بيانات المراحل.
+- مفاتيح إجابات المسابقات في schema خاص غير مكشوف للعميل.
 
-- 50 migrations are recorded in the connected project.
-- The 50 files in `migrations/` use the exact 14-digit versions from the remote migration ledger.
-- The first-correct challenge migration appears twice in the remote ledger (two distinct recorded versions). Both recorded versions are represented in the repository so local and remote migration histories remain aligned. Do not remove either file.
-- New migration files must use a unique 14-digit UTC timestamp prefix, for example `20270102091500_feature_name.sql`.
-- Never rename or edit a migration after it has been applied. Add a new migration for changes.
-- Apply only unapplied migrations. Never use `db reset` against the connected project.
+## تطبيق الترحيل
 
-The private schema contains stage answer keys and challenge-validation payloads. API roles have no direct read access. Server-side verification is performed by restricted functions in the private schema and public invoker wrappers where an RPC is required.
+لا تطبق الترحيل على قاعدة الإنتاج أثناء التطوير. استخدم قاعدة تطوير مستقلة أو Supabase branch بعد التحقق من التكلفة. بعدها:
+1. شغّل الترحيل.
+2. شغّل اختبارات SQL.
+3. راجع سياسات RLS وصلاحيات الدوال.
+4. أضف محتوى أسئلة تم تدقيقه.
+5. أضف مفاتيح الإجابة في maydan_private.quiz_answer_keys.
+6. غيّر حالة السؤال إلى published بعد المراجعة فقط.
 
-## Verified project state
+## إدارة الأدوار
 
-- 46 application tables across `public` and `private`, with RLS enabled on all.
-- 50 public RLS policies and explicit deny-all policies on the two private answer/validation tables.
-- 12 games with 6,012 published stages and 6,012 private answer-key rows.
-- Security Advisor returned no security findings at the latest check.
-- In-app event notifications are written by database triggers and respect per-user notification preferences.
-- Store purchases use a server-enforced idempotency key bound to a single item and account; retries are serialized by locking the player's wallet row.
+لا تنشئ مشرفًا بالاعتماد على بريد إلكتروني أو metadata. أضف المستخدم إلى quiz_admin_roles من عملية موثوقة بعد التحقق من هويته وصلاحية منحه الدور.
 
-## SQL verification
+## ملاحظة أمنية
 
-Run these scripts in the Supabase SQL editor when validating a schema or logic change:
-
-1. `tests/rls_policy_catalog_test.sql` — RLS, role grants, private answer access, private function privileges, and no answer-bearing public metadata.
-2. `tests/business_workflow_smoke_test.sql` — signup bootstrap, verified completion, duplicate reward prevention, task/achievement claims, idempotent purchases, friend requests, friend challenges, and notification delivery.
-3. `tests/content_pack_integrity_test.sql` — published stage/answer-key consistency and absence of solution-bearing public metadata.
-4. `tests/daily_challenge_reward_smoke_test.sql` — current daily challenge result, completion state, reward ledger and duplicate-completion idempotency.
-
-Each business workflow script uses synthetic Auth users and deletes them on successful completion. A SQL exception aborts the script transaction and rolls back the generated records. The daily challenge catalog row itself may remain as the shared daily challenge.
-
-No Edge Functions, Node.js server, Firebase, or separate backend are used. The client must use the publishable key only.
+الأسئلة العامة يجب ألا تحتوي حقل الإجابة الصحيحة. الدوال start_solo_quiz وsubmit_solo_quiz_answer هي مسار الاختبار الخادمي المقصود، لكنهما لا تصبحان جاهزتين للاستخدام قبل وجود بيانات منشورة ومفاتيح خاصة واختبارات تكامل تمر بنجاح.
