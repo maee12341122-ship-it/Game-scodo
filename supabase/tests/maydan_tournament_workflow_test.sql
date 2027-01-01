@@ -82,7 +82,7 @@ begin
     'اختبار تدفق التسجيل والنتيجة.',
     'culture',
     5::smallint,
-    clock_timestamp()+interval '2 minutes',
+    clock_timestamp()+interval '30 minutes',
     clock_timestamp()+interval '2 hours',
     32,
     null::char(2)
@@ -109,11 +109,11 @@ begin
     select 1
     from public.list_quiz_tournaments(20) listed
     where listed.tournament_id=v_tournament
-      and listed.status='active'
+      and listed.status='registration'
       and listed.joined_by_me
   ) into v_is_listed;
   if not v_is_listed then
-    raise exception 'Scheduled tournament did not appear as active after its start time';
+    raise exception 'Scheduled tournament was not listed for registration before its start time';
   end if;
 
   begin
@@ -127,6 +127,17 @@ begin
   update public.quiz_tournaments
   set starts_at=clock_timestamp()-interval '1 second'
   where tournament_id=v_tournament;
+
+  select exists (
+    select 1
+    from public.list_quiz_tournaments(20) listed
+    where listed.tournament_id=v_tournament
+      and listed.status='active'
+      and listed.joined_by_me
+  ) into v_is_listed;
+  if not v_is_listed then
+    raise exception 'Scheduled tournament did not become active after its start time';
+  end if;
 
   v_payload := public.start_quiz_tournament(v_tournament);
   v_session := (v_payload ->> 'session_id')::uuid;
