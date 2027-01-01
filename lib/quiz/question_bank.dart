@@ -161,6 +161,25 @@ abstract final class QuizQuestionBank {
     return List<QuizQuestion>.unmodifiable(result);
   }
 
+  static List<QuizQuestion> forTraining(
+    String categoryId, {
+    int difficultyMode = 0,
+  }) {
+    final source = byCategory(categoryId);
+    return List<QuizQuestion>.unmodifiable(source.where((question) {
+      switch (difficultyMode) {
+        case 1:
+          return question.difficulty <= 2;
+        case 2:
+          return question.difficulty >= 3 && question.difficulty <= 4;
+        case 3:
+          return question.difficulty >= 4;
+        default:
+          return true;
+      }
+    }));
+  }
+
   static QuizQuestion? questionById(String id) {
     for (final question in questions) {
       if (question.id == id) return question;
