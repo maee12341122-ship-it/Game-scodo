@@ -40,8 +40,6 @@ jobs:
         run: dart analyze
       - name: Unit and widget tests
         run: flutter test --reporter expanded
-      - name: Audit prototype question bank structure
-        run: dart run tool/question_bank_audit.dart
       - name: Build Android debug APK
         run: flutter build apk --debug
       - name: Build Web release

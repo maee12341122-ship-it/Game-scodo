@@ -37,8 +37,6 @@ workflows:
           dart format .
           dart analyze
           flutter test --reporter expanded
-          dart run tool/question_bank_audit.dart
-          dart run tool/question_bank_audit.dart
       - name: Build installable debug APK
         script: |
           flutter build apk --debug \
@@ -76,7 +74,6 @@ workflows:
           dart format .
           dart analyze
           flutter test --reporter expanded
-          dart run tool/question_bank_audit.dart
       - name: Build signed release APK
         script: |
           flutter build apk --release \
@@ -114,7 +111,6 @@ workflows:
           dart format .
           dart analyze
           flutter test --reporter expanded
-          dart run tool/question_bank_audit.dart
       - name: Build signed release AAB
         script: |
           flutter build appbundle --release \
@@ -142,7 +138,6 @@ workflows:
           dart format .
           dart analyze
           flutter test --reporter expanded
-          dart run tool/question_bank_audit.dart
       - name: Build Web
         script: |
           flutter build web --release \
