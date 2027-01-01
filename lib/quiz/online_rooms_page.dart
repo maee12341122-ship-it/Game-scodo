@@ -288,6 +288,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
   int _answeredCount = 0;
   int _totalPlayers = 0;
   int _totalRounds = 0;
+  int _roundCount = 10;
   String? _error;
   String? _actionMessage;
   bool _actionError = false;
@@ -583,7 +584,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
     try {
       await Supabase.instance.client.rpc<Map<String, dynamic>>(
         'start_quiz_room',
-        params: {'p_room_id': widget.roomId, 'p_round_count': 10},
+        params: {'p_room_id': widget.roomId, 'p_round_count': _roundCount},
       );
       await _refresh();
       if (mounted) _showActionMessage('بدأت المسابقة. بالتوفيق للجميع!', false);
@@ -822,7 +823,28 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
                             ),
                           if (isHost && room?['mode'] != 'duel')
                             const SizedBox(height: 10),
-                          if (isHost)
+                          if (isHost) ...[
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                'عدد أسئلة المباراة',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              children: [5, 10, 15, 20].map((count) {
+                                return ChoiceChip(
+                                  label: Text('$count سؤال'),
+                                  selected: _roundCount == count,
+                                  onSelected: _starting
+                                      ? null
+                                      : (_) => setState(() => _roundCount = count),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 12),
                             FilledButton.icon(
                               onPressed: _starting || _members.length < 2 ? null : _startMatch,
                               icon: _starting
@@ -832,9 +854,11 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
                                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                                     )
                                   : const Icon(Icons.play_arrow_rounded),
-                              label: Text(_starting ? 'جارٍ تجهيز الأسئلة…' : 'ابدأ المسابقة · 10 أسئلة'),
-                            )
-                          else
+                              label: Text(_starting
+                                  ? 'جارٍ تجهيز الأسئلة…'
+                                  : 'ابدأ المسابقة · $_roundCount سؤال'),
+                            ),
+                          ] else
                             const Text(
                               'بانتظار منشئ الغرفة لبدء المسابقة.',
                               textAlign: TextAlign.center,
