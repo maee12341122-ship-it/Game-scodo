@@ -20,6 +20,8 @@ void main() {
     expect(find.text('اختر ميدانك'), findsOneWidget);
     expect(find.text('رياضة'), findsOneWidget);
     expect(find.text('ثقافة عامة'), findsOneWidget);
+    expect(find.text('120'), findsOneWidget);
+    expect(find.text('سؤال تدريبي'), findsOneWidget);
     expect(find.text('سودوكو'), findsNothing);
     expect(find.text('كلمات متقاطعة'), findsNothing);
   });
