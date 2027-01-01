@@ -51,7 +51,7 @@ flutter run \
 - `SUPABASE_URL=https://culfutvnfyouaibyphtu.supabase.co`
 - `SUPABASE_PUBLISHABLE_KEY` بقيمة مفتاح `sb_publishable_` من مشروع Game scode.
 
-لا تضع المفتاح في Git أو في ملف YAML. بناء Debug Preview يظل Offline عمداً. مسارات APK Release وAAB Release وWeb Release في `codemagic.yaml` تفرض تفعيل Cloud وتفشل مبكراً إذا كان URL أو مفتاح publishable ناقصاً أو يشير إلى مشروع آخر. لا تُفعّل `service_role` في التطبيق، ولا تغيّر `APP_ENV` إلى `preview` لتجاوز الفحص.
+لا تضع المفتاح في Git أو في ملف YAML. بناء Debug Preview يظل Offline عمداً. أضفت workflow يدويّاً باسم `maydan_android_connected_debug_apk` لبناء Debug متصل بقاعدة مِيدان عند تجهيز المتغيرين أعلاه. مسارات APK Release وAAB Release وWeb Release تفرض تفعيل Cloud وتفشل مبكراً إذا كان URL أو مفتاح publishable ناقصاً أو يشير إلى مشروع آخر. لا تُفعّل `service_role` في التطبيق، ولا تغيّر `APP_ENV` إلى `preview` لتجاوز الفحص.
 
 ## البناء
 
