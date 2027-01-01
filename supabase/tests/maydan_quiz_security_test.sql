@@ -201,13 +201,45 @@ begin
     raise exception 'Authenticated users are missing allowed self-profile update columns';
   end if;
 
-  if has_table_privilege('authenticated','public.quiz_player_stats','UPDATE')
+  if has_table_privilege('public','public.quiz_player_stats','UPDATE')
+     or has_table_privilege('anon','public.quiz_player_stats','UPDATE')
+     or has_table_privilege('authenticated','public.quiz_player_stats','UPDATE') then
+    raise exception 'API roles can update authoritative player statistics directly';
+  end if;
+
+  if has_table_privilege('public','public.quiz_sessions','INSERT')
+     or has_table_privilege('anon','public.quiz_sessions','INSERT')
      or has_table_privilege('authenticated','public.quiz_sessions','INSERT')
+     or has_table_privilege('authenticated','public.quiz_sessions','UPDATE') then
+    raise exception 'API roles can forge quiz sessions directly';
+  end if;
+
+  if has_table_privilege('public','public.quiz_answers','INSERT')
+     or has_table_privilege('anon','public.quiz_answers','INSERT')
      or has_table_privilege('authenticated','public.quiz_answers','INSERT')
+     or has_table_privilege('authenticated','public.quiz_answers','UPDATE') then
+    raise exception 'API roles can forge verified quiz answers directly';
+  end if;
+
+  if has_table_privilege('public','public.quiz_room_members','INSERT')
+     or has_table_privilege('anon','public.quiz_room_members','INSERT')
      or has_table_privilege('authenticated','public.quiz_room_members','INSERT')
+     or has_table_privilege('authenticated','public.quiz_room_members','UPDATE') then
+    raise exception 'API roles can forge room membership directly';
+  end if;
+
+  if has_table_privilege('public','public.quiz_room_answers','INSERT')
+     or has_table_privilege('anon','public.quiz_room_answers','INSERT')
      or has_table_privilege('authenticated','public.quiz_room_answers','INSERT')
-     or has_table_privilege('authenticated','public.quiz_tournament_entries','INSERT') then
-    raise exception 'Authenticated clients can forge points, sessions, answers or room membership';
+     or has_table_privilege('authenticated','public.quiz_room_answers','UPDATE') then
+    raise exception 'API roles can forge room answers directly';
+  end if;
+
+  if has_table_privilege('public','public.quiz_tournament_entries','INSERT')
+     or has_table_privilege('anon','public.quiz_tournament_entries','INSERT')
+     or has_table_privilege('authenticated','public.quiz_tournament_entries','INSERT')
+     or has_table_privilege('authenticated','public.quiz_tournament_entries','UPDATE') then
+    raise exception 'API roles can forge tournament entries directly';
   end if;
 
   if not exists (

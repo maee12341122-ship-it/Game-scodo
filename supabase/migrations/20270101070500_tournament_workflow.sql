@@ -537,3 +537,20 @@ revoke insert,update,delete on public.quiz_tournament_entries
   from public,anon,authenticated;
 grant select on public.quiz_tournament_entries to authenticated;
 
+-- The client never writes scores, sessions, answers or room membership directly.
+-- SECURITY DEFINER RPCs are the only mutation path for these records.
+revoke insert,update,delete on public.quiz_player_stats,
+  public.quiz_sessions,
+  public.quiz_answers,
+  public.quiz_rooms,
+  public.quiz_room_members,
+  public.quiz_room_answers,
+  public.quiz_daily_entries,
+  public.quiz_tournament_entries
+  from public,anon,authenticated;
+
+-- Profile edits are limited to safe, user-owned descriptive columns.
+revoke update on public.quiz_player_profiles from public,anon,authenticated;
+grant update (username,display_name,country_code,avatar_key,is_public)
+  on public.quiz_player_profiles to authenticated;
+
