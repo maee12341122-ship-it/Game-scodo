@@ -52,6 +52,11 @@ begin
     raise exception 'Third member joined a different room';
   end if;
 
+  -- now() is transaction-stable, so explicitly order the fixture members.
+  update public.quiz_room_members
+  set joined_at=clock_timestamp()-interval '1 minute'
+  where room_id=v_room_id and user_id=v_member_b;
+
   select count(*) into v_member_count
   from public.quiz_room_members where room_id=v_room_id;
   if v_member_count <> 3 then
