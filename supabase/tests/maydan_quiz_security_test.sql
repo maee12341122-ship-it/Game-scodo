@@ -47,6 +47,28 @@ begin
     raise exception 'An API role can directly read private quiz answers or assignments';
   end if;
 
+  if not has_table_privilege('authenticated','public.quiz_admin_roles','SELECT') then
+    raise exception 'Authenticated users cannot inspect their own assigned admin role';
+  end if;
+
+  if not has_function_privilege('authenticated','public.admin_create_quiz_question(text,text,text,jsonb,text,smallint,text,text,text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_review_quiz_question(uuid,text,text)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_publish_quiz_question(uuid)','EXECUTE') then
+    raise exception 'Expected content-authoring RPC grants are missing';
+  end if;
+  if has_function_privilege('anon','public.admin_create_quiz_question(text,text,text,jsonb,text,smallint,text,text,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_review_quiz_question(uuid,text,text)','EXECUTE')
+     or has_function_privilege('anon','public.admin_publish_quiz_question(uuid)','EXECUTE') then
+    raise exception 'Anonymous users can call content-authoring RPCs';
+  end if;
+
+  if has_table_privilege('authenticated','public.quiz_questions','INSERT')
+     or has_table_privilege('authenticated','public.quiz_questions','UPDATE')
+     or has_table_privilege('authenticated','public.quiz_question_sources','INSERT')
+     or has_table_privilege('authenticated','public.quiz_question_reviews','INSERT') then
+    raise exception 'Authenticated users can bypass content-authoring RPC validation';
+  end if;
+
   if not has_function_privilege('authenticated','public.start_solo_quiz(text,integer,uuid)','EXECUTE')
      or not has_function_privilege('authenticated','public.submit_solo_quiz_answer(uuid,uuid,text,integer,uuid)','EXECUTE')
      or not has_function_privilege('authenticated','public.create_quiz_room(text,text)','EXECUTE')

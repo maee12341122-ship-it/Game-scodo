@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_config.dart';
 import 'core/maydan_theme.dart';
+import 'quiz/admin_content_page.dart';
 import 'quiz/auth_page.dart';
 import 'quiz/leaderboard_page.dart';
 import 'quiz/party_board_page.dart';
@@ -107,6 +108,10 @@ final GoRouter _router = GoRouter(
     GoRoute(
       path: '/account',
       builder: (context, state) => AuthPage(cloudReady: maydanCloudReady),
+    ),
+    GoRoute(
+      path: '/admin',
+      builder: (context, state) => AdminContentPage(cloudReady: maydanCloudReady),
     ),
     GoRoute(
       path: '/settings',

@@ -30,5 +30,17 @@ void main() {
         expect(QuizQuestionBank.byCategory(category.id), isNotEmpty);
       }
     });
+
+    test('daily challenge mixes questions from all categories', () {
+      expect(QuizQuestionBank.categoryById('mixed').title, 'تحدي اليوم');
+      expect(
+        QuizQuestionBank.byCategory('mixed'),
+        hasLength(QuizQuestionBank.questions.length),
+      );
+      expect(
+        QuizQuestionBank.byCategory('mixed').map((item) => item.categoryId).toSet(),
+        hasLength(QuizQuestionBank.categories.length),
+      );
+    });
   });
 }

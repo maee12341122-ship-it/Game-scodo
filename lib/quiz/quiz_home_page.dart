@@ -24,7 +24,7 @@ class QuizHomePage extends StatelessWidget {
                   const SizedBox(height: 25),
                   const _Greeting(),
                   const SizedBox(height: 19),
-                  _FeaturedArena(onTap: () => context.push('/quiz/setup/culture')),
+                  _FeaturedArena(onTap: () => context.push('/quiz/setup/mixed')),
                   const SizedBox(height: 29),
                   const _SectionHeading(
                     title: 'اختر ميدانك',
@@ -214,7 +214,7 @@ class _FeaturedArena extends StatelessWidget {
                         borderRadius: BorderRadius.circular(30),
                       ),
                       child: const Text(
-                        'ابدأ من هنا',
+                        'تحدي اليوم',
                         style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -232,7 +232,7 @@ class _FeaturedArena extends StatelessWidget {
                     Row(
                       children: [
                         const Text(
-                          '5 أسئلة سريعة',
+                          '5 أسئلة متنوعة',
                           style: TextStyle(color: Color(0xFFD2D8E4), fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(width: 12),

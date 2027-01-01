@@ -165,6 +165,14 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: const Text('إدارة المحتوى'),
+                  subtitle: const Text('لوحة مراجعة وإدارة بنك الأسئلة'),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => context.push('/admin'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.settings_outlined),
                   title: const Text('الإعدادات'),
                   subtitle: const Text('خيارات التطبيق والخصوصية'),

@@ -129,14 +129,27 @@ abstract final class QuizQuestionBank {
     const QuizQuestion(id: 'is-005', categoryId: 'islamic', prompt: 'ما الشهر الذي يصوم فيه المسلمون شهر رمضان؟', options: ['الشهر السابع', 'الشهر الثامن', 'الشهر التاسع', 'الشهر العاشر'], correctIndex: 2, explanation: 'رمضان هو الشهر التاسع في التقويم الهجري.', sourceLabel: 'التقويم الهجري'),
   ];
 
-  static QuizCategory categoryById(String id) =>
-      categories.firstWhere(
-        (category) => category.id == id,
-        orElse: () => categories[1],
-      );
+  static const dailyCategory = QuizCategory(
+    id: 'mixed',
+    title: 'تحدي اليوم',
+    subtitle: 'أسئلة من كل الميادين',
+    icon: Icons.bolt_rounded,
+    color: Color(0xFF17223B),
+    darkColor: Color(0xFF17223B),
+    questionCount: 5,
+  );
 
-  static List<QuizQuestion> byCategory(String id) =>
-      questions.where((question) => question.categoryId == id).toList();
+  static QuizCategory categoryById(String id) {
+    if (id == 'mixed') return dailyCategory;
+    return categories.firstWhere(
+      (category) => category.id == id,
+      orElse: () => categories[1],
+    );
+  }
+
+  static List<QuizQuestion> byCategory(String id) => id == 'mixed'
+      ? List<QuizQuestion>.unmodifiable(questions)
+      : questions.where((question) => question.categoryId == id).toList();
 
   static QuizQuestion? partyQuestion(String categoryId, int points) {
     final list = byCategory(categoryId);
