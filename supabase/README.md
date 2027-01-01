@@ -6,6 +6,11 @@
 
 - الترحيلات القديمة تمثل تاريخ Mind Orbit / Game-scodo.
 - 20270101060000_maydan_quiz_platform.sql يضيف مخطط مِيدان بشكل مستقل.
+- 20270101061000_quiz_content_admin_workflow.sql يضيف مسار إدارة ومراجعة الأسئلة.
+- 20270101061500_quiz_room_and_profile_hardening.sql يقوي صلاحيات الملفات والغرف.
+- 20270101062000_quiz_room_lifecycle.sql يضيف مغادرة آمنة للغرف ونقل المضيف.
+- 20270101062500_enable_quiz_room_realtime.sql يضيف جداول الغرف إلى بث Realtime.
+- 20270101063000_content_review_separation_of_duties.sql يمنع المراجع من اعتماد سؤاله.
 - لا يسقط الجداول القديمة أو بيانات المراحل.
 - مفاتيح إجابات المسابقات في schema خاص غير مكشوف للعميل.
 
@@ -26,7 +31,9 @@
 ## اختبارات SQL
 
 - `supabase/tests/maydan_quiz_security_test.sql`: فحص بنية RLS والصلاحيات.
-- `supabase/tests/maydan_solo_quiz_workflow_test.sql`: اختبار تكاملي لمسابقة فردية كاملة، مع اختبار ترتيب الأسئلة المتصل، وسرية مفاتيح الإجابة، وإعادة إرسال الإجابة.
+- `supabase/tests/maydan_solo_quiz_workflow_test.sql`: اختبار تكاملي لمسابقة فردية كاملة، مع ترتيب الأسئلة وسرية المفاتيح وidempotency.
+- `supabase/tests/maydan_room_lifecycle_test.sql`: اختبار إنشاء الغرفة والانضمام ونقل المضيف ومغادرة كل اللاعبين.
+- `supabase/tests/maydan_content_review_workflow_test.sql`: اختبار استقلال المراجع واعتماد السؤال ونشره.
 
 شغّل الاختبارات في معاملة على قاعدة تطوير فقط؛ اختبار المسابقة ينشئ حسابًا وأسئلة اصطناعية ثم يتراجع عن المعاملة.
 

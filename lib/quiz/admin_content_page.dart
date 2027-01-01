@@ -75,7 +75,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
 
       final questionRows = await client
           .from('quiz_questions')
-          .select('question_id,question_code,category_id,question_ar,content_status,difficulty,created_at')
+          .select('question_id,question_code,category_id,question_ar,content_status,difficulty,created_at,created_by')
           .order('created_at', ascending: false)
           .limit(80);
 
@@ -449,6 +449,8 @@ class _AdminContentPageState extends State<AdminContentPage> {
           orElse: () => null,
         );
     final categoryName = category?['title_ar'] as String? ?? 'فئة غير معروفة';
+    final authoredByMe =
+        item['created_by'] == Supabase.instance.client.auth.currentUser?.id;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -498,7 +500,19 @@ class _AdminContentPageState extends State<AdminContentPage> {
                 ' · مستوى ' + (item['difficulty'] ?? '').toString(),
             style: const TextStyle(color: MaydanColors.muted, fontSize: 10),
           ),
-          if (_canReview && status == 'draft') ...[
+          if (_canReview && status == 'draft' && authoredByMe) ...[
+            const SizedBox(height: 9),
+            const Text(
+              'هذا السؤال من إنشائك. يجب أن يراجعه مستخدم آخر قبل اعتماده.',
+              style: TextStyle(
+                color: MaydanColors.muted,
+                fontSize: 11,
+                height: 1.4,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (_canReview && status == 'draft' && !authoredByMe) ...[
             const SizedBox(height: 10),
             Row(
               children: [
