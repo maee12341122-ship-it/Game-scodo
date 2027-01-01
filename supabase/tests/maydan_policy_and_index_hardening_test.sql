@@ -99,4 +99,4 @@ begin
     raise exception 'Archived puzzle tables remain in the Realtime publication';
   end if;
 end
-$;
+$$;
