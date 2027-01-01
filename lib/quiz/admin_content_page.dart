@@ -332,7 +332,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
     if (_working) return;
     setState(() => _working = true);
     try {
-      await Supabase.instance.client.rpc(name, params: params);
+      await Supabase.instance.client.rpc<dynamic>(name, params: params);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم تحديث حالة السؤال.')),

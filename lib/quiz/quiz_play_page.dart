@@ -127,7 +127,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           title: Text(category.title),
           actions: [
             TextButton(
-              onPressed: () => _confirmExit(context),
+              onPressed: () => _confirmExit(),
               child: const Text('إنهاء'),
             ),
             const SizedBox(width: 8),
