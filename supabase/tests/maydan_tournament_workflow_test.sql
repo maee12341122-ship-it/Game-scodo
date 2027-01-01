@@ -109,6 +109,17 @@ begin
   set starts_at=clock_timestamp()-interval '1 second'
   where tournament_id=v_tournament;
 
+  select exists (
+    select 1
+    from public.list_quiz_tournaments(20) listed
+    where listed.tournament_id=v_tournament
+      and listed.status='active'
+      and listed.joined_by_me
+  ) into v_is_listed;
+  if not v_is_listed then
+    raise exception 'Scheduled tournament did not appear as active after its start time';
+  end if;
+
   begin
     perform public.start_quiz_tournament(v_tournament);
     raise exception 'Tournament started before its scheduled time';

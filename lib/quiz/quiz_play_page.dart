@@ -62,6 +62,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     if (_serverMode) {
       _repository = QuizSessionRepository(Supabase.instance.client);
       unawaited(_loadServerSession());
+    } else if (widget.config.tournamentId != null) {
+      _loading = false;
+      _loadError = 'البطولات تتطلب اتصالًا بحساب مِيدان. أعد تسجيل الدخول ثم حاول مجددًا.';
+      _questions = <QuizQuestion>[];
     } else {
       _loadLocalSession();
     }

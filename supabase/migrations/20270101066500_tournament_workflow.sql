@@ -133,6 +133,9 @@ as $$
     case
       when t.status in ('registration','active')
        and t.ends_at<=clock_timestamp() then 'completed'
+      when t.status='registration'
+       and t.starts_at is not null
+       and clock_timestamp()>=t.starts_at then 'active'
       else t.status
     end as status,
     t.starts_at,
