@@ -182,6 +182,14 @@ begin
       v_host_score,v_guest_score;
   end if;
 
+  -- A delayed retry after the match is completed must return the previous result.
+  v_replay := public.submit_quiz_room_answer(
+    v_room_id,'A',10000,v_idempotency
+  );
+  if (v_replay ->> 'idempotent_replay')::boolean is not true then
+    raise exception 'Completed-match answer retry was not idempotent: %',v_replay;
+  end if;
+
   -- A second game checks server-enforced round timeout and automatic advancement.
   perform set_config('request.jwt.claim.sub',v_host::text,true);
   v_payload := public.create_quiz_room('duel','اختبار انتهاء وقت الجولة');
