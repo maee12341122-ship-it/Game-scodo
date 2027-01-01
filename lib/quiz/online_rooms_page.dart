@@ -18,6 +18,9 @@ class _OnlineRoomsPageState extends State<OnlineRoomsPage> {
   String? _message;
   bool _isError = false;
 
+  bool get _signedIn =>
+      widget.cloudReady && Supabase.instance.client.auth.currentUser != null;
+
   @override
   void dispose() {
     _code.dispose();
@@ -25,9 +28,16 @@ class _OnlineRoomsPageState extends State<OnlineRoomsPage> {
   }
 
   bool _ready() {
-    if (!widget.cloudReady || Supabase.instance.client.auth.currentUser == null) {
+    if (!widget.cloudReady) {
       setState(() {
-        _message = 'سجّل الدخول أولًا، وتأكد من تهيئة خدمة الحسابات.';
+        _message = 'خدمة الحسابات غير مهيأة بعد. تابع اللعب الفردي محليًا.';
+        _isError = true;
+      });
+      return false;
+    }
+    if (Supabase.instance.client.auth.currentUser == null) {
+      setState(() {
+        _message = 'تحتاج إلى تسجيل الدخول لإنشاء غرفة أو الانضمام إليها.';
         _isError = true;
       });
       return false;
@@ -212,6 +222,14 @@ class _OnlineRoomsPageState extends State<OnlineRoomsPage> {
             if (_busy) ...[
               const SizedBox(height: 16),
               const Center(child: CircularProgressIndicator()),
+            ],
+            if (!_signedIn) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => unawaited(context.push('/account')),
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('تسجيل الدخول أو إنشاء حساب'),
+              ),
             ],
             const SizedBox(height: 18),
             Container(

@@ -51,6 +51,24 @@ begin
     raise exception 'Authenticated users cannot inspect their own assigned admin role';
   end if;
 
+  if exists (
+    select 1 from pg_publication
+    where pubname='supabase_realtime' and not puballtables
+  ) and (
+    not exists (
+      select 1 from pg_publication_tables
+      where pubname='supabase_realtime'
+        and schemaname='public' and tablename='quiz_rooms'
+    )
+    or not exists (
+      select 1 from pg_publication_tables
+      where pubname='supabase_realtime'
+        and schemaname='public' and tablename='quiz_room_members'
+    )
+  ) then
+    raise exception 'Quiz room tables are not published for Realtime';
+  end if;
+
   if not has_function_privilege('authenticated','public.leave_quiz_room(uuid)','EXECUTE') then
     raise exception 'Authenticated users cannot leave a waiting quiz room';
   end if;
