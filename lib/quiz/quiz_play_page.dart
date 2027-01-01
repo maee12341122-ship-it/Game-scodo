@@ -43,6 +43,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   String? _pendingAnswerIdempotencyKey;
   int? _pendingServerOptionIndex;
   int? _pendingElapsedMilliseconds;
+  DateTime? _currentServerQuestionActivatedAt;
+  DateTime? _nextServerQuestionActivatedAt;
 
   QuizQuestion get _current => _questions[_index];
 
@@ -81,6 +83,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       );
       if (!mounted) return;
       _serverSession = session;
+      _currentServerQuestionActivatedAt =
+          session.questions.isEmpty ? null : session.questions.first.activatedAt;
       _questions = session.questions.map((question) {
         return QuizQuestion(
           id: question.id,
@@ -138,6 +142,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       _selectedIndex = null;
       _locked = false;
       _serverFeedback = null;
+      _currentServerQuestionActivatedAt = null;
+      _nextServerQuestionActivatedAt = null;
       _pendingServerOptionIndex = null;
       _pendingAnswerIdempotencyKey = null;
       _loadError = null;
@@ -150,7 +156,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   void _startTimer() {
     _timer?.cancel();
     if (_serverMode && _serverSession != null) {
-      final activatedAt = _serverSession!.questions[_index].activatedAt;
+      final activatedAt = _currentServerQuestionActivatedAt ??
+          DateTime.now().toUtc();
       final elapsedMilliseconds = DateTime.now()
           .toUtc()
           .difference(activatedAt.toUtc())
@@ -257,6 +264,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           (_pendingElapsedMilliseconds! / 1000).ceil();
       setState(() {
         _serverFeedback = feedback;
+        _nextServerQuestionActivatedAt = feedback.nextQuestionActivatedAt;
         _score = feedback.score;
         _locked = true;
         _submitting = false;
@@ -339,7 +347,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     setState(() {
       _index++;
       if (_serverMode && _serverSession != null) {
-        final activatedAt = _serverSession!.questions[_index].activatedAt;
+        _currentServerQuestionActivatedAt =
+            _nextServerQuestionActivatedAt ?? DateTime.now().toUtc();
+        _nextServerQuestionActivatedAt = null;
+        final activatedAt = _currentServerQuestionActivatedAt!;
         final elapsedMilliseconds = DateTime.now()
             .toUtc()
             .difference(activatedAt.toUtc())

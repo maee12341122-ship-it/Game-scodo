@@ -17,7 +17,7 @@ class ServerQuizQuestion {
   final List<String> optionKeys;
   final List<String> optionLabels;
   final int difficulty;
-  final DateTime activatedAt;
+  final DateTime? activatedAt;
 }
 
 class ServerQuizSession {
@@ -41,6 +41,7 @@ class ServerQuizAnswer {
     required this.explanation,
     required this.idempotentReplay,
     required this.timedOut,
+    required this.nextQuestionActivatedAt,
   });
 
   final bool isCorrect;
@@ -52,6 +53,7 @@ class ServerQuizAnswer {
   final String explanation;
   final bool idempotentReplay;
   final bool timedOut;
+  final DateTime? nextQuestionActivatedAt;
 }
 
 class QuizSessionRepository {
@@ -121,8 +123,7 @@ class QuizSessionRepository {
           optionKeys: List<String>.unmodifiable(keys),
           optionLabels: List<String>.unmodifiable(labels),
           difficulty: (item['difficulty'] as num?)?.toInt() ?? 1,
-          activatedAt: DateTime.tryParse(item['activated_at']?.toString() ?? '') ??
-              DateTime.now().toUtc(),
+          activatedAt: DateTime.tryParse(item['activated_at']?.toString() ?? ''),
         ),
       );
     }
@@ -173,6 +174,9 @@ class QuizSessionRepository {
       explanation: response['explanation_ar']?.toString() ?? '',
       idempotentReplay: response['idempotent_replay'] == true,
       timedOut: response['timed_out'] == true,
+      nextQuestionActivatedAt: DateTime.tryParse(
+        response['next_question_activated_at']?.toString() ?? '',
+      ),
     );
   }
 

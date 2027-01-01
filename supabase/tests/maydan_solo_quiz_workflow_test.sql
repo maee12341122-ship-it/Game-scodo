@@ -25,6 +25,8 @@ declare
   v_position smallint;
   v_question uuid;
   v_count integer;
+  v_active_count integer;
+  v_activation timestamptz;
   v_positions smallint[];
   v_status text;
   v_score integer;
@@ -135,6 +137,20 @@ begin
     raise exception 'Question positions must be contiguous 1..5, got %',v_positions;
   end if;
 
+  select count(*) into v_active_count
+  from maydan_private.quiz_session_questions
+  where session_id=v_session_id and activated_at is not null;
+  if v_active_count <> 1 then
+    raise exception 'Only the first question should have an active timer, found %',v_active_count;
+  end if;
+
+  select activated_at into v_activation
+  from maydan_private.quiz_session_questions
+  where session_id=v_session_id and position=1;
+  if v_activation is null then
+    raise exception 'The first question must have a server activation timestamp';
+  end if;
+
   v_session_replay := (
     public.start_solo_quiz('culture',5,v_start_key) ->> 'session_id'
   )::uuid;
@@ -169,6 +185,30 @@ begin
       raise exception 'Expected verified correct answer at position %, got %',v_position,v_answer;
     end if;
 
+    if v_position < 5 then
+      if nullif(v_answer ->> 'next_question_activated_at','') is null then
+        raise exception 'Next question activation timestamp missing after position %: %',
+          v_position,v_answer;
+      end if;
+      select activated_at into v_activation
+      from maydan_private.quiz_session_questions
+      where session_id=v_session_id and position=v_position+1;
+      if v_activation is null
+         or v_activation <> (v_answer ->> 'next_question_activated_at')::timestamptz then
+        raise exception 'Next question activation time does not match the server response: %',v_answer;
+      end if;
+      select count(*) into v_active_count
+      from maydan_private.quiz_session_questions
+      where session_id=v_session_id
+        and position > v_position+1
+        and activated_at is not null;
+      if v_active_count <> 0 then
+        raise exception 'Future question timers started before they became current';
+      end if;
+    elsif nullif(v_answer ->> 'next_question_activated_at','') is not null then
+      raise exception 'Completed session unexpectedly returned a next activation timestamp';
+    end if;
+
     if v_position=1 then
       v_first_question := v_question;
 
@@ -180,8 +220,10 @@ begin
         v_first_answer_key
       );
 
-      if coalesce((v_replay ->> 'idempotent_replay')::boolean,false) is not true then
-        raise exception 'Identical answer replay was not marked idempotent: %',v_replay;
+      if coalesce((v_replay ->> 'idempotent_replay')::boolean,false) is not true
+         or v_replay ->> 'next_question_activated_at' is distinct from
+              v_answer ->> 'next_question_activated_at' then
+        raise exception 'Identical answer replay did not preserve the next activation: %',v_replay;
       end if;
 
       begin
