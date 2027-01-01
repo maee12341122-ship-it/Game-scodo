@@ -34,8 +34,8 @@ void main() {
     });
 
     test('training presets provide a progressively harder question pool', () {
-      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 1).length, 9);
-      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 2).length, 6);
+      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 1).length, 10);
+      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 2).length, 7);
       expect(QuizQuestionBank.forTraining('culture', difficultyMode: 3).length, 6);
     });
 
