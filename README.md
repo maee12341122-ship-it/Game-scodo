@@ -69,7 +69,7 @@ flutter build web --release
 - `docs/ARCHITECTURE.md`: معمارية العميل والخدمات.
 - `docs/REBUILD_AND_CUTOVER_PLAN.md`: مراحل التحويل الآمن.
 - `docs/PRODUCT_REQUIREMENTS.md`: متطلبات المنتج.
-- `supabase/migrations/`: مخطط مِيدان الإضافي.
+- `supabase/migrations/`: سجل الترحيلات التاريخي للعبة (52 ملفاً)، ثم ترحيل الأرشفة، ثم ترحيلات مِيدان الـ15؛ يعيد CI بناء مسار التحويل كاملاً.
 
 ## حالة قاعدة Supabase الحالية
 
