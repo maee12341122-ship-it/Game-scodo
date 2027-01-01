@@ -243,6 +243,7 @@ create table maydan_private.quiz_room_rounds (
   question_id uuid not null references public.quiz_questions(question_id) on delete restrict,
   points integer not null default 100 check (points between 50 and 1000),
   status text not null default 'pending' check (status in ('pending','active','completed')),
+  activated_at timestamptz not null default now(),
   primary key (room_id,round_number)
 );
 alter table maydan_private.quiz_room_rounds enable row level security;

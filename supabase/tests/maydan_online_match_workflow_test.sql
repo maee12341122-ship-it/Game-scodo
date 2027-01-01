@@ -8,6 +8,10 @@ declare
   v_guest uuid := gen_random_uuid();
   v_room_id uuid;
   v_room_code text;
+  v_timeout_room_id uuid;
+  v_timeout_room_code text;
+  v_expiry jsonb;
+  v_timed_out_count integer;
   v_source uuid;
   v_question uuid;
   v_payload jsonb;
@@ -178,7 +182,50 @@ begin
       v_host_score,v_guest_score;
   end if;
 
-  raise notice 'Maydan online match smoke test passed for room %',v_room_id;
+  -- A second game checks server-enforced round timeout and automatic advancement.
+  perform set_config('request.jwt.claim.sub',v_host::text,true);
+  v_payload := public.create_quiz_room('duel','اختبار انتهاء وقت الجولة');
+  v_timeout_room_id := (v_payload ->> 'room_id')::uuid;
+  v_timeout_room_code := v_payload ->> 'room_code';
+
+  perform set_config('request.jwt.claim.sub',v_guest::text,true);
+  perform public.join_quiz_room(v_timeout_room_code);
+
+  perform set_config('request.jwt.claim.sub',v_host::text,true);
+  perform public.start_quiz_room(v_timeout_room_id,5);
+
+  update maydan_private.quiz_room_rounds
+  set activated_at=now()-interval '90 seconds'
+  where room_id=v_timeout_room_id
+    and round_number=1
+    and status='active';
+
+  v_expiry := public.expire_quiz_room_round(v_timeout_room_id);
+  if (v_expiry ->> 'expired')::boolean is not true
+     or (v_expiry ->> 'timed_out_players')::integer <> 2
+     or (v_expiry ->> 'next_round_number')::integer <> 2 then
+    raise exception 'Expired round did not time out two players and advance: %',v_expiry;
+  end if;
+
+  select count(*) into v_timed_out_count
+  from public.quiz_room_answers a
+  where a.room_id=v_timeout_room_id
+    and a.round_number=1
+    and a.selected_option_key='__timeout__'
+    and not a.is_correct
+    and a.points_earned=0;
+
+  if v_timed_out_count <> 2 then
+    raise exception 'Expected two zero-point timeout records, received %',v_timed_out_count;
+  end if;
+
+  v_state := public.get_quiz_room_state(v_timeout_room_id);
+  if (v_state -> 'current_question' ->> 'round_number')::integer <> 2 then
+    raise exception 'Timed-out match did not activate round two: %',v_state;
+  end if;
+
+  raise notice 'Maydan online match and timeout smoke tests passed for rooms % and %',
+    v_room_id,v_timeout_room_id;
 end
 $$;
 

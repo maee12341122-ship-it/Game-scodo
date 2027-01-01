@@ -270,6 +270,10 @@ class OnlineRoomPage extends StatefulWidget {
 
 class _OnlineRoomPageState extends State<OnlineRoomPage> {
   Timer? _fallbackTimer;
+  Timer? _roundDeadlineTimer;
+  Timer? _countdownTimer;
+  int _secondsRemaining = 60;
+  int _expiryRetrySeconds = 10;
   RealtimeChannel? _roomChannel;
   bool _loading = true;
   bool _refreshing = false;
@@ -334,6 +338,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
   @override
   void dispose() {
     _fallbackTimer?.cancel();
+    _roundDeadlineTimer?.cancel();
+    _countdownTimer?.cancel();
     final channel = _roomChannel;
     if (channel != null) {
       unawaited(Supabase.instance.client.removeChannel(channel));
@@ -356,6 +362,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
 
   Future<void> _refresh() async {
     if (!widget.cloudReady || _refreshing || !mounted) return;
+    var scheduleExpiry = false;
     _refreshing = true;
     try {
       final state = await Supabase.instance.client.rpc<Map<String, dynamic>>(
@@ -368,9 +375,36 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       final oldQuestionId = _currentQuestion?['question_id'];
       final newQuestionId = nextQuestion?['question_id'];
       if (oldQuestionId != newQuestionId) {
-        _questionStartedAt = DateTime.now();
+        _roundDeadlineTimer?.cancel();
+        _countdownTimer?.cancel();
+        _questionStartedAt = nextQuestion == null
+            ? null
+            : DateTime.tryParse(nextQuestion['activated_at']?.toString() ?? '') ??
+                DateTime.now();
+        _secondsRemaining = _questionStartedAt == null
+            ? 0
+            : math.max(
+                0,
+                60 - DateTime.now().difference(_questionStartedAt!).inSeconds,
+              );
+        if (_questionStartedAt != null) {
+          final roundStartedAt = _questionStartedAt!;
+          _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+            if (!mounted) {
+              timer.cancel();
+              return;
+            }
+            final remaining = math.max(
+              0,
+              60 - DateTime.now().difference(roundStartedAt).inSeconds,
+            );
+            setState(() => _secondsRemaining = remaining);
+            if (remaining == 0) timer.cancel();
+          });
+        }
         _lastFeedback = null;
         _lastFeedbackRound = null;
+        scheduleExpiry = nextQuestion != null;
       }
       setState(() {
         _room = nextRoom;
@@ -398,6 +432,40 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       });
     } finally {
       _refreshing = false;
+      if (scheduleExpiry) unawaited(_scheduleRoundExpiry());
+    }
+  }
+
+  Future<void> _scheduleRoundExpiry() async {
+    if (!widget.cloudReady || !mounted || _currentQuestion == null) return;
+    _roundDeadlineTimer?.cancel();
+    try {
+      final result = await Supabase.instance.client.rpc<Map<String, dynamic>>(
+        'expire_quiz_room_round',
+        params: {'p_room_id': widget.roomId},
+      );
+      if (!mounted) return;
+      _expiryRetrySeconds = 10;
+      if (result['expired'] == true) {
+        await _refresh();
+        return;
+      }
+      final seconds = (result['seconds_remaining'] as num?)
+              ?.toInt()
+              .clamp(1, 60)
+              .toInt() ??
+          60;
+      _roundDeadlineTimer = Timer(
+        Duration(seconds: seconds),
+        () => unawaited(_scheduleRoundExpiry()),
+      );
+    } catch (_) {
+      final retryAfter = _expiryRetrySeconds;
+      _expiryRetrySeconds = math.min(60, _expiryRetrySeconds * 2);
+      _roundDeadlineTimer = Timer(
+        Duration(seconds: retryAfter),
+        () => unawaited(_scheduleRoundExpiry()),
+      );
     }
   }
 
@@ -488,6 +556,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       await _refresh();
     } on PostgrestException catch (error) {
       if (mounted) _showActionMessage(_friendlyAnswerError(error.message), true);
+      if (error.message.toLowerCase().contains('round_expired')) {
+        unawaited(_scheduleRoundExpiry());
+      }
     } catch (_) {
       if (mounted) {
         _showActionMessage('تعذر إرسال الإجابة. تحقق من الاتصال وحاول مجددًا.', true);
@@ -502,6 +573,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
     if (value.contains('answer_already_submitted')) return 'تم تسجيل إجابتك في هذا السؤال بالفعل.';
     if (value.contains('room_not_in_progress')) return 'هذه المسابقة ليست في حالة لعب الآن.';
     if (value.contains('active_round_not_found')) return 'لم يعد هذا السؤال نشطًا. حدّث حالة الغرفة.';
+    if (value.contains('round_expired')) return 'انتهى وقت الإجابة. جارٍ الانتقال إلى الجولة التالية.';
     if (value.contains('invalid_option_key')) return 'الخيار المحدد غير صالح.';
     return 'لم تُقبل الإجابة. حدّث الغرفة وحاول مجددًا.';
   }
@@ -829,7 +901,26 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
             ),
           ),
           const SizedBox(height: 6),
-          Text('تمت الإجابة من $_answeredCount من $_totalPlayers لاعبين', style: Theme.of(context).textTheme.bodySmall),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'تمت الإجابة من $_answeredCount من $_totalPlayers لاعبين',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              Text(
+                '$_secondsRemaining ثانية',
+                style: TextStyle(
+                  color: _secondsRemaining <= 10
+                      ? MaydanColors.coral
+                      : MaydanColors.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 18),
           Text(
             question['question_ar'] as String? ?? '',

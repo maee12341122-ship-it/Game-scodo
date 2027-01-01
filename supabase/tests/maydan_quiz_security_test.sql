@@ -71,13 +71,15 @@ begin
 
   if not has_function_privilege('authenticated','public.get_quiz_room_state(uuid)','EXECUTE')
      or not has_function_privilege('authenticated','public.start_quiz_room(uuid,integer)','EXECUTE')
-     or not has_function_privilege('authenticated','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE') then
+     or not has_function_privilege('authenticated','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.expire_quiz_room_round(uuid)','EXECUTE') then
     raise exception 'Authenticated users are missing online-match RPC execute grants';
   end if;
 
   if has_function_privilege('anon','public.get_quiz_room_state(uuid)','EXECUTE')
      or has_function_privilege('anon','public.start_quiz_room(uuid,integer)','EXECUTE')
-     or has_function_privilege('anon','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE') then
+     or has_function_privilege('anon','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE')
+     or has_function_privilege('anon','public.expire_quiz_room_round(uuid)','EXECUTE') then
     raise exception 'Anonymous users can call protected online-match RPCs';
   end if;
 

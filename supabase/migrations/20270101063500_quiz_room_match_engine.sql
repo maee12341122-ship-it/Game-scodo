@@ -101,7 +101,9 @@ begin
       'difficulty',q.difficulty,
       'round_number',r.round_number,
       'points',r.points,
-      'total_rounds',v_total_rounds
+      'total_rounds',v_total_rounds,
+      'activated_at',r.activated_at,
+      'deadline_at',r.activated_at + interval '60 seconds'
     )
     into v_current_question
     from maydan_private.quiz_room_rounds r
@@ -320,9 +322,6 @@ begin
   if not found then
     raise exception 'room_unavailable' using errcode='P0002';
   end if;
-  if v_room.status <> 'in_progress' then
-    raise exception 'room_not_in_progress' using errcode='55000';
-  end if;
   if not exists (
     select 1 from public.quiz_room_members m
     where m.room_id=p_room_id and m.user_id=v_user
@@ -358,6 +357,10 @@ begin
     );
   end if;
 
+  if v_room.status <> 'in_progress' then
+    raise exception 'room_not_in_progress' using errcode='55000';
+  end if;
+
   select * into v_round
   from maydan_private.quiz_room_rounds r
   where r.room_id=p_room_id
@@ -366,6 +369,9 @@ begin
   for update;
   if not found then
     raise exception 'active_round_not_found' using errcode='P0002';
+  end if;
+  if now() >= v_round.activated_at + interval '60 seconds' then
+    raise exception 'round_expired' using errcode='55000';
   end if;
 
   if exists (
@@ -445,7 +451,7 @@ begin
       where room_id=p_room_id;
     else
       update maydan_private.quiz_room_rounds
-      set status='active'
+      set status='active',activated_at=now()
       where room_id=p_room_id and round_number=v_next_round;
 
       update public.quiz_rooms
@@ -469,15 +475,145 @@ begin
 end;
 $$;
 
+create or replace function public.expire_quiz_room_round(p_room_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user uuid := (select auth.uid());
+  v_room public.quiz_rooms%rowtype;
+  v_round maydan_private.quiz_room_rounds%rowtype;
+  v_timed_out integer := 0;
+  v_next_round smallint;
+  v_new_status text := 'in_progress';
+begin
+  if v_user is null then
+    raise exception 'authentication_required' using errcode='28000';
+  end if;
+  if p_room_id is null then
+    raise exception 'room_id_required' using errcode='22023';
+  end if;
+
+  select * into v_room
+  from public.quiz_rooms r
+  where r.room_id=p_room_id
+  for update;
+  if not found then
+    raise exception 'room_unavailable' using errcode='P0002';
+  end if;
+  if not exists (
+    select 1 from public.quiz_room_members m
+    where m.room_id=p_room_id and m.user_id=v_user
+  ) then
+    raise exception 'not_room_member' using errcode='42501';
+  end if;
+  if v_room.status <> 'in_progress' then
+    return jsonb_build_object(
+      'expired',false,
+      'room_status',v_room.status,
+      'timed_out_players',0
+    );
+  end if;
+
+  select * into v_round
+  from maydan_private.quiz_room_rounds r
+  where r.room_id=p_room_id
+    and r.round_number=v_room.current_round_number
+    and r.status='active'
+  for update;
+  if not found then
+    return jsonb_build_object(
+      'expired',false,
+      'room_status',v_room.status,
+      'timed_out_players',0
+    );
+  end if;
+
+  if now() < v_round.activated_at + interval '60 seconds' then
+    return jsonb_build_object(
+      'expired',false,
+      'room_status',v_room.status,
+      'round_number',v_round.round_number,
+      'seconds_remaining',
+        greatest(0,ceil(extract(epoch from (
+          v_round.activated_at + interval '60 seconds' - now()
+        )))::integer),
+      'timed_out_players',0
+    );
+  end if;
+
+  insert into public.quiz_room_answers(
+    room_id,round_number,user_id,selected_option_key,is_correct,
+    points_earned,elapsed_ms,idempotency_key
+  )
+  select
+    p_room_id,
+    v_round.round_number,
+    m.user_id,
+    '__timeout__',
+    false,
+    0,
+    60000,
+    gen_random_uuid()
+  from public.quiz_room_members m
+  where m.room_id=p_room_id
+    and not exists (
+      select 1 from public.quiz_room_answers a
+      where a.room_id=p_room_id
+        and a.round_number=v_round.round_number
+        and a.user_id=m.user_id
+    );
+
+  get diagnostics v_timed_out = row_count;
+
+  update maydan_private.quiz_room_rounds
+  set status='completed'
+  where room_id=p_room_id and round_number=v_round.round_number;
+
+  select min(r.round_number) into v_next_round
+  from maydan_private.quiz_room_rounds r
+  where r.room_id=p_room_id and r.status='pending';
+
+  if v_next_round is null then
+    v_new_status := 'completed';
+    update public.quiz_rooms
+    set status='completed',
+        completed_at=now(),
+        current_round_number=0
+    where room_id=p_room_id;
+  else
+    update maydan_private.quiz_room_rounds
+    set status='active',activated_at=now()
+    where room_id=p_room_id and round_number=v_next_round;
+
+    update public.quiz_rooms
+    set current_round_number=v_next_round
+    where room_id=p_room_id;
+  end if;
+
+  return jsonb_build_object(
+    'expired',true,
+    'timed_out_players',v_timed_out,
+    'round_number',v_round.round_number,
+    'next_round_number',v_next_round,
+    'room_status',v_new_status
+  );
+end;
+$;
+
 revoke all on function public.get_quiz_room_state(uuid) from public,anon;
 revoke all on function public.start_quiz_room(uuid,integer) from public,anon;
 revoke all on function public.submit_quiz_room_answer(uuid,text,integer,uuid)
   from public,anon;
+revoke all on function public.expire_quiz_room_round(uuid) from public,anon;
 
 grant execute on function public.get_quiz_room_state(uuid) to authenticated;
 grant execute on function public.start_quiz_room(uuid,integer) to authenticated;
 grant execute on function public.submit_quiz_room_answer(uuid,text,integer,uuid)
   to authenticated;
+grant execute on function public.expire_quiz_room_round(uuid) to authenticated;
 
 -- The client receives only room/member/answer change notifications; answer keys stay private.
 do $$
