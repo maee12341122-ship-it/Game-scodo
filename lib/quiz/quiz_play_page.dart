@@ -81,13 +81,16 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     if (repository == null) return;
     try {
       _startIdempotencyKey ??= repository.createIdempotencyKey();
-      final session = widget.config.dailyChallenge
-          ? await repository.startDaily()
-          : await repository.start(
-              categoryId: widget.config.categoryId,
-              questionCount: widget.config.questionCount,
-              idempotencyKey: _startIdempotencyKey!,
-            );
+      final tournamentId = widget.config.tournamentId;
+      final session = tournamentId != null
+          ? await repository.startTournament(tournamentId: tournamentId)
+          : widget.config.dailyChallenge
+              ? await repository.startDaily()
+              : await repository.start(
+                  categoryId: widget.config.categoryId,
+                  questionCount: widget.config.questionCount,
+                  idempotencyKey: _startIdempotencyKey!,
+                );
       if (!mounted) return;
       _serverSession = session;
       if (session.serverNow != null) {
@@ -102,9 +105,11 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           options: question.optionLabels,
           correctIndex: -1,
           explanation: '',
-          sourceLabel: widget.config.dailyChallenge
-              ? 'تحدي اليوم'
-              : 'محتوى ميدان',
+          sourceLabel: tournamentId != null
+              ? 'بطولة مِيدان'
+              : widget.config.dailyChallenge
+                  ? 'تحدي اليوم'
+                  : 'محتوى مِيدان',
         );
       }).toList(growable: false);
       _index = (session.currentQuestionNumber - 1)
@@ -172,9 +177,11 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         options: serverQuestion.optionLabels,
         correctIndex: correctIndex,
         explanation: answer.explanation,
-        sourceLabel: widget.config.dailyChallenge
-            ? 'تحدي اليوم'
-            : 'محتوى ميدان',
+        sourceLabel: widget.config.tournamentId != null
+            ? 'بطولة مِيدان'
+            : widget.config.dailyChallenge
+                ? 'تحدي اليوم'
+                : 'محتوى مِيدان',
       );
       records.add(
         QuizAnswerRecord(
@@ -414,6 +421,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         elapsedSeconds: elapsed,
         serverVerified: _serverMode,
         bonusXp: _serverMode ? _serverBonusXp : 0,
+        isDailyChallenge: widget.config.dailyChallenge,
+        isTournament: widget.config.tournamentId != null,
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);
