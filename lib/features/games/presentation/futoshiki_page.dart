@@ -124,7 +124,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stack) {
       debugPrint('Futoshiki save failed: $error\n$stack');
-      if (mounted) setState(() => _status = gameText(context, gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'), 'Could not save progress on this device.'));
+      if (mounted) setState(() => _status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -142,12 +142,12 @@ class _FutoshikiPageState extends State<FutoshikiPage>
         _session = _engine.createSession(_stage.puzzle);
         _selectedRow = null;
         _selectedColumn = null;
-        _status = gameText(context, gameText(context, 'يتم تحميل المرحلة $number…', 'Loading stage $number…'), 'Loading stage $number…');
+        _status = gameText(context, 'يتم تحميل المرحلة $number…', 'Loading stage $number…');
       });
       await _restore();
     } catch (error, stack) {
       debugPrint('Futoshiki stage switch failed: $error\n$stack');
-      if (mounted) setState(() => _status = gameText(context, gameText(context, 'تعذر الانتقال إلى المرحلة.', 'Could not move to that stage.'), 'Could not move to that stage.'));
+      if (mounted) setState(() => _status = gameText(context, 'تعذر الانتقال إلى المرحلة.', 'Could not move to that stage.'));
     } finally {
       if (mounted) setState(() => _switching = false);
     }
@@ -181,7 +181,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
       _sessionId = const Uuid().v4();
       _selectedRow = null;
       _selectedColumn = null;
-      _status = gameText(context, gameText(context, 'أعيدت المرحلة.', 'Stage reset.'), 'Stage reset.');
+      _status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     _persistQuietly();
   }
@@ -249,7 +249,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
           IconButton(
             onPressed: _switching ? null : _restart,
             icon: const Icon(Icons.restart_alt),
-            tooltip: gameText(context, gameText(context, 'إعادة', 'Reset'), 'Reset'),
+            tooltip: gameText(context, 'إعادة', 'Reset'),
           ),
         ],
       ),
@@ -264,7 +264,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(gameText(context, gameText(context, 'المرحلة ${_stage.stageNumber}', 'Stage ${_stage.stageNumber}'), 'Stage ${_stage.stageNumber}')),
+                    Text(gameText(context, 'المرحلة ${_stage.stageNumber}', 'Stage ${_stage.stageNumber}')),
                     Chip(label: Text(_difficultyLabel(_stage.difficulty))),
                     Text(gameText(context, '$clueCount تلميحات', '$clueCount clues')),
                   ],

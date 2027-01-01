@@ -177,8 +177,8 @@ class DebugRewardedAdGateway {
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: Text(gameText(context, 'محاكاة إعلان مكافأة', 'Rewarded ad simulation')),
-            content: const Text(
-              gameText(context, 'هذا اختبار داخلي فقط. لن يتم عرض إعلان حقيقي أو منح رصيد إنتاجي.', 'This is an internal test only. No real ad will be shown and no production credits will be granted.'),
+            content: Text(
+                  gameText(context, 'هذا اختبار داخلي فقط. لن يتم عرض إعلان حقيقي أو منح رصيد إنتاجي.', 'This is an internal test only. No real ad will be shown and no production credits will be granted.'),
             ),
             actions: [
               TextButton(

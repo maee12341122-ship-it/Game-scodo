@@ -317,7 +317,7 @@ class _NonogramPageState extends State<NonogramPage>
                 ),
               const SizedBox(height: 18),
               SegmentedButton<bool>(
-                segments: const <ButtonSegment<bool>>[
+                segments: <ButtonSegment<bool>>[
                   ButtonSegment<bool>(
                     value: false,
                     icon: Icon(Icons.brush_outlined),

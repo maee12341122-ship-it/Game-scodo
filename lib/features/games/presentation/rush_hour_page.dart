@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/rush_hour_stage_generator.dart';
 import '../data/local_session_repository.dart';
-import '../domain/rush_hour_engine.dart';
 import '../domain/engine_contract.dart';
+import '../domain/rush_hour_engine.dart';
 import 'game_hint_action.dart';
 import 'game_text.dart';
-import '../content/rush_hour_stage_generator.dart';
 
 class RushHourPage extends StatefulWidget {
   const RushHourPage({super.key, this.stageNumber = 1});
@@ -99,7 +101,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Rush Hour save failed: $error\n$stack');
-      if (mounted) setState(() => status = gameText(context, gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'), 'Could not save progress on this device.'));
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -134,7 +136,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
       session = engine.createSession(puzzle);
       sessionId = const Uuid().v4();
       selectedVehicle = 'red';
-      status = gameText(context, gameText(context, gameText(context, 'أعيدت المرحلة.', 'Stage reset.'), 'Stage reset.'), 'Stage reset.');
+      status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     persistQuietly();
   }

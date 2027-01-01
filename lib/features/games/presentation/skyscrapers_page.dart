@@ -133,7 +133,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
       debugPrint('Skyscrapers save failed: $error\n$stackTrace');
-      if (mounted) setState(() => _status = gameText(context, gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'), 'Could not save progress on this device.'));
+      if (mounted) setState(() => _status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -192,7 +192,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
       _sessionId = const Uuid().v4();
       _selectedRow = null;
       _selectedColumn = null;
-      _status = gameText(context, gameText(context, gameText(context, 'أعيدت المرحلة.', 'Stage reset.'), 'Stage reset.'), 'Stage reset.');
+      _status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     _persistQuietly();
   }
@@ -265,7 +265,7 @@ class _SkyscrapersPageState extends State<SkyscrapersPage>
                   ],
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   gameText(context, 'الأرقام من 1 إلى 4 دون تكرار. الرقم على الحافة يحدد عدد المباني المرئية من ذلك الاتجاه.', 'Use numbers 1–4 without repeats. The number on an edge tells how many buildings are visible from that direction.'),
                   textAlign: TextAlign.center,
                 ),

@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/memory_match_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/memory_match_engine.dart';
 import 'game_hint_action.dart';
 import 'game_text.dart';
-import '../content/memory_match_stage_generator.dart';
 
 class MemoryMatchPage extends StatefulWidget {
   const MemoryMatchPage({super.key, this.stageNumber = 1});

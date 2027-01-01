@@ -1,15 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/laser_lab_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/laser_lab_engine.dart';
 import 'game_hint_action.dart';
 import 'game_text.dart';
-import '../content/laser_lab_stage_generator.dart';
 
 class LaserLabPage extends StatefulWidget {
   const LaserLabPage({super.key, this.stageNumber = 1});
@@ -112,7 +114,7 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Laser Lab save failed: $error\n$stack');
-      if (mounted) setState(() => status = gameText(context, gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'), 'Could not save progress on this device.'));
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 

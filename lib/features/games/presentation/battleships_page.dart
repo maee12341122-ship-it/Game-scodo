@@ -1,15 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/battleships_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/battleships_engine.dart';
 import 'game_hint_action.dart';
 import 'game_text.dart';
-import '../content/battleships_stage_generator.dart';
 
 class BattleshipsPage extends StatefulWidget {
   const BattleshipsPage({super.key, this.stageNumber = 1});
@@ -100,7 +102,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Battleships save failed: $error\n$stack');
-      if (mounted) setState(() => status = gameText(context, gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'), 'Could not save progress on this device.'));
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -124,7 +126,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
       sessionId = const Uuid().v4();
       selectedRow = 0;
       selectedColumn = 0;
-      status = gameText(context, gameText(context, 'أعيدت المرحلة.', 'Stage reset.'), 'Stage reset.');
+      status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     persistQuietly();
   }
@@ -192,7 +194,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
               ),
               const SizedBox(height: 12),
               SegmentedButton<bool>(
-                segments: const [
+                segments: [
                   ButtonSegment(value: true, label: Text(gameText(context, 'أفقي', 'Horizontal'))),
                   ButtonSegment(value: false, label: Text(gameText(context, 'عمودي', 'Vertical'))),
                 ],
