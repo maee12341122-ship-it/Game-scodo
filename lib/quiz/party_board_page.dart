@@ -20,8 +20,7 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
   final List<String> _teamNames = ['الفريق الأول', 'الفريق الثاني'];
   int _activeTeam = 0;
 
-  List<QuizCategory> get _boardCategories =>
-      QuizQuestionBank.categories.take(6).toList();
+  List<QuizCategory> get _boardCategories => QuizQuestionBank.categories;
 
   @override
   Widget build(BuildContext context) {
