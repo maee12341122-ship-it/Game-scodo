@@ -50,6 +50,7 @@ class ServerQuizSession {
     this.isCompleted = false,
     this.rewardXp = 0,
     this.previousAnswers = const <ServerQuizPreviousAnswer>[],
+    this.serverNow,
   });
 
   final String id;
@@ -60,6 +61,7 @@ class ServerQuizSession {
   final bool isCompleted;
   final int rewardXp;
   final List<ServerQuizPreviousAnswer> previousAnswers;
+  final DateTime? serverNow;
 }
 
 class ServerQuizAnswer {
@@ -74,6 +76,7 @@ class ServerQuizAnswer {
     required this.idempotentReplay,
     required this.timedOut,
     required this.nextQuestionActivatedAt,
+    this.serverNow,
   });
 
   final bool isCorrect;
@@ -86,6 +89,7 @@ class ServerQuizAnswer {
   final bool idempotentReplay;
   final bool timedOut;
   final DateTime? nextQuestionActivatedAt;
+  final DateTime? serverNow;
 }
 
 class QuizSessionRepository {
@@ -228,6 +232,7 @@ class QuizSessionRepository {
       rewardXp: (response['reward_xp'] as num?)?.toInt() ?? 0,
       previousAnswers:
           List<ServerQuizPreviousAnswer>.unmodifiable(previousAnswers),
+      serverNow: DateTime.tryParse(response['server_now']?.toString() ?? ''),
     );
   }
 
@@ -268,6 +273,7 @@ class QuizSessionRepository {
       nextQuestionActivatedAt: DateTime.tryParse(
         response['next_question_activated_at']?.toString() ?? '',
       ),
+      serverNow: DateTime.tryParse(response['server_now']?.toString() ?? ''),
     );
   }
 

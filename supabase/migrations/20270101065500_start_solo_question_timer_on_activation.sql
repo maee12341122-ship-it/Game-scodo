@@ -32,6 +32,8 @@ declare
   v_available integer;
   v_assigned integer;
   v_questions jsonb;
+  v_answers jsonb;
+  v_server_now timestamptz;
 begin
   if v_user_id is null then
     raise exception 'authentication_required' using errcode='28000';
@@ -121,6 +123,14 @@ begin
     where session_id=v_session_id;
   end if;
 
+  select * into v_session
+  from public.quiz_sessions s
+  where s.session_id=v_session_id
+    and s.user_id=v_user_id;
+  if not found then
+    raise exception 'quiz_session_not_found' using errcode='P0002';
+  end if;
+
   select coalesce(jsonb_agg(
     jsonb_build_object(
       'question_id',q.question_id,
@@ -137,10 +147,40 @@ begin
   join public.quiz_questions q on q.question_id=sq.question_id
   where sq.session_id=v_session_id;
 
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'position',sq.position,
+      'selected_option_key',a.selected_option_key,
+      'correct_option_key',a.correct_option_key,
+      'is_correct',a.is_correct,
+      'points_earned',a.points_earned,
+      'elapsed_ms',a.elapsed_ms,
+      'explanation_ar',coalesce(nullif(k.explanation_ar,''),q.explanation_ar)
+    ) order by sq.position
+  ),'[]'::jsonb)
+  into v_answers
+  from public.quiz_answers a
+  join maydan_private.quiz_session_questions sq
+    on sq.session_id=a.session_id and sq.question_id=a.question_id
+  join public.quiz_questions q on q.question_id=a.question_id
+  left join maydan_private.quiz_answer_keys k on k.question_id=q.question_id
+  where a.session_id=v_session_id
+    and a.user_id=v_user_id;
+
+  v_server_now := clock_timestamp();
+
   return jsonb_build_object(
     'session_id',v_session_id,
     'question_count',jsonb_array_length(v_questions),
-    'questions',v_questions
+    'questions',v_questions,
+    'answers',v_answers,
+    'current_question_number',v_session.current_question_number,
+    'score',v_session.score,
+    'correct_count',v_session.correct_count,
+    'session_status',v_session.status,
+    'is_completed',v_session.status='completed',
+    'reward_xp',0,
+    'server_now',v_server_now
   );
 end;
 $$;
@@ -175,6 +215,7 @@ declare
   v_question_activated_at timestamptz;
   v_timed_out boolean := false;
   v_next_question_activated_at timestamptz;
+  v_server_now timestamptz;
 begin
   if v_user_id is null then
     raise exception 'authentication_required' using errcode='28000';
@@ -207,6 +248,7 @@ begin
     left join maydan_private.quiz_answer_keys k on k.question_id=q.question_id
     where q.question_id=v_existing.question_id;
 
+    v_server_now := clock_timestamp();
     return jsonb_build_object(
       'is_correct',v_existing.is_correct,
       'correct_option_key',v_existing.correct_option_key,
@@ -223,6 +265,7 @@ begin
         where next_question.session_id=v_existing.session_id
           and next_question.position=v_session.current_question_number
       ),
+      'server_now',v_server_now,
       'idempotent_replay',true
     );
   end if;
@@ -262,6 +305,7 @@ begin
       left join maydan_private.quiz_answer_keys k on k.question_id=q.question_id
       where q.question_id=v_existing.question_id;
 
+      v_server_now := clock_timestamp();
       return jsonb_build_object(
         'is_correct',v_existing.is_correct,
         'correct_option_key',v_existing.correct_option_key,
@@ -276,6 +320,7 @@ begin
           where next_question.session_id=v_existing.session_id
             and next_question.position=v_session.current_question_number
         ),
+        'server_now',v_server_now,
         'idempotent_replay',true
       );
     end if;
@@ -333,6 +378,13 @@ begin
   where session_id=p_session_id
     and position=v_session.current_question_number+1;
 
+  select sq.activated_at into v_next_question_activated_at
+  from maydan_private.quiz_session_questions sq
+  where sq.session_id=p_session_id
+    and sq.position=v_session.current_question_number+1;
+
+  v_server_now := clock_timestamp();
+
   v_new_score := v_session.score + v_points;
   v_new_correct := v_session.correct_count + case when v_correct then 1 else 0 end;
   v_new_status := case
@@ -380,6 +432,7 @@ begin
     'session_status',v_new_status,
     'timed_out',v_timed_out,
     'next_question_activated_at',v_next_question_activated_at,
+    'server_now',v_server_now,
     'idempotent_replay',false
   );
 end;

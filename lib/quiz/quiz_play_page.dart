@@ -46,6 +46,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   int? _pendingElapsedMilliseconds;
   DateTime? _currentServerQuestionActivatedAt;
   DateTime? _nextServerQuestionActivatedAt;
+  Duration _serverClockOffset = Duration.zero;
+
+  DateTime get _serverAdjustedNow =>
+      DateTime.now().toUtc().add(_serverClockOffset);
 
   QuizQuestion get _current => _questions[_index];
 
@@ -86,6 +90,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
             );
       if (!mounted) return;
       _serverSession = session;
+      if (session.serverNow != null) {
+        _serverClockOffset =
+            session.serverNow!.difference(DateTime.now().toUtc());
+      }
       _questions = session.questions.map((question) {
         return QuizQuestion(
           id: question.id,
@@ -118,7 +126,6 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           elapsedSeconds: 0,
           serverVerified: true,
           bonusXp: session.rewardXp,
-          isDailyChallenge: widget.config.dailyChallenge,
         );
         context.go('/quiz/result', extra: summary);
         return;
@@ -225,8 +232,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     if (_serverMode && _serverSession != null) {
       final activatedAt = _currentServerQuestionActivatedAt ??
           DateTime.now().toUtc();
-      final elapsedMilliseconds = DateTime.now()
-          .toUtc()
+      final elapsedMilliseconds = _serverAdjustedNow
           .difference(activatedAt.toUtc())
           .inMilliseconds;
       _secondsLeft = max(
@@ -316,6 +322,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       );
 
       if (!mounted) return;
+      if (feedback.serverNow != null) {
+        _serverClockOffset =
+            feedback.serverNow!.difference(DateTime.now().toUtc());
+      }
       final correctIndex =
           serverQuestion.optionKeys.indexOf(feedback.correctOptionKey);
       final reviewedQuestion = QuizQuestion(
@@ -404,7 +414,6 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         elapsedSeconds: elapsed,
         serverVerified: _serverMode,
         bonusXp: _serverMode ? _serverBonusXp : 0,
-        isDailyChallenge: widget.config.dailyChallenge,
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);
@@ -420,8 +429,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
             _nextServerQuestionActivatedAt ?? DateTime.now().toUtc();
         _nextServerQuestionActivatedAt = null;
         final activatedAt = _currentServerQuestionActivatedAt!;
-        final elapsedMilliseconds = DateTime.now()
-            .toUtc()
+        final elapsedMilliseconds = _serverAdjustedNow
             .difference(activatedAt.toUtc())
             .inMilliseconds;
         _secondsLeft = max(

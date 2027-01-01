@@ -186,8 +186,9 @@ begin
     end if;
 
     if v_position < 5 then
-      if nullif(v_answer ->> 'next_question_activated_at','') is null then
-        raise exception 'Next question activation timestamp missing after position %: %',
+      if nullif(v_answer ->> 'next_question_activated_at','') is null
+         or nullif(v_answer ->> 'server_now','') is null then
+        raise exception 'Next question activation or server clock missing after position %: %',
           v_position,v_answer;
       end if;
       select activated_at into v_activation

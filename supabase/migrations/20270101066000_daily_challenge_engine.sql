@@ -54,26 +54,12 @@ begin
   where a.challenge_date=v_date;
 
   if v_assigned=0 then
-    with eligible_questions as materialized (
-      select
-        q.question_id,
-        q.category_id,
-        row_number() over(
-          partition by q.category_id
-          order by random()
-        ) as category_position
+    with chosen as materialized (
+      select q.question_id
       from public.quiz_questions q
       join maydan_private.quiz_answer_keys k on k.question_id=q.question_id
       where q.content_status='published'
-        and (
-          v_challenge.category_id='mixed'
-          or q.category_id=v_challenge.category_id
-        )
-    ),
-    chosen as materialized (
-      select eq.question_id
-      from eligible_questions eq
-      order by eq.category_position,random()
+      order by random()
       limit v_challenge.question_count
     ),
     numbered as (
@@ -211,7 +197,8 @@ begin
     'correct_count',v_session.correct_count,
     'session_status',v_session.status,
     'is_completed',v_session.status='completed',
-    'reward_xp',v_challenge.reward_xp
+    'reward_xp',v_challenge.reward_xp,
+    'server_now',clock_timestamp()
   );
 end;
 $$;
