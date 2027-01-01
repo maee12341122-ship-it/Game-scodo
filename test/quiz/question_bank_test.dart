@@ -29,13 +29,13 @@ void main() {
     test('each initial category has a playable question pack', () {
       for (final category in QuizQuestionBank.categories) {
         expect(QuizQuestionBank.byCategory(category.id), hasLength(20));
-        expect(QuizQuestionBank.forTraining(category.id), hasLength(15));
+        expect(QuizQuestionBank.forTraining(category.id), hasLength(20));
       }
     });
 
     test('training presets provide a progressively harder question pool', () {
-      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 1).length, 4);
-      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 2).length, 5);
+      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 1).length, 9);
+      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 2).length, 6);
       expect(QuizQuestionBank.forTraining('culture', difficultyMode: 3).length, 6);
     });
 
