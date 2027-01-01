@@ -51,15 +51,15 @@ class QuizRunConfig {
     this.questionCount = 5,
     this.dailyChallenge = false,
     this.tournamentId,
-    this.difficulty,
+    this.trainingDifficulty = 0,
   });
 
   final String categoryId;
   final int questionCount;
   final bool dailyChallenge;
   final String? tournamentId;
-  /// Local training difficulty from 1 (warm-up) to 5 (expert); null mixes levels.
-  final int? difficulty;
+  /// Local training preset: 0 mixed, 1 beginner, 2 advanced, 3 expert.
+  final int trainingDifficulty;
 }
 
 class QuizAnswerRecord {
