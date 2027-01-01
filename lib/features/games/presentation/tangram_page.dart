@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/tangram_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/tangram_engine.dart';
 import 'game_hint_action.dart';
-import '../content/tangram_stage_generator.dart';
+import 'game_text.dart';
 
 class TangramPage extends StatefulWidget {
   const TangramPage({super.key, this.stageNumber = 1});
@@ -32,7 +35,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
   int turns = 0;
   bool flipped = false;
   bool restoring = true;
-  String status = 'استخدم القطع السبع لتغطية الشكل دون فراغات أو تداخل.';
+  String status = '';
 
   @override
   void initState() {
@@ -67,10 +70,10 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
         ));
         sessionId = saved.sessionId;
       }
-      setState(() { restoring = false; status = engine.validate(session).isComplete ? 'تم استعادة الحل الكامل.' : 'تم استعادة التقدم المحلي.'; });
+      setState(() { restoring = false; status = engine.validate(session).isComplete ? gameText(context, 'تم استعادة الحل الكامل.', 'The completed solution was restored.') : 'تم استعادة التقدم المحلي.'; });
     } catch (error, stack) {
       debugPrint('Tangram restore failed: $error\n$stack');
-      if (mounted) setState(() { restoring = false; status = 'بدأت مرحلة جديدة.'; });
+      if (mounted) setState(() { restoring = false; status = gameText(context, 'بدأت مرحلة جديدة.', 'A new stage was started.'); });
     }
   }
 
@@ -106,7 +109,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Tangram save failed: $error\n$stack');
-      if (mounted) setState(() => status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -118,8 +121,8 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
     final validation = engine.validate(session);
     setState(() {
       status = result.accepted
-          ? (validation.isComplete ? 'رائع! اكتمل المربع.' : 'تم وضع القطعة.')
-          : 'هذا الموضع خارج المربع أو يتداخل مع قطعة أخرى.';
+          ? (validation.isComplete ? gameText(context, 'رائع! اكتمل المربع.', 'Great! The square is complete.') : gameText(context, 'تم وضع القطعة.', 'Piece placed.'))
+          : gameText(context, 'هذا الموضع خارج المربع أو يتداخل مع قطعة أخرى.', 'This position is outside the square or overlaps another piece.');
     });
     if (result.accepted) persistQuietly();
   }
@@ -165,7 +168,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
       sessionId = const Uuid().v4();
       selectedPiece = pieceIds.first;
       x = 0; y = 0; turns = 0; flipped = false;
-      status = 'أعيدت المرحلة.';
+      status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     persistQuietly();
   }
@@ -183,20 +186,20 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
 
   void adjust(int dx, int dy) => setState(() { x += dx; y += dy; });
   String pieceLabel(String id) => switch (id) {
-    'large_a' => 'مثلث كبير ١',
-    'large_b' => 'مثلث كبير ٢',
-    'medium' => 'مثلث متوسط',
-    'small_a' => 'مثلث صغير ١',
-    'small_b' => 'مثلث صغير ٢',
-    'square' => 'مربع',
-    'parallelogram' => 'متوازي أضلاع',
+    'large_a' => gameText(context, 'مثلث كبير ١', 'Large triangle 1'),
+    'large_b' => gameText(context, 'مثلث كبير ٢', 'Large triangle 2'),
+    'medium' => gameText(context, 'مثلث متوسط', 'Medium triangle'),
+    'small_a' => gameText(context, 'مثلث صغير ١', 'Small triangle 1'),
+    'small_b' => gameText(context, 'مثلث صغير ٢', 'Small triangle 2'),
+    'square' => gameText(context, 'مربع', 'Square'),
+    'parallelogram' => gameText(context, 'متوازي أضلاع', 'Parallelogram'),
     _ => id,
   };
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text('Tangram · ${widget.stageNumber}/500 · 7 قطع'),
+      title: Text(gameText(context, 'Tangram · ${widget.stageNumber}/500 · 7 قطع', 'Tangram · ${widget.stageNumber}/500 · 7 pieces')),
       actions: [
           GameHintAction(onGenerate: (level) => engine.generateHint(session, level), enabled: !restoring),IconButton(onPressed: restoring ? null : restart, icon: const Icon(Icons.restart_alt))],
     ),
@@ -219,7 +222,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
               alignment: WrapAlignment.center,
               spacing: 6,
               children: pieceIds.map((id) => ChoiceChip(
-                label: Text('قطعة ' + pieceLabel(id)),
+                label: Text(gameText(context, 'قطعة ', 'Piece ') + pieceLabel(id)),
                 selected: selectedPiece == id,
                 onSelected: (_) => selectPiece(id),
               )).toList(),
@@ -251,12 +254,12 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           Text(
-                            'الموضوع: ' + session.placements.length.toString() +
-                                ' من 7',
+                            gameText(context, 'الموضوع: ', 'Placed: ') + session.placements.length.toString() +
+                                gameText(context, ' من 7', ' of 7'),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           Text(
-                            'الموضع X=' + x.toString() + ' · Y=' + y.toString(),
+                            gameText(context, 'الموضع X=', 'Position X=') + x.toString() + ' · Y=' + y.toString(),
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -273,14 +276,14 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
               IconButton(onPressed: () => adjust(0, 1), icon: const Icon(Icons.arrow_downward)),
             ]),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              OutlinedButton.icon(onPressed: () => setState(() => turns = (turns + 1) % 4), icon: const Icon(Icons.rotate_right), label: const Text('تدوير')),
+              OutlinedButton.icon(onPressed: () => setState(() => turns = (turns + 1) % 4), icon: const Icon(Icons.rotate_right), label: Text(gameText(context, 'تدوير', 'Rotate'))),
               const SizedBox(width: 8),
-              OutlinedButton.icon(onPressed: () => setState(() => flipped = !flipped), icon: const Icon(Icons.flip), label: const Text('قلب')),
+              OutlinedButton.icon(onPressed: () => setState(() => flipped = !flipped), icon: const Icon(Icons.flip), label: Text(gameText(context, 'قلب', 'Flip'))),
             ]),
             const SizedBox(height: 10),
-            FilledButton(onPressed: restoring ? null : placePiece, child: const Text('وضع القطعة')),
+            FilledButton(onPressed: restoring ? null : placePiece, child: Text(gameText(context, 'وضع القطعة', 'Place piece'))),
             const SizedBox(height: 12),
-            Text(status, textAlign: TextAlign.center),
+            Text(status.isEmpty ? gameText(context, 'استخدم القطع السبع لتغطية الشكل دون فراغات أو تداخل.', 'Use all seven pieces to cover the shape without gaps or overlaps.') : status, textAlign: TextAlign.center),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -292,7 +295,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
                             '/games/tangram?stage=${widget.stageNumber - 1}',
                           ),
                   icon: const Icon(Icons.chevron_left),
-                  label: const Text('السابق'),
+                  label: Text(gameText(context, 'السابق', 'Previous')),
                 ),
                 FilledButton.icon(
                   onPressed: widget.stageNumber >= 500
@@ -301,7 +304,7 @@ class _TangramPageState extends State<TangramPage> with WidgetsBindingObserver {
                             '/games/tangram?stage=${widget.stageNumber + 1}',
                           ),
                   icon: const Icon(Icons.chevron_right),
-                  label: const Text('التالي'),
+                  label: Text(gameText(context, 'التالي', 'Next')),
                 ),
               ],
             ),

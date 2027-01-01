@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../../../core/database/app_database.dart';
+import '../../games/presentation/game_text.dart';
 import '../../sync/sync_manager.dart';
 import '../data/local_purchase_queue.dart';
 
@@ -71,7 +73,7 @@ class _ShopPageState extends State<ShopPage> {
         setState(() {
           loading = false;
           message =
-              'المتجر السحابي يحتاج إلى تسجيل الدخول. يمكنك اللعب كضيف دون مشتريات.';
+              gameText(context, 'المتجر السحابي يحتاج إلى تسجيل الدخول. يمكنك اللعب كضيف دون مشتريات.', 'The cloud shop requires sign-in. You can still play as a guest without purchases.');
         });
       }
       return;
@@ -128,7 +130,7 @@ class _ShopPageState extends State<ShopPage> {
             .toSet();
         loading = false;
         message = purchases.any((purchase) => purchase.requestState == 'rejected')
-            ? 'هناك طلب شراء رُفض عند التحقق من رصيد الحساب. راجع العنصر ثم أعد المحاولة.'
+            ? gameText(context, 'هناك طلب شراء رُفض عند التحقق من رصيد الحساب. راجع العنصر ثم أعد المحاولة.', 'A purchase request was rejected when the account balance was checked. Review the item and try again.')
             : null;
       });
     } catch (_) {
@@ -139,7 +141,7 @@ class _ShopPageState extends State<ShopPage> {
         if (cached == null) {
           setState(() {
             loading = false;
-            message = 'المتجر غير متصل ولا توجد نسخة محفوظة سابقة.';
+            message = gameText(context, 'المتجر غير متصل ولا توجد نسخة محفوظة سابقة.', 'The shop is offline and no saved snapshot is available.');
           });
           return;
         }
@@ -161,13 +163,13 @@ class _ShopPageState extends State<ShopPage> {
               .toSet();
           loading = false;
           message =
-              'أنت غير متصل. هذه آخر بيانات محفوظة، وطلبات الشراء الجديدة ستحتاج تحقق الخادم عند عودة الاتصال.';
+              gameText(context, 'أنت غير متصل. هذه آخر بيانات محفوظة، وطلبات الشراء الجديدة ستحتاج تحقق الخادم عند عودة الاتصال.', 'You are offline. This is the last saved data; new purchase requests require server verification when you reconnect.');
         });
       } catch (_) {
         if (mounted) {
           setState(() {
             loading = false;
-            message = 'تعذر تحميل المتجر أو النسخة المحفوظة.';
+            message = gameText(context, 'تعذر تحميل المتجر أو النسخة المحفوظة.', 'Could not load the shop or its saved snapshot.');
           });
         }
       }
@@ -185,8 +187,21 @@ class _ShopPageState extends State<ShopPage> {
     _ => Icons.auto_awesome,
   };
 
+  String rarityLabel(String? value) => switch ((value ?? '').toLowerCase()) {
+        'common' => gameText(context, 'عادي', 'Common'),
+        'uncommon' => gameText(context, 'غير شائع', 'Uncommon'),
+        'rare' => gameText(context, 'نادر', 'Rare'),
+        'epic' => gameText(context, 'ملحمي', 'Epic'),
+        'legendary' => gameText(context, 'أسطوري', 'Legendary'),
+        _ => value ?? '',
+      };
+
   String titleOf(Map<String, dynamic> item) =>
-      item['title_ar']?.toString() ?? item['title_en']?.toString() ?? 'عنصر';
+      (Localizations.localeOf(context).languageCode == 'ar'
+          ? item['title_ar']?.toString()
+          : item['title_en']?.toString()) ??
+      item['title_en']?.toString() ?? item['title_ar']?.toString() ??
+      gameText(context, 'عنصر', 'Item');
 
   Future<void> purchase(Map<String, dynamic> item) async {
     if (!signedIn || busy) return;
@@ -214,7 +229,7 @@ class _ShopPageState extends State<ShopPage> {
           setState(() {
             pendingItems.add(itemId);
             message =
-                'حُفظ طلب الشراء على الجهاز. لن تُمنح الملكية أو تُخصم العملات إلا بعد تحقق الخادم عند عودة الاتصال.';
+                gameText(context, 'حُفظ طلب الشراء على الجهاز. لن تُمنح الملكية أو تُخصم العملات إلا بعد تحقق الخادم عند عودة الاتصال.', 'The purchase request was saved on this device. Ownership and coins will only change after server verification when you reconnect.');
           });
         }
         debugPrint(
@@ -235,7 +250,7 @@ class _ShopPageState extends State<ShopPage> {
           setState(() {
             pendingItems.add(itemId);
             message =
-                'يوجد طلب شراء سابق قيد التحقق. سيُحدّث المخزون عند وصول تأكيد الخادم.';
+                gameText(context, 'يوجد طلب شراء سابق قيد التحقق. سيُحدّث المخزون عند وصول تأكيد الخادم.', 'A previous purchase request is still being verified. Inventory will update when server confirmation arrives.');
           });
         }
         return;
@@ -266,7 +281,7 @@ class _ShopPageState extends State<ShopPage> {
           );
           if (mounted) {
             setState(() => message =
-                'لم يُقبل الشراء. تحقق من الرصيد أو ملكية العنصر.');
+                gameText(context, 'لم يُقبل الشراء. تحقق من الرصيد أو ملكية العنصر.', 'Purchase was not accepted. Check your balance or whether you already own the item.'));
           }
           return;
         }
@@ -296,7 +311,7 @@ class _ShopPageState extends State<ShopPage> {
           );
           if (mounted) {
             setState(() => message =
-                'لم يُقبل الشراء: تحقق من الرصيد أو من توفر العنصر.');
+                gameText(context, 'لم يُقبل الشراء: تحقق من الرصيد أو من توفر العنصر.', 'Purchase was not accepted. Check your balance or item availability.'));
           }
         } else {
           // The server may already have committed the purchase but the
@@ -310,7 +325,7 @@ class _ShopPageState extends State<ShopPage> {
             setState(() {
               pendingItems.add(itemId);
               message =
-                  'لم يصل تأكيد الشراء. أُعيد الطلب إلى قائمة المزامنة بنفس رقم العملية لتجنب الخصم المكرر.';
+                  gameText(context, 'لم يصل تأكيد الشراء. أُعيد الطلب إلى قائمة المزامنة بنفس رقم العملية لتجنب الخصم المكرر.', 'Purchase confirmation was not received. The request was queued with the same operation ID to prevent a duplicate charge.');
             });
           }
         }
@@ -325,7 +340,7 @@ class _ShopPageState extends State<ShopPage> {
           setState(() {
             pendingItems.add(itemId);
             message =
-                'انقطع الاتصال أثناء تأكيد الشراء. سيُعاد التحقق بنفس رقم العملية دون تكرار الخصم.';
+                gameText(context, 'انقطع الاتصال أثناء تأكيد الشراء. سيُعاد التحقق بنفس رقم العملية دون تكرار الخصم.', 'The connection dropped during purchase confirmation. It will be retried with the same operation ID to avoid a duplicate charge.');
           });
         }
         return;
@@ -357,12 +372,12 @@ class _ShopPageState extends State<ShopPage> {
           );
         }
         await load();
-        if (mounted) setState(() => message = 'تم الشراء وتجهيز العنصر.');
+        if (mounted) setState(() => message = gameText(context, 'تم الشراء وتجهيز العنصر.', 'Item purchased and equipped.'));
       } catch (equipError) {
         await load();
         if (mounted) {
           setState(() => message =
-              'تم الشراء وحُفظت الملكية، لكن تعذر التجهيز الآن. استخدم زر «تجهيز» من المخزون.');
+              gameText(context, 'تم الشراء وحُفظت الملكية، لكن تعذر التجهيز الآن. استخدم زر «تجهيز» من المخزون.', 'The item was purchased and ownership saved, but it could not be equipped. Use Equip from inventory.'));
         }
         debugPrint(
           'MIND ORBIT item purchased but equipment failed: $equipError',
@@ -370,7 +385,7 @@ class _ShopPageState extends State<ShopPage> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => message = 'تعذر إنشاء طلب الشراء. حاول مرة أخرى.');
+        setState(() => message = gameText(context, 'تعذر إنشاء طلب الشراء. حاول مرة أخرى.', 'Could not create the purchase request. Try again.'));
       }
       debugPrint('MIND ORBIT purchase flow failed: $error');
     } finally {
@@ -398,9 +413,9 @@ class _ShopPageState extends State<ShopPage> {
         );
       }
       await load();
-      if (mounted) setState(() => message = 'تم تجهيز العنصر.');
+      if (mounted) setState(() => message = gameText(context, 'تم تجهيز العنصر.', 'Item equipped.'));
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر تجهيز العنصر.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر تجهيز العنصر.', 'Could not equip the item.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -413,7 +428,9 @@ class _ShopPageState extends State<ShopPage> {
         ? activeCompanionId == id.replaceAll('_companion', '')
         : equipped.contains(id);
     final category = item['category']?.toString() ?? '';
-    final description = item['description_ar']?.toString() ?? '';
+    final description = (Localizations.localeOf(context).languageCode == 'ar'
+          ? item['description_ar']?.toString()
+          : item['description_en']?.toString()) ?? '';
     final price = (item['coin_price'] as num?)?.toInt() ?? 0;
     return Card(
       child: Padding(
@@ -433,7 +450,7 @@ class _ShopPageState extends State<ShopPage> {
                   if (description.isNotEmpty) Text(description, style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 4),
                   Text(
-                    'السعر: ' + price.toString() + ' عملة · ' + (item['rarity']?.toString() ?? ''),
+                    gameText(context, 'السعر: ', 'Price: ') + price.toString() + gameText(context, ' عملة · ', ' coins · ') + rarityLabel(item['rarity']?.toString()),
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ],
@@ -441,18 +458,18 @@ class _ShopPageState extends State<ShopPage> {
             ),
             const SizedBox(width: 8),
             if (isOwned && isEquipped)
-              const Chip(label: Text('مجهز'))
+              Chip(label: Text(gameText(context, 'مجهز', 'Equipped')))
             else if (isOwned)
               FilledButton.tonal(
                 onPressed: busy ? null : () => equip(item),
-                child: const Text('تجهيز'),
+                child: Text(gameText(context, 'تجهيز', 'Equip')),
               )
             else if (pendingItems.contains(id))
-              const Chip(label: Text('بانتظار تحقق الخادم'))
+              Chip(label: Text(gameText(context, 'بانتظار تحقق الخادم', 'Waiting for server verification')))
             else
               FilledButton(
                 onPressed: busy || balance < price ? null : () => purchase(item),
-                child: const Text('شراء'),
+                child: Text(gameText(context, 'شراء', 'Buy')),
               ),
           ],
         ),
@@ -463,7 +480,7 @@ class _ShopPageState extends State<ShopPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('المتجر'),
+      title: Text(gameText(context, 'المتجر', 'Shop')),
       actions: [
         IconButton(onPressed: loading ? null : load, icon: const Icon(Icons.refresh)),
       ],
@@ -482,8 +499,8 @@ class _ShopPageState extends State<ShopPage> {
                       children: [
                         const Icon(Icons.account_balance_wallet_outlined),
                         const SizedBox(width: 10),
-                        const Expanded(child: Text('رصيدك الحالي')),
-                        Text(balance.toString() + ' عملة',
+                        Expanded(child: Text(gameText(context, 'رصيدك الحالي', 'Current balance'))),
+                        Text(balance.toString() + gameText(context, ' عملة', ' coins'),
                             style: Theme.of(context).textTheme.titleLarge),
                       ],
                     ),
@@ -499,20 +516,20 @@ class _ShopPageState extends State<ShopPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(children: [
-                        Text(message ?? 'سجّل الدخول لشراء العناصر وحفظ ملكيتها.'),
+                        Text(message ?? gameText(context, 'سجّل الدخول لشراء العناصر وحفظ ملكيتها.', 'Sign in to buy items and save ownership.')),
                         const SizedBox(height: 8),
                         FilledButton(
                           onPressed: () => context.go('/account'),
-                          child: const Text('تسجيل الدخول'),
+                          child: Text(gameText(context, 'تسجيل الدخول', 'Sign in')),
                         ),
                       ]),
                     ),
                   )
                 else if (items.isEmpty)
-                  const Card(
+                  Card(
                     child: Padding(
                       padding: EdgeInsets.all(14),
-                      child: Text('لا توجد عناصر متاحة حالياً.'),
+                      child: Text(gameText(context, 'لا توجد عناصر متاحة حالياً.', 'No items are currently available.')),
                     ),
                   )
                 else
@@ -520,7 +537,7 @@ class _ShopPageState extends State<ShopPage> {
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => context.go('/player'),
-                  child: const Text('العودة إلى ملف اللاعب'),
+                  child: Text(gameText(context, 'العودة إلى ملف اللاعب', 'Back to player profile')),
                 ),
               ],
             ),

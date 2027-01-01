@@ -10,6 +10,7 @@ import '../content/futoshiki_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/futoshiki_engine.dart';
 import 'game_hint_action.dart';
+import 'game_text.dart';
 
 class FutoshikiPage extends StatefulWidget {
   const FutoshikiPage({super.key, this.stageNumber = 1});
@@ -33,7 +34,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
   int? _selectedRow;
   int? _selectedColumn;
   bool _switching = false;
-  String _status = 'يتم استعادة آخر جلسة محفوظة…';
+  String _status = '';
 
   String get _stageId => _stage.stageId;
 
@@ -55,11 +56,11 @@ class _FutoshikiPageState extends State<FutoshikiPage>
   }
 
   String _difficultyLabel(String difficulty) => switch (difficulty) {
-        'beginner' => 'مبتدئ',
-        'easy' => 'سهل',
-        'medium' => 'متوسط',
-        'advanced' => 'متقدم',
-        'expert' => 'خبير',
+        'beginner' => gameText(context, 'مبتدئ', 'Beginner'),
+        'easy' => gameText(context, 'سهل', 'Easy'),
+        'medium' => gameText(context, 'متوسط', 'Medium'),
+        'advanced' => gameText(context, 'متقدم', 'Advanced'),
+        'expert' => gameText(context, 'خبير', 'Expert'),
         _ => difficulty,
       };
 
@@ -87,13 +88,13 @@ class _FutoshikiPageState extends State<FutoshikiPage>
       }
       setState(() {
         _status = _engine.validate(_session).isComplete
-            ? 'تم استعادة مرحلة مكتملة.'
-            : 'تم استعادة تقدمك المحلي.';
+            ? gameText(context, 'تم استعادة مرحلة مكتملة.', 'Completed stage restored.')
+            : gameText(context, 'تم استعادة تقدمك المحلي.', 'Your local progress was restored.');
       });
     } catch (error, stack) {
       debugPrint('Futoshiki restore failed: $error\n$stack');
       if (mounted && _stage.stageId == stageId) {
-        setState(() => _status = 'بدأت جلسة محلية جديدة.');
+        setState(() => _status = gameText(context, 'بدأت جلسة محلية جديدة.', 'A new local stage was started.'));
       }
     }
   }
@@ -123,7 +124,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stack) {
       debugPrint('Futoshiki save failed: $error\n$stack');
-      if (mounted) setState(() => _status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -141,12 +142,12 @@ class _FutoshikiPageState extends State<FutoshikiPage>
         _session = _engine.createSession(_stage.puzzle);
         _selectedRow = null;
         _selectedColumn = null;
-        _status = 'يتم تحميل المرحلة $number…';
+        _status = gameText(context, 'يتم تحميل المرحلة $number…', 'Loading stage $number…');
       });
       await _restore();
     } catch (error, stack) {
       debugPrint('Futoshiki stage switch failed: $error\n$stack');
-      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر الانتقال إلى المرحلة.', 'Could not move to that stage.'));
     } finally {
       if (mounted) setState(() => _switching = false);
     }
@@ -155,7 +156,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
   void _enter(int value) {
     if (_switching || _engine.validate(_session).isComplete) return;
     if (_selectedRow == null || _selectedColumn == null) {
-      setState(() => _status = 'اختر خلية غير ثابتة أولاً.');
+      setState(() => _status = gameText(context, 'اختر خلية غير ثابتة أولاً.', 'Select an editable cell first.'));
       return;
     }
     final result = _engine.applyMove(
@@ -166,9 +167,9 @@ class _FutoshikiPageState extends State<FutoshikiPage>
     setState(() {
       _status = result.accepted
           ? (validation.isComplete
-              ? 'ممتاز! حللت المرحلة ${_stage.stageNumber}.'
-              : 'تم تسجيل الحركة.')
-          : 'الرقم يسبب تعارضاً في الصف أو العمود أو الإشارة.';
+              ? gameText(context, 'ممتاز! حللت المرحلة ${_stage.stageNumber}.', 'Great! You solved stage ${_stage.stageNumber}.')
+              : gameText(context, 'تم تسجيل الحركة.', 'Move recorded.'))
+          : gameText(context, 'الرقم يسبب تعارضاً في الصف أو العمود أو الإشارة.', 'That number conflicts with a row, column, or inequality.');
     });
     _persistQuietly();
   }
@@ -180,7 +181,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
       _sessionId = const Uuid().v4();
       _selectedRow = null;
       _selectedColumn = null;
-      _status = 'أعيدت المرحلة.';
+      _status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     _persistQuietly();
   }
@@ -226,7 +227,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
         actions: [
           GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
-            tooltip: 'المرحلة السابقة',
+            tooltip: gameText(context, 'المرحلة السابقة', 'Previous stage'),
             onPressed: _switching || _stageIndex == 0
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber - 1)),
@@ -239,7 +240,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
             ),
           ),
           IconButton(
-            tooltip: 'المرحلة التالية',
+            tooltip: gameText(context, 'المرحلة التالية', 'Next stage'),
             onPressed: _switching || _stageIndex == _stages.length - 1
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber + 1)),
@@ -248,7 +249,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
           IconButton(
             onPressed: _switching ? null : _restart,
             icon: const Icon(Icons.restart_alt),
-            tooltip: 'إعادة',
+            tooltip: gameText(context, 'إعادة', 'Reset'),
           ),
         ],
       ),
@@ -263,13 +264,13 @@ class _FutoshikiPageState extends State<FutoshikiPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('المرحلة ${_stage.stageNumber}'),
+                    Text(gameText(context, 'المرحلة ${_stage.stageNumber}', 'Stage ${_stage.stageNumber}')),
                     Chip(label: Text(_difficultyLabel(_stage.difficulty))),
-                    Text('$clueCount تلميحات'),
+                    Text(gameText(context, '$clueCount تلميحات', '$clueCount clues')),
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text('الأرقام 1 إلى 4 دون تكرار في الصف أو العمود، واتبع إشارات الأصغر والأكبر.'),
+                Text(gameText(context, 'الأرقام 1 إلى 4 دون تكرار في الصف أو العمود، واتبع إشارات الأصغر والأكبر.', 'Use numbers 1–4 without repeating them in a row or column, and follow the inequality signs.')),
                 const SizedBox(height: 12),
                 AspectRatio(
                   aspectRatio: 1,
@@ -358,7 +359,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(_status, textAlign: TextAlign.center),
+                Text(_status.isEmpty ? gameText(context, 'يتم استعادة آخر جلسة محفوظة…', 'Restoring the last saved session…') : _status, textAlign: TextAlign.center),
                 if (_switching) ...[
                   const SizedBox(height: 10),
                   const LinearProgressIndicator(),
@@ -370,7 +371,7 @@ class _FutoshikiPageState extends State<FutoshikiPage>
                         ? null
                         : () => unawaited(_switchStage(_stage.stageNumber + 1)),
                     icon: const Icon(Icons.arrow_forward),
-                    label: const Text('المرحلة التالية'),
+                    label: Text(gameText(context, 'المرحلة التالية', 'Next stage')),
                   ),
                 ],
               ],

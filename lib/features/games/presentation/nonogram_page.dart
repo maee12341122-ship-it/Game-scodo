@@ -10,6 +10,7 @@ import '../content/nonogram_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/nonogram_engine.dart';
 import 'game_hint_action.dart';
+import 'game_text.dart';
 
 class NonogramPage extends StatefulWidget {
   const NonogramPage({super.key, this.stageNumber = 1});
@@ -34,7 +35,7 @@ class _NonogramPageState extends State<NonogramPage>
   bool _restoring = true;
   bool _switching = false;
   bool _markEmpty = false;
-  String _status = 'يتم استعادة آخر جلسة محفوظة…';
+  String _status = '';
 
   String get _stageId => _stage.stageId;
 
@@ -56,11 +57,11 @@ class _NonogramPageState extends State<NonogramPage>
   }
 
   String _difficultyLabel(String difficulty) => switch (difficulty) {
-        'beginner' => 'مبتدئ',
-        'easy' => 'سهل',
-        'medium' => 'متوسط',
-        'advanced' => 'متقدم',
-        'expert' => 'خبير',
+        'beginner' => gameText(context, 'مبتدئ', 'Beginner'),
+        'easy' => gameText(context, 'سهل', 'Easy'),
+        'medium' => gameText(context, 'متوسط', 'Medium'),
+        'advanced' => gameText(context, 'متقدم', 'Advanced'),
+        'expert' => gameText(context, 'خبير', 'Expert'),
         _ => difficulty,
       };
 
@@ -90,15 +91,15 @@ class _NonogramPageState extends State<NonogramPage>
       setState(() {
         _restoring = false;
         _status = _engine.validate(_session).isComplete
-            ? 'تم استعادة مرحلة مكتملة.'
-            : 'تم تحميل تقدمك المحلي.';
+            ? gameText(context, 'تم استعادة مرحلة مكتملة.', 'Completed stage restored.')
+            : gameText(context, 'تم تحميل تقدمك المحلي.', 'Your local progress was loaded.');
       });
     } catch (error, stackTrace) {
       debugPrint('Nonogram restore failed: $error\n$stackTrace');
       if (mounted && _stage.stageId == stageId) {
         setState(() {
           _restoring = false;
-          _status = 'بدأت مرحلة محلية جديدة.';
+          _status = gameText(context, 'بدأت مرحلة محلية جديدة.', 'A new local stage was started.');
         });
       }
     }
@@ -129,7 +130,7 @@ class _NonogramPageState extends State<NonogramPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
       debugPrint('Nonogram save failed: $error\n$stackTrace');
-      if (mounted) setState(() => _status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -146,12 +147,12 @@ class _NonogramPageState extends State<NonogramPage>
         _sessionId = const Uuid().v4();
         _session = _engine.createSession(_stage.puzzle);
         _markEmpty = false;
-        _status = 'يتم تحميل المرحلة $number…';
+        _status = gameText(context, 'يتم تحميل المرحلة $number…', 'Loading stage $number…');
       });
       await _restore();
     } catch (error, stackTrace) {
       debugPrint('Nonogram stage switch failed: $error\n$stackTrace');
-      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر الانتقال إلى المرحلة.', 'Could not move to that stage.'));
     } finally {
       if (mounted) setState(() => _switching = false);
     }
@@ -169,10 +170,10 @@ class _NonogramPageState extends State<NonogramPage>
     final validation = _engine.validate(_session);
     setState(() {
       _status = validation.isComplete
-          ? 'أحسنت! اكتشفت الصورة في المرحلة ${_stage.stageNumber}.'
+          ? gameText(context, 'أحسنت! اكتشفت الصورة في المرحلة ${_stage.stageNumber}.', 'Well done! You revealed the picture in stage ${_stage.stageNumber}.')
           : validation.isValid
-              ? 'تم حفظ الحركة.'
-              : 'راجع أرقام الصفوف أو الأعمدة.';
+              ? gameText(context, 'تم حفظ الحركة.', 'Move saved.')
+              : gameText(context, 'راجع أرقام الصفوف أو الأعمدة.', 'Check the row or column clues.');
     });
     _persistQuietly();
   }
@@ -192,7 +193,7 @@ class _NonogramPageState extends State<NonogramPage>
     setState(() {
       _session = _engine.createSession(_stage.puzzle);
       _sessionId = const Uuid().v4();
-      _status = 'أعيدت المرحلة.';
+      _status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     _persistQuietly();
   }
@@ -224,7 +225,7 @@ class _NonogramPageState extends State<NonogramPage>
         actions: <Widget>[
           GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
-            tooltip: 'المرحلة السابقة',
+            tooltip: gameText(context, 'المرحلة السابقة', 'Previous stage'),
             onPressed: _switching || _stageIndex == 0
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber - 1)),
@@ -237,14 +238,14 @@ class _NonogramPageState extends State<NonogramPage>
             ),
           ),
           IconButton(
-            tooltip: 'المرحلة التالية',
+            tooltip: gameText(context, 'المرحلة التالية', 'Next stage'),
             onPressed: _switching || _stageIndex == _stages.length - 1
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber + 1)),
             icon: const Icon(Icons.chevron_right),
           ),
           IconButton(
-            tooltip: 'إعادة المرحلة',
+            tooltip: gameText(context, 'إعادة المرحلة', 'Reset stage'),
             onPressed: _switching ? null : _restart,
             icon: const Icon(Icons.restart_alt),
           ),
@@ -259,9 +260,9 @@ class _NonogramPageState extends State<NonogramPage>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('المرحلة ${_stage.stageNumber}'),
+                  Text(gameText(context, 'المرحلة ${_stage.stageNumber}', 'Stage ${_stage.stageNumber}')),
                   Chip(label: Text(_difficultyLabel(_stage.difficulty))),
-                  Text('كثافة ${_stage.densityPercent}%'),
+                  Text(gameText(context, 'كثافة ${_stage.densityPercent}%', 'Density ${_stage.densityPercent}%')),
                 ],
               ),
               const SizedBox(height: 8),
@@ -316,16 +317,16 @@ class _NonogramPageState extends State<NonogramPage>
                 ),
               const SizedBox(height: 18),
               SegmentedButton<bool>(
-                segments: const <ButtonSegment<bool>>[
+                segments: <ButtonSegment<bool>>[
                   ButtonSegment<bool>(
                     value: false,
                     icon: Icon(Icons.brush_outlined),
-                    label: Text('تعبئة'),
+                    label: Text(gameText(context, 'تعبئة', 'Fill')),
                   ),
                   ButtonSegment<bool>(
                     value: true,
                     icon: Icon(Icons.close),
-                    label: Text('فارغ'),
+                    label: Text(gameText(context, 'فارغ', 'Empty')),
                   ),
                 ],
                 selected: <bool>{_markEmpty},
@@ -334,7 +335,7 @@ class _NonogramPageState extends State<NonogramPage>
                     : (value) => setState(() => _markEmpty = value.first),
               ),
               const SizedBox(height: 14),
-              Text(_status, textAlign: TextAlign.center),
+              Text(_status.isEmpty ? gameText(context, 'يتم استعادة آخر جلسة محفوظة…', 'Restoring the last saved session…') : _status, textAlign: TextAlign.center),
               if (_restoring || _switching) ...<Widget>[
                 const SizedBox(height: 12),
                 const CircularProgressIndicator(),
@@ -346,7 +347,7 @@ class _NonogramPageState extends State<NonogramPage>
                       ? null
                       : () => unawaited(_switchStage(_stage.stageNumber + 1)),
                   icon: const Icon(Icons.arrow_forward),
-                  label: const Text('المرحلة التالية'),
+                  label: Text(gameText(context, 'المرحلة التالية', 'Next stage')),
                 ),
               ],
             ],

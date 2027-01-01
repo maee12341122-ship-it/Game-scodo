@@ -1,9 +1,11 @@
 import 'dart:async';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../../games/presentation/game_text.dart';
 
 class SocialPage extends StatefulWidget {
   const SocialPage({super.key});
@@ -27,6 +29,7 @@ class _SocialPageState extends State<SocialPage> {
   Map<String, dynamic>? weekly;
   List<Map<String, dynamic>> publishedStages = [];
 
+  bool get isArabic => Localizations.localeOf(context).languageCode == 'ar';
   bool get signedIn => AppBootstrap.isSupabaseInitialized &&
       Supabase.instance.client.auth.currentUser != null;
   String get userId => Supabase.instance.client.auth.currentUser?.id ?? '';
@@ -52,7 +55,7 @@ class _SocialPageState extends State<SocialPage> {
     if (!signedIn) {
       if (mounted) setState(() {
         loading = false;
-        message = 'يلزم تسجيل الدخول لإدارة الأصدقاء والتحديات.';
+        message = gameText(context, 'يلزم تسجيل الدخول لإدارة الأصدقاء والتحديات.', 'Sign in to manage friends and challenges.');
       });
       return;
     }
@@ -113,7 +116,7 @@ class _SocialPageState extends State<SocialPage> {
     } catch (_) {
       if (mounted) setState(() {
         loading = false;
-        message = 'تعذر تحميل الأصدقاء أو الترتيب. تحقق من الاتصال.';
+        message = gameText(context, 'تعذر تحميل الأصدقاء أو الترتيب. تحقق من الاتصال.', 'Could not load friends or rankings. Check your connection.');
       });
     }
   }
@@ -130,7 +133,7 @@ class _SocialPageState extends State<SocialPage> {
     if (!signedIn || busy) return;
     final query = searchController.text.trim();
     if (query.length < 3) {
-      setState(() => message = 'أدخل ثلاثة أحرف على الأقل أو رمز الصداقة.');
+      setState(() => message = gameText(context, 'أدخل ثلاثة أحرف على الأقل أو رمز الصداقة.', 'Enter at least three characters or a friend code.'));
       return;
     }
     setState(() { busy = true; message = null; searchResults = []; });
@@ -144,7 +147,7 @@ class _SocialPageState extends State<SocialPage> {
           .map((row) => Map<String, dynamic>.from(row as Map))
           .toList());
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر البحث عن اللاعب.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر البحث عن اللاعب.', 'Could not find the player.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -159,9 +162,9 @@ class _SocialPageState extends State<SocialPage> {
         params: {'p_friend_code': friendCode},
       );
       await load();
-      if (mounted) setState(() => message = 'تم إرسال طلب الصداقة.');
+      if (mounted) setState(() => message = gameText(context, 'تم إرسال طلب الصداقة.', 'Friend request sent.'));
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر إرسال الطلب؛ ربما أنتم أصدقاء بالفعل أو يوجد طلب قائم.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر إرسال الطلب؛ ربما أنتم أصدقاء بالفعل أو يوجد طلب قائم.', 'Could not send the request. You may already be friends or have a pending request.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -177,7 +180,7 @@ class _SocialPageState extends State<SocialPage> {
       );
       await load();
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر تحديث طلب الصداقة.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر تحديث طلب الصداقة.', 'Could not update the friend request.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -193,7 +196,7 @@ class _SocialPageState extends State<SocialPage> {
       );
       await load();
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر إزالة الصديق.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر إزالة الصديق.', 'Could not remove the friend.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -208,36 +211,36 @@ class _SocialPageState extends State<SocialPage> {
         params: {'p_blocked_user_id': friendId},
       );
       await load();
-      if (mounted) setState(() => message = 'تم حظر اللاعب وإزالة الصداقة.');
+      if (mounted) setState(() => message = gameText(context, 'تم حظر اللاعب وإزالة الصداقة.', 'Player blocked and removed from friends.'));
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر حظر اللاعب.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر حظر اللاعب.', 'Could not block the player.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   String gameLabel(String id) => switch (id) {
-        'sudoku' => 'سودوكو',
-        'nonogram' => 'نونوجرام',
-        'memory_match' => 'تطابق الذاكرة',
-        'sokoban' => 'سوكوبان',
-        'futoshiki' => 'فوتوشيكي',
-        'kakuro' => 'كاكورو',
-        'shikaku' => 'شيكاكو',
-        'battleships' => 'السفن الحربية',
-        'skyscrapers' => 'ناطحات السحاب',
-        'rush_hour' => 'ساعة الذروة',
-        'laser_lab' => 'مختبر الليزر',
-        'tangram' => 'تانغرام',
+        'sudoku' => gameText(context, 'سودوكو', 'Sudoku'),
+        'nonogram' => gameText(context, 'نونوجرام', 'Nonogram'),
+        'memory_match' => gameText(context, 'تطابق الذاكرة', 'Memory Match'),
+        'sokoban' => gameText(context, 'سوكوبان', 'Sokoban'),
+        'futoshiki' => gameText(context, 'فوتوشيكي', 'Futoshiki'),
+        'kakuro' => gameText(context, 'كاكورو', 'Kakuro'),
+        'shikaku' => gameText(context, 'شيكاكو', 'Shikaku'),
+        'battleships' => gameText(context, 'السفن الحربية', 'Battleships'),
+        'skyscrapers' => gameText(context, 'ناطحات السحاب', 'Skyscrapers'),
+        'rush_hour' => gameText(context, 'ساعة الذروة', 'Rush Hour'),
+        'laser_lab' => gameText(context, 'مختبر الليزر', 'Laser Lab'),
+        'tangram' => gameText(context, 'تانغرام', 'Tangram'),
         _ => id,
       };
 
   String difficultyLabel(String difficulty) => switch (difficulty) {
-        'beginner' => 'مبتدئ',
-        'easy' => 'سهل',
-        'medium' => 'متوسط',
-        'advanced' => 'متقدم',
-        'expert' => 'خبير',
+        'beginner' => gameText(context, 'مبتدئ', 'Beginner'),
+        'easy' => gameText(context, 'سهل', 'Easy'),
+        'medium' => gameText(context, 'متوسط', 'Medium'),
+        'advanced' => gameText(context, 'متقدم', 'Advanced'),
+        'expert' => gameText(context, 'خبير', 'Expert'),
         _ => difficulty,
       };
 
@@ -253,7 +256,7 @@ class _SocialPageState extends State<SocialPage> {
     return showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('اختر لعبة التحدي'),
+        title: Text(gameText(context, 'اختر لعبة التحدي', 'Choose a challenge game')),
         content: SizedBox(
           width: 360,
           child: ListView(
@@ -262,7 +265,7 @@ class _SocialPageState extends State<SocialPage> {
               return ListTile(
                 leading: const Icon(Icons.extension_outlined),
                 title: Text(gameLabel(entry.key)),
-                subtitle: const Text('بعدها تختار مرحلة من الحزمة الحالية.'),
+                subtitle: Text(gameText(context, 'بعدها تختار مرحلة من الحزمة الحالية.', 'Then choose a stage from the current pack.')),
                 trailing: const Icon(Icons.chevron_left),
                 onTap: () => Navigator.of(dialogContext).pop(entry.value),
               );
@@ -272,7 +275,7 @@ class _SocialPageState extends State<SocialPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('إلغاء'),
+            child: Text(gameText(context, 'إلغاء', 'Cancel')),
           ),
         ],
       ),
@@ -301,7 +304,7 @@ class _SocialPageState extends State<SocialPage> {
     return showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('اختر مرحلة ${gameLabel(gameId)}'),
+        title: Text(gameText(context, 'اختر مرحلة ${gameLabel(gameId)}', 'Choose a ${gameLabel(gameId)} stage')),
         content: SizedBox(
           width: 460,
           height: 480,
@@ -342,7 +345,7 @@ class _SocialPageState extends State<SocialPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('إلغاء'),
+            child: Text(gameText(context, 'إلغاء', 'Cancel')),
           ),
         ],
       ),
@@ -376,23 +379,23 @@ class _SocialPageState extends State<SocialPage> {
       await load();
       if (mounted) {
         setState(() => message =
-            'تم إرسال تحدي ${gameLabel(gameId)} · المرحلة ${number(selectedStage['stage_number'])}.');
+            gameText(context, 'تم إرسال تحدي ${gameLabel(gameId)} · المرحلة ${number(selectedStage['stage_number'])}.', '${gameLabel(gameId)} challenge sent · Stage ${number(selectedStage['stage_number'])}.'));
       }
     } on PostgrestException catch (error) {
       if (mounted) {
         final details = error.message;
         setState(() {
           message = details.contains('selected_stage_already_completed')
-              ? 'أكمل أحد الطرفين هذه المرحلة من قبل. اختر مرحلة أخرى.'
+              ? gameText(context, 'أكمل أحد الطرفين هذه المرحلة من قبل. اختر مرحلة أخرى.', 'One of the players has already completed this stage. Choose another stage.')
               : details.contains('selected_stage_already_in_active_challenge')
-                  ? 'هذه المرحلة مستخدمة في تحدٍ نشط مع أحد الطرفين.'
-                  : 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة واختر مرحلة متاحة.';
+                  ? gameText(context, 'هذه المرحلة مستخدمة في تحدٍ نشط مع أحد الطرفين.', 'This stage is already used in an active challenge with one of the players.')
+                  : gameText(context, 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة واختر مرحلة متاحة.', 'Could not send the challenge. Make sure you are active friends and choose an available stage.');
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() => message =
-            'تعذر إرسال التحدي. تحقق من الاتصال ومن حالة المرحلة المختارة.');
+            gameText(context, 'تعذر إرسال التحدي. تحقق من الاتصال ومن حالة المرحلة المختارة.', 'Could not send the challenge. Check your connection and the selected stage.'));
       }
     } finally {
       if (mounted && busy) setState(() => busy = false);
@@ -409,7 +412,7 @@ class _SocialPageState extends State<SocialPage> {
       );
       await load();
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر تحديث التحدي.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر تحديث التحدي.', 'Could not update the challenge.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -436,22 +439,22 @@ class _SocialPageState extends State<SocialPage> {
           children: [
             Text(name, style: Theme.of(context).textTheme.titleMedium),
             Text('@' + textValue(row['username']) +
-                ' · المستوى ' + number(row['player_level']).toString()),
+                gameText(context, ' · المستوى ', ' · Level ') + number(row['player_level']).toString()),
             if (row['friend_code'] != null)
-              Text('الرمز: ' + textValue(row['friend_code']),
+              Text(gameText(context, 'الرمز: ', 'Code: ') + textValue(row['friend_code']),
                   style: Theme.of(context).textTheme.labelSmall),
           ],
         )),
         if (request)
           Wrap(children: [
             IconButton(
-              tooltip: 'قبول',
+              tooltip: gameText(context, 'قبول', 'Accept'),
               onPressed: busy ? null : () => unawaited(respondRequest(
                   textValue(row['request_id']), true)),
               icon: const Icon(Icons.check_circle_outline),
             ),
             IconButton(
-              tooltip: 'رفض',
+              tooltip: gameText(context, 'رفض', 'Decline'),
               onPressed: busy ? null : () => unawaited(respondRequest(
                   textValue(row['request_id']), false)),
               icon: const Icon(Icons.close),
@@ -465,10 +468,10 @@ class _SocialPageState extends State<SocialPage> {
               if (action == 'remove') unawaited(removeFriend(id));
               if (action == 'block') unawaited(blockPlayer(id));
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'challenge', child: Text('تحدي')),
-              PopupMenuItem(value: 'remove', child: Text('إزالة صديق')),
-              PopupMenuItem(value: 'block', child: Text('حظر')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'challenge', child: Text(gameText(context, 'تحدي', 'Challenge'))),
+              PopupMenuItem(value: 'remove', child: Text(gameText(context, 'إزالة صديق', 'Remove friend'))),
+              PopupMenuItem(value: 'block', child: Text(gameText(context, 'حظر', 'Block'))),
             ],
           ),
       ]),
@@ -495,7 +498,7 @@ class _SocialPageState extends State<SocialPage> {
         .map((participant) =>
             textValue(participant['display_name'],
                 textValue(participant['username'])))
-        .join('، ');
+        .join(isArabic ? '، ' : ', ');
 
     Widget participantResult(Map<String, dynamic> participant) {
       final result = participant['result'] is Map
@@ -508,7 +511,7 @@ class _SocialPageState extends State<SocialPage> {
       if (result == null) {
         return Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('• $name: لم يكمل المرحلة بعد'),
+          child: Text(gameText(context, '• $name: لم يكمل المرحلة بعد', '• $name: has not completed the stage yet')),
         );
       }
       final payload = result['result_payload'] is Map
@@ -518,9 +521,9 @@ class _SocialPageState extends State<SocialPage> {
         padding: const EdgeInsets.only(top: 4),
         child: Text(
           '• $name: ' +
-              number(payload['move_count']).toString() + ' حركة · ' +
-              number(payload['error_count']).toString() + ' أخطاء · ' +
-              number(payload['elapsed_seconds']).toString() + ' ثانية',
+              number(payload['move_count']).toString() + gameText(context, ' حركة · ', ' moves · ') +
+              number(payload['error_count']).toString() + gameText(context, ' أخطاء · ', ' mistakes · ') +
+              number(payload['elapsed_seconds']).toString() + gameText(context, ' ثانية', ' seconds'),
         ),
       );
     }
@@ -532,25 +535,25 @@ class _SocialPageState extends State<SocialPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'تحدي ' + gameId + ' · المرحلة ' + stageNumber.toString(),
+              gameText(context, 'تحدي ', 'Challenge ') + gameId + gameText(context, ' · المرحلة ', ' · Stage ') + stageNumber.toString(),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             Text(
-              'الحالة: $status · النوع: ' +
+              gameText(context, 'الحالة: $status · النوع: ', 'Status: $status · Type: ') +
                   textValue(row['competition_type']),
             ),
-            if (names.isNotEmpty) Text('المشاركون: ' + names),
+            if (names.isNotEmpty) Text(gameText(context, 'المشاركون: ', 'Participants: ') + names),
             if (participants.any((participant) => participant['result'] != null)) ...[
               const SizedBox(height: 8),
-              const Text('النتائج الموثّقة:'),
+              Text(gameText(context, 'النتائج الموثّقة:', 'Verified results:')),
               ...participants.map(participantResult),
             ],
             if (status == 'completed') ...[
               const SizedBox(height: 8),
               Text(
                 winnerId.isEmpty || winnerName == '—'
-                    ? 'اكتمل التحدي.'
-                    : 'الفائز: $winnerName',
+                    ? gameText(context, 'اكتمل التحدي.', 'Challenge completed.')
+                    : gameText(context, 'الفائز: $winnerName', 'Winner: $winnerName'),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ],
@@ -561,14 +564,14 @@ class _SocialPageState extends State<SocialPage> {
                     onPressed: busy
                         ? null
                         : () => unawaited(respondChallenge(id, false)),
-                    child: const Text('رفض'),
+                    child: Text(gameText(context, 'رفض', 'Decline')),
                   ),
                   const Spacer(),
                   FilledButton.tonal(
                     onPressed: busy
                         ? null
                         : () => unawaited(respondChallenge(id, true)),
-                    child: const Text('قبول التحدي'),
+                    child: Text(gameText(context, 'قبول التحدي', 'Accept challenge')),
                   ),
                 ],
               )
@@ -580,11 +583,11 @@ class _SocialPageState extends State<SocialPage> {
                     '/games/$gameId?stage=$stageNumber',
                   ),
                   icon: const Icon(Icons.play_arrow),
-                  label: const Text('ابدأ المرحلة'),
+                  label: Text(gameText(context, 'ابدأ المرحلة', 'Start stage')),
                 ),
               )
             else if (status == 'pending')
-              const Text('بانتظار قبول الصديق للدعوة.'),
+              Text(gameText(context, 'بانتظار قبول الصديق للدعوة.', 'Waiting for your friend to accept the invitation.')),
           ],
         ),
       ),
@@ -595,8 +598,8 @@ class _SocialPageState extends State<SocialPage> {
     child: ListTile(
       leading: CircleAvatar(child: Text(textValue(row['rank']))),
       title: Text(textValue(row['display_name'], textValue(row['username']))),
-      subtitle: Text('المستوى ' + number(row['player_level']).toString() +
-          ' · ' + number(row['stages_completed']).toString() + ' مرحلة'),
+      subtitle: Text(gameText(context, 'المستوى ', 'Level ') + number(row['player_level']).toString() +
+          ' · ' + number(row['stages_completed']).toString() + gameText(context, ' مرحلة', ' stages')),
       trailing: Text(number(row['experience']).toString() + ' XP'),
     ),
   );
@@ -604,7 +607,7 @@ class _SocialPageState extends State<SocialPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('الأصدقاء والتحديات'),
+      title: Text(gameText(context, 'الأصدقاء والتحديات', 'Friends & challenges')),
       actions: [
         IconButton(onPressed: loading ? null : () => unawaited(load()),
             icon: const Icon(Icons.refresh)),
@@ -630,7 +633,7 @@ class _SocialPageState extends State<SocialPage> {
                       textInputAction: TextInputAction.search,
                       onSubmitted: (_) => unawaited(searchPlayers()),
                       decoration: InputDecoration(
-                        labelText: 'ابحث باسم اللاعب أو رمز الصداقة',
+                        labelText: gameText(context, 'ابحث باسم اللاعب أو رمز الصداقة', 'Search by player name or friend code'),
                         suffixIcon: IconButton(
                           onPressed: busy ? null : () => unawaited(searchPlayers()),
                           icon: const Icon(Icons.search),
@@ -645,7 +648,7 @@ class _SocialPageState extends State<SocialPage> {
                         subtitle: Text('@' + textValue(row['username']) +
                             ' · ' + textValue(row['friend_code'])),
                         trailing: IconButton(
-                          tooltip: 'إرسال طلب صداقة',
+                          tooltip: gameText(context, 'إرسال طلب صداقة', 'Send friend request'),
                           onPressed: busy ? null : () =>
                               sendRequest(textValue(row['friend_code'])),
                           icon: const Icon(Icons.person_add_alt),
@@ -654,34 +657,34 @@ class _SocialPageState extends State<SocialPage> {
                     ],
                   ]),
                 )),
-                section('طلبات الصداقة الواردة'),
+                section(gameText(context, 'طلبات الصداقة الواردة', 'Incoming friend requests')),
                 if (incoming.isEmpty)
-                  const Text('لا توجد طلبات جديدة.')
+                  Text(gameText(context, 'لا توجد طلبات جديدة.', 'There are no new requests.'))
                 else
                   ...incoming.map((row) => playerTile(row, request: true)),
                 if (outgoing.isNotEmpty) ...[
-                  section('طلبات الصداقة المرسلة'),
+                  section(gameText(context, 'طلبات الصداقة المرسلة', 'Sent friend requests')),
                   ...outgoing.map((row) => Card(
                     child: ListTile(
                       leading: const Icon(Icons.schedule),
                       title: Text(textValue(row['display_name'],
                           textValue(row['username']))),
-                      subtitle: const Text('بانتظار الرد'),
+                      subtitle: Text(gameText(context, 'بانتظار الرد', 'Waiting for a response')),
                     ),
                   )),
                 ],
-                section('أصدقائي'),
+                section(gameText(context, 'أصدقائي', 'My friends')),
                 if (friends.isEmpty)
-                  const Text('أضف أصدقاء باستخدام الاسم أو رمز الصداقة.')
+                  Text(gameText(context, 'أضف أصدقاء باستخدام الاسم أو رمز الصداقة.', 'Add friends by name or friend code.'))
                 else
                   ...friends.map(playerTile),
-                section('تحديات الأصدقاء'),
+                section(gameText(context, 'تحديات الأصدقاء', 'Friend challenges')),
                 if (challenges.isEmpty)
-                  const Text('لا توجد تحديات حالية.')
+                  Text(gameText(context, 'لا توجد تحديات حالية.', 'There are no active challenges.'))
                 else
                   ...challenges.map(challengeCard),
                 if (daily != null) ...[
-                  section('تحدي اليوم'),
+                  section(gameText(context, 'تحدي اليوم', 'Daily challenge')),
                   Card(child: ListTile(
                     leading: Icon(
                       daily!['entry_status'] == 'completed' ||
@@ -689,17 +692,17 @@ class _SocialPageState extends State<SocialPage> {
                           ? Icons.verified
                           : Icons.today,
                     ),
-                    title: Text(textValue(daily!['game_id'])),
+                    title: Text(gameLabel(textValue(daily!['game_id']))),
                     subtitle: Text(
-                      'الحالة: ' +
-                          textValue(daily!['entry_status'], 'غير مشترك') +
-                          ' · المكافأة ' +
-                          number(daily!['reward_xp']).toString() + ' XP و' +
-                          number(daily!['reward_coins']).toString() + ' عملة',
+                      gameText(context, 'الحالة: ', 'Status: ') +
+                          textValue(daily!['entry_status'], gameText(context, 'غير مشترك', 'Not joined')) +
+                          gameText(context, ' · المكافأة ', ' · Reward ') +
+                          number(daily!['reward_xp']).toString() + gameText(context, ' XP و', ' XP and ') +
+                          number(daily!['reward_coins']).toString() + gameText(context, ' عملة', ' coins'),
                     ),
                     trailing: daily!['entry_status'] == 'completed' ||
                             daily!['entry_status'] == 'claimed'
-                        ? const Chip(label: Text('مكتمل'))
+                        ? Chip(label: Text(gameText(context, 'مكتمل', 'Completed')))
                         : FilledButton.tonal(
                             onPressed: () => context.go(
                               '/games/' +
@@ -707,31 +710,31 @@ class _SocialPageState extends State<SocialPage> {
                                   '?stage=' +
                                   dailyStageNumber.toString(),
                             ),
-                            child: const Text('العب'),
+                            child: Text(gameText(context, 'العب', 'Play')),
                           ),
                   )),
                 ],
                 if (weekly != null) ...[
-                  section(textValue(weekly!['title_ar'], 'تحدي الأسبوع')),
+                  section(textValue(isArabic ? weekly!['title_ar'] : weekly!['title_en'], gameText(context, 'تحدي الأسبوع', 'Weekly challenge'))),
                   Card(child: ListTile(
                     leading: const Icon(Icons.calendar_view_week),
-                    title: Text(textValue(weekly!['description_ar'])),
-                    subtitle: Text('الهدف: ' +
+                    title: Text(textValue(isArabic ? weekly!['description_ar'] : weekly!['description_en'], textValue(isArabic ? weekly!['description_en'] : weekly!['description_ar']))),
+                    subtitle: Text(gameText(context, 'الهدف: ', 'Goal: ') +
                         number(weekly!['target_value']).toString() +
-                        ' · المكافأة ' +
-                        number(weekly!['reward_coins']).toString() + ' عملة'),
+                        gameText(context, ' · المكافأة ', ' · Reward ') +
+                        number(weekly!['reward_coins']).toString() + gameText(context, ' عملة', ' coins')),
                   )),
                 ],
-                section('لوحة الترتيب'),
+                section(gameText(context, 'لوحة الترتيب', 'Leaderboard')),
                 if (leaderboard.isEmpty)
-                  const Text('لا توجد نتائج ترتيب حتى الآن.')
+                  Text(gameText(context, 'لا توجد نتائج ترتيب حتى الآن.', 'There are no leaderboard results yet.'))
                 else
                   ...leaderboard.take(30).map(leaderboardRow),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: () => context.go('/player'),
                   icon: const Icon(Icons.person_outline),
-                  label: const Text('العودة إلى ملف اللاعب'),
+                  label: Text(gameText(context, 'العودة إلى ملف اللاعب', 'Back to player profile')),
                 ),
               ],
             ),

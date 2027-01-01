@@ -1,16 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/sokoban_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/sokoban_engine.dart';
 import 'game_hint_action.dart';
-import '../content/sokoban_stage_generator.dart';
+import 'game_text.dart';
 
 class SokobanPage extends StatefulWidget {
   const SokobanPage({super.key, this.stageNumber = 1});
@@ -34,7 +35,7 @@ class _SokobanPageState extends State<SokobanPage>
   final List<SokobanSnapshot> _undoStack = <SokobanSnapshot>[];
 
   bool _restoring = true;
-  String _status = 'ادفع الصندوق إلى الهدف. لا يمكنك سحبه للخلف.';
+  String _status = '';
 
   @override
   void initState() {
@@ -107,15 +108,15 @@ class _SokobanPageState extends State<SokobanPage>
       setState(() {
         _restoring = false;
         _status = _session.isComplete
-            ? 'أحسنت! وصلت الصندوق إلى الهدف.'
-            : 'تم استعادة آخر وضع محفوظ.';
+            ? gameText(context, 'أحسنت! وصلت الصندوق إلى الهدف.', 'Well done! You moved the box onto the goal.')
+            : gameText(context, 'تم استعادة آخر وضع محفوظ.', 'The last saved position was restored.');
       });
     } catch (error, stackTrace) {
       debugPrint('Sokoban restore failed: $error\n$stackTrace');
       if (mounted) {
         setState(() {
           _restoring = false;
-          _status = 'تعذر استعادة الوضع السابق؛ بدأت جلسة جديدة.';
+          _status = gameText(context, 'تعذر استعادة الوضع السابق؛ بدأت جلسة جديدة.', 'The previous position could not be restored, so a new session was started.');
         });
       }
     }
@@ -152,7 +153,7 @@ class _SokobanPageState extends State<SokobanPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
       debugPrint('Sokoban save failed: $error\n$stackTrace');
-      if (mounted) setState(() => _status = 'تعذر حفظ المرحلة محلياً.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر حفظ المرحلة محلياً.', 'Could not save the stage on this device.'));
     }));
   }
 
@@ -161,17 +162,17 @@ class _SokobanPageState extends State<SokobanPage>
     final before = _engine.saveSession(_session);
     final result = _engine.applyMove(_session, direction);
     if (!result.accepted) {
-      setState(() => _status = 'لا يمكن التحرك في هذا الاتجاه.');
+      setState(() => _status = gameText(context, 'لا يمكن التحرك في هذا الاتجاه.', 'You cannot move in that direction.'));
       return;
     }
     _undoStack.add(before);
     final validation = _engine.validate(_session);
     setState(() {
       _status = validation.isComplete
-          ? 'ممتاز! أكملت المرحلة.'
+          ? gameText(context, 'ممتاز! أكملت المرحلة.', 'Great! You completed the stage.')
           : validation.message == 'deadlock_detected'
-              ? 'انتبه: الصندوق عالق في زاوية.'
-              : 'حركة محفوظة.';
+              ? gameText(context, 'انتبه: الصندوق عالق في زاوية.', 'Careful: the box is stuck in a corner.')
+              : gameText(context, 'حركة محفوظة.', 'Move saved.');
     });
     _persistQuietly();
   }
@@ -180,7 +181,7 @@ class _SokobanPageState extends State<SokobanPage>
     if (_restoring || _undoStack.isEmpty) return;
     setState(() {
       _session = _engine.restoreSession(_undoStack.removeLast());
-      _status = 'تم التراجع عن الحركة الأخيرة.';
+      _status = gameText(context, 'تم التراجع عن الحركة الأخيرة.', 'Undid the last move.');
     });
     _persistQuietly();
   }
@@ -190,7 +191,7 @@ class _SokobanPageState extends State<SokobanPage>
       _session = _engine.createSession(_stage);
       _sessionId = const Uuid().v4();
       _undoStack.clear();
-      _status = 'أعيدت المرحلة.';
+      _status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     _persistQuietly();
   }
@@ -268,12 +269,12 @@ class _SokobanPageState extends State<SokobanPage>
         actions: <Widget>[
           GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_restoring),
           IconButton(
-            tooltip: 'تراجع',
+            tooltip: gameText(context, 'تراجع', 'Undo'),
             onPressed: _undoStack.isEmpty ? null : _undo,
             icon: const Icon(Icons.undo),
           ),
           IconButton(
-            tooltip: 'إعادة',
+            tooltip: gameText(context, 'إعادة', 'Reset'),
             onPressed: _restoring ? null : _restart,
             icon: const Icon(Icons.restart_alt),
           ),
@@ -290,9 +291,9 @@ class _SokobanPageState extends State<SokobanPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: <Widget>[
-                    _SokobanMetric(label: 'الحركات', value: '${_session.moves}'),
-                    _SokobanMetric(label: 'الدفع', value: '${_session.pushes}'),
-                    _SokobanMetric(label: 'الأهداف', value: '${_session.crates.where(_stage.goals.contains).length}/${_stage.goals.length}'),
+                    _SokobanMetric(label: gameText(context, 'الحركات', 'Moves'), value: '${_session.moves}'),
+                    _SokobanMetric(label: gameText(context, 'الدفع', 'Pushes'), value: '${_session.pushes}'),
+                    _SokobanMetric(label: gameText(context, 'الأهداف', 'Goals'), value: '${_session.crates.where(_stage.goals.contains).length}/${_stage.goals.length}'),
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -319,22 +320,22 @@ class _SokobanPageState extends State<SokobanPage>
                 const SizedBox(height: 18),
                 Column(
                   children: <Widget>[
-                    _directionButton(Icons.keyboard_arrow_up, SokobanDirection.up, 'أعلى'),
+                    _directionButton(Icons.keyboard_arrow_up, SokobanDirection.up, gameText(context, 'أعلى', 'Up')),
                     const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
-                        _directionButton(Icons.keyboard_arrow_left, SokobanDirection.left, 'يسار'),
+                        _directionButton(Icons.keyboard_arrow_left, SokobanDirection.left, gameText(context, 'يسار', 'Left')),
                         const SizedBox(width: 8),
-                        _directionButton(Icons.keyboard_arrow_down, SokobanDirection.down, 'أسفل'),
+                        _directionButton(Icons.keyboard_arrow_down, SokobanDirection.down, gameText(context, 'أسفل', 'Down')),
                         const SizedBox(width: 8),
-                        _directionButton(Icons.keyboard_arrow_right, SokobanDirection.right, 'يمين'),
+                        _directionButton(Icons.keyboard_arrow_right, SokobanDirection.right, gameText(context, 'يمين', 'Right')),
                       ],
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(_status, textAlign: TextAlign.center),
+                Text(_status.isEmpty ? gameText(context, 'ادفع الصندوق إلى الهدف. لا يمكنك سحبه للخلف.', 'Push the box onto the goal. You cannot pull it backwards.') : _status, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -346,7 +347,7 @@ class _SokobanPageState extends State<SokobanPage>
                                 '/games/sokoban?stage=${widget.stageNumber - 1}',
                               ),
                       icon: const Icon(Icons.chevron_left),
-                      label: const Text('السابق'),
+                      label: Text(gameText(context, 'السابق', 'Previous')),
                     ),
                     FilledButton.icon(
                       onPressed: widget.stageNumber >= 500
@@ -355,7 +356,7 @@ class _SokobanPageState extends State<SokobanPage>
                                 '/games/sokoban?stage=${widget.stageNumber + 1}',
                               ),
                       icon: const Icon(Icons.chevron_right),
-                      label: const Text('التالي'),
+                      label: Text(gameText(context, 'التالي', 'Next')),
                     ),
                   ],
                 ),

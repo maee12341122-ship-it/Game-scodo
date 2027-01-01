@@ -1,16 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/memory_match_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/memory_match_engine.dart';
 import 'game_hint_action.dart';
-import '../content/memory_match_stage_generator.dart';
+import 'game_text.dart';
 
 class MemoryMatchPage extends StatefulWidget {
   const MemoryMatchPage({super.key, this.stageNumber = 1});
@@ -32,7 +33,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
   Timer? _mismatchTimer;
   bool _restoring = true;
   bool _hidingMismatch = false;
-  String _status = 'تذكّر أماكن البطاقات واعثر على الأزواج';
+  String _status = '';
 
   late final String _stageId;
 
@@ -78,15 +79,15 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
       setState(() {
         _restoring = false;
         _status = _session.isComplete
-            ? 'أحسنت! أكملت جميع الأزواج.'
-            : 'تم تحميل تقدمك المحلي.';
+            ? gameText(context, 'أحسنت! أكملت جميع الأزواج.', 'Well done! You found all the pairs.')
+            : gameText(context, 'تم تحميل تقدمك المحلي.', 'Your local progress was loaded.');
       });
     } catch (error, stackTrace) {
       debugPrint('Memory Match restore failed: $error\n$stackTrace');
       if (mounted) {
         setState(() {
           _restoring = false;
-          _status = 'بدأت جلسة محلية جديدة.';
+          _status = gameText(context, 'بدأت جلسة محلية جديدة.', 'A new local session was started.');
         });
       }
     }
@@ -121,7 +122,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stackTrace) {
       debugPrint('Memory Match save failed: $error\n$stackTrace');
-      if (mounted) setState(() => _status = 'تعذر حفظ التقدم على الجهاز.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر حفظ التقدم على الجهاز.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -132,15 +133,15 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
 
     setState(() {
       if (_session.matched.contains(index)) {
-        _status = 'وجدت زوجاً متطابقاً!';
+        _status = gameText(context, 'وجدت زوجاً متطابقاً!', 'You found a matching pair!');
       } else if (_session.visible.length == 2 &&
           _session.firstSelection == null) {
-        _status = 'ليستا متطابقتين. حاول تذكّر مكانيهما.';
+        _status = gameText(context, 'ليستا متطابقتين. حاول تذكّر مكانيهما.', 'They do not match. Try to remember their locations.');
         _hidingMismatch = true;
       } else {
-        _status = 'اختر بطاقة ثانية.';
+        _status = gameText(context, 'اختر بطاقة ثانية.', 'Choose a second card.');
       }
-      if (_session.isComplete) _status = 'رائع! أكملت جميع الأزواج.';
+      if (_session.isComplete) _status = gameText(context, 'رائع! أكملت جميع الأزواج.', 'Great! You found all the pairs.');
     });
     _persistQuietly();
 
@@ -151,7 +152,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
         setState(() {
           _engine.hideMismatch(_session);
           _hidingMismatch = false;
-          _status = 'تابع البحث عن الأزواج.';
+          _status = gameText(context, 'تابع البحث عن الأزواج.', 'Keep looking for matching pairs.');
         });
         _persistQuietly();
       });
@@ -164,7 +165,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
       _session = _engine.createSession(_stage);
       _sessionId = const Uuid().v4();
       _hidingMismatch = false;
-      _status = 'بدأت مرحلة جديدة.';
+      _status = gameText(context, 'بدأت مرحلة جديدة.', 'A new stage was started.');
     });
     await _persist();
   }
@@ -207,7 +208,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
         actions: <Widget>[
           GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_restoring),
           IconButton(
-            tooltip: 'إعادة المرحلة',
+            tooltip: gameText(context, 'إعادة المرحلة', 'Reset stage'),
             onPressed: _restoring ? null : _restart,
             icon: const Icon(Icons.restart_alt),
           ),
@@ -224,12 +225,12 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: <Widget>[
-                    _Metric(label: 'الحركات', value: '${_session.moves}'),
+                    _Metric(label: gameText(context, 'الحركات', 'Moves'), value: '${_session.moves}'),
                     _Metric(
-                      label: 'الأزواج',
+                      label: gameText(context, 'الأزواج', 'Pairs'),
                       value: '${_session.matched.length ~/ 2}/${_stage.cards.length ~/ 2}',
                     ),
-                    _Metric(label: 'الأخطاء', value: '${_session.errors}'),
+                    _Metric(label: gameText(context, 'الأخطاء', 'Mistakes'), value: '${_session.errors}'),
                   ],
                 ),
                 const SizedBox(height: 20),
@@ -293,7 +294,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
                   }),
                 ),
                 const SizedBox(height: 22),
-                Text(_status, textAlign: TextAlign.center),
+                Text(_status.isEmpty ? gameText(context, 'تذكّر أماكن البطاقات واعثر على الأزواج', 'Remember the card locations and find the matching pairs.') : _status, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -305,7 +306,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
                                 '/games/memory_match?stage=${widget.stageNumber - 1}',
                               ),
                       icon: const Icon(Icons.chevron_left),
-                      label: const Text('السابق'),
+                      label: Text(gameText(context, 'السابق', 'Previous')),
                     ),
                     FilledButton.icon(
                       onPressed: widget.stageNumber >= 500
@@ -314,7 +315,7 @@ class _MemoryMatchPageState extends State<MemoryMatchPage>
                                 '/games/memory_match?stage=${widget.stageNumber + 1}',
                               ),
                       icon: const Icon(Icons.chevron_right),
-                      label: const Text('التالي'),
+                      label: Text(gameText(context, 'التالي', 'Next')),
                     ),
                   ],
                 ),

@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../../../core/database/app_database.dart';
+import '../../games/presentation/game_text.dart';
 import '../data/local_notification_read_repository.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -152,7 +153,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
               pendingReadAt = pendingReads;
               preferences = savedPreferences;
               loading = false;
-              message = 'تعذر الاتصال. نعرض آخر إشعارات محفوظة؛ تحديث القراءة سيُزامن عند عودة الاتصال.';
+              message = gameText(context, 'تعذر الاتصال. نعرض آخر إشعارات محفوظة؛ تحديث القراءة سيُزامن عند عودة الاتصال.', 'Connection failed. Showing saved notifications; read updates will sync when you reconnect.');
             });
             return;
           }
@@ -162,7 +163,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       }
       if (mounted) setState(() {
         loading = false;
-        message = 'تعذر تحميل الإشعارات. تحقق من الاتصال وحاول مجدداً.';
+        message = gameText(context, 'تعذر تحميل الإشعارات. تحقق من الاتصال وحاول مجدداً.', 'Could not load notifications. Check your connection and try again.');
       });
     }
   }
@@ -172,7 +173,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   String titleOf(Map<String, dynamic> row) =>
       (isArabic ? row['title_ar'] : row['title_en'])?.toString() ??
-      row['title_ar']?.toString() ?? 'إشعار';
+      row['title_ar']?.toString() ?? gameText(context, 'إشعار', 'Notification');
 
   String bodyOf(Map<String, dynamic> row) =>
       (isArabic ? row['body_ar'] : row['body_en'])?.toString() ??
@@ -246,15 +247,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 'read_at': null,
               };
             }
-            message = 'لم يعتمد الخادم تحديث قراءة هذا الإشعار.';
+            message = gameText(context, 'لم يعتمد الخادم تحديث قراءة هذا الإشعار.', 'The server did not accept the read update for this notification.');
           });
           await _persistNotificationCache();
         } else if (status != 'synced' && mounted) {
-          setState(() => message = 'تم حفظ القراءة محلياً وستُزامن عند عودة الاتصال.');
+          setState(() => message = gameText(context, 'تم حفظ القراءة محلياً وستُزامن عند عودة الاتصال.', 'Read status saved locally and will sync when you reconnect.'));
         }
       }
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر حفظ حالة قراءة الإشعار.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر حفظ حالة قراءة الإشعار.', 'Could not save the notification read status.'));
     }
   }
 
@@ -328,16 +329,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
           }
         }
         if (signedIn && rejected.isNotEmpty) {
-          message = 'تعذر اعتماد قراءة بعض الإشعارات من الخادم.';
+          message = gameText(context, 'تعذر اعتماد قراءة بعض الإشعارات من الخادم.', 'The server could not confirm that some notifications were read.');
         } else if (signedIn && pendingReadAt.isNotEmpty) {
-          message = 'حُفظت حالة قراءة الإشعارات وسيتم تأكيدها عند المزامنة.';
+          message = gameText(context, 'حُفظت حالة قراءة الإشعارات وسيتم تأكيدها عند المزامنة.', 'Notification read status saved and will be confirmed during sync.');
         } else if (signedIn) {
-          message = 'تمت مزامنة حالة قراءة الإشعارات.';
+          message = gameText(context, 'تمت مزامنة حالة قراءة الإشعارات.', 'Notification read status synced.');
         }
       });
       await _persistNotificationCache();
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر حفظ حالة قراءة الإشعارات.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر حفظ حالة قراءة الإشعارات.', 'Could not save notification read statuses.'));
     }
   }
 
@@ -362,7 +363,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       if (status == 'synced') {
         setState(() {
           pendingReadAt.remove(id);
-          message = 'تمت مزامنة حالة قراءة الإشعار.';
+          message = gameText(context, 'تمت مزامنة حالة قراءة الإشعار.', 'Notification read status synced.');
         });
         await _persistNotificationCache();
       } else if (status == 'rejected' || status == 'local_only') {
@@ -377,15 +378,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
               'read_at': null,
             };
           }
-          message = 'لم يتم اعتماد قراءة الإشعار من الخادم.';
+          message = gameText(context, 'لم يتم اعتماد قراءة الإشعار من الخادم.', 'The server did not confirm that the notification was read.');
         });
         await _persistNotificationCache();
       } else {
-        setState(() => message = 'لا يزال تحديث القراءة ينتظر الاتصال.');
+        setState(() => message = gameText(context, 'لا يزال تحديث القراءة ينتظر الاتصال.', 'The read update is still waiting for a connection.'));
       }
     } catch (_) {
       if (mounted) {
-        setState(() => message = 'تعذرت إعادة مزامنة حالة القراءة.');
+        setState(() => message = gameText(context, 'تعذرت إعادة مزامنة حالة القراءة.', 'Could not retry syncing the read status.'));
       }
     }
   }
@@ -411,7 +412,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     } catch (_) {
       if (mounted) setState(() {
         preferences = before;
-        message = 'تعذر حفظ إعدادات الإشعارات.';
+        message = gameText(context, 'تعذر حفظ إعدادات الإشعارات.', 'Could not save notification preferences.');
       });
     } finally {
       if (mounted) setState(() => savingPreferences = false);
@@ -480,13 +481,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
               if (pendingReadAt.containsKey(id))
                 IconButton(
-                  tooltip: 'إعادة مزامنة القراءة',
+                  tooltip: gameText(context, 'إعادة مزامنة القراءة', 'Retry read sync'),
                   onPressed: () => unawaited(retryPendingRead(id)),
                   icon: const Icon(Icons.sync),
                 )
               else if (!read)
                 IconButton(
-                  tooltip: 'تحديد كمقروء',
+                  tooltip: gameText(context, 'تحديد كمقروء', 'Mark as read'),
                   onPressed: () => unawaited(markRead(id)),
                   icon: const Icon(Icons.mark_email_read_outlined),
                 ),
@@ -507,17 +508,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('الإشعارات'),
+      title: Text(gameText(context, 'الإشعارات', 'Notifications')),
       actions: [
         if (unreadCount > 0)
           TextButton(
             onPressed: () => unawaited(markAllRead()),
-            child: const Text('قراءة الكل'),
+            child: Text(gameText(context, 'قراءة الكل', 'Mark all as read')),
           ),
         IconButton(
           onPressed: loading ? null : () => unawaited(load()),
           icon: const Icon(Icons.refresh),
-          tooltip: 'تحديث',
+          tooltip: gameText(context, 'تحديث', 'Refresh'),
         ),
       ],
     ),
@@ -537,29 +538,29 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     ),
                   ),
                 if (signedIn) ...[
-                  Text('تفضيلات الإشعارات',
+                  Text(gameText(context, 'تفضيلات الإشعارات', 'Notification preferences'),
                       style: Theme.of(context).textTheme.titleLarge),
-                  preferenceSwitch('in_app_enabled', 'إشعارات داخل التطبيق'),
-                  preferenceSwitch('friend_requests_enabled', 'طلبات الصداقة'),
-                  preferenceSwitch('challenge_updates_enabled', 'تحديثات التحديات'),
-                  preferenceSwitch('achievement_updates_enabled', 'الإنجازات والمكافآت'),
+                  preferenceSwitch('in_app_enabled', gameText(context, 'إشعارات داخل التطبيق', 'In-app notifications')),
+                  preferenceSwitch('friend_requests_enabled', gameText(context, 'طلبات الصداقة', 'Friend requests')),
+                  preferenceSwitch('challenge_updates_enabled', gameText(context, 'تحديثات التحديات', 'Challenge updates')),
+                  preferenceSwitch('achievement_updates_enabled', gameText(context, 'الإنجازات والمكافآت', 'Achievements and rewards')),
                   const Divider(height: 24),
                 ],
                 Row(
                   children: [
                     Expanded(
-                      child: Text('الوارد',
+                      child: Text(gameText(context, 'الوارد', 'Inbox'),
                           style: Theme.of(context).textTheme.titleLarge),
                     ),
-                    Text('$unreadCount غير مقروء'),
+                    Text(gameText(context, '$unreadCount غير مقروء', '$unreadCount unread')),
                   ],
                 ),
                 const SizedBox(height: 8),
                 if (notifications.isEmpty)
-                  const Card(
+                  Card(
                     child: Padding(
-                      padding: EdgeInsets.all(18),
-                      child: Text('لا توجد إشعارات حالياً.'),
+                      padding: const EdgeInsets.all(18),
+                      child: Text(gameText(context, 'لا توجد إشعارات حالياً.', 'There are no notifications right now.')),
                     ),
                   )
                 else
@@ -567,7 +568,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => context.go('/player'),
-                  child: const Text('العودة إلى ملف اللاعب'),
+                  child: Text(gameText(context, 'العودة إلى ملف اللاعب', 'Back to player profile')),
                 ),
               ],
             ),

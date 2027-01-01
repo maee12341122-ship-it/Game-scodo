@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/laser_lab_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/laser_lab_engine.dart';
 import 'game_hint_action.dart';
-import '../content/laser_lab_stage_generator.dart';
+import 'game_text.dart';
 
 class LaserLabPage extends StatefulWidget {
   const LaserLabPage({super.key, this.stageNumber = 1});
@@ -27,7 +30,7 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
   late LaserSession session;
   late String sessionId;
   bool restoring = true;
-  String status = 'وجّه الشعاع إلى الهدف بتدوير المرآة.';
+  String status = '';
 
   @override
   void initState() {
@@ -65,15 +68,15 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
       setState(() { restoring = false; status = messageForTrace(); });
     } catch (error, stack) {
       debugPrint('Laser Lab restore failed: $error\n$stack');
-      if (mounted) setState(() { restoring = false; status = 'بدأت مرحلة جديدة.'; });
+      if (mounted) setState(() { restoring = false; status = gameText(context, 'بدأت مرحلة جديدة.', 'A new stage was started.'); });
     }
   }
 
   String messageForTrace() {
     final trace = engine.trace(session);
-    if (trace.reachedTarget) return 'وصل الشعاع إلى الهدف!';
-    if (trace.loopDetected) return 'الشعاع دخل في حلقة؛ غيّر اتجاه المرآة.';
-    return trace.blocked ? 'الشعاع يخرج من حدود اللوحة أو يصطدم بعائق.' : 'لم يصل الشعاع إلى الهدف بعد.';
+    if (trace.reachedTarget) return gameText(context, 'وصل الشعاع إلى الهدف!', 'The beam reached the target!');
+    if (trace.loopDetected) return gameText(context, 'الشعاع دخل في حلقة؛ غيّر اتجاه المرآة.', 'The beam entered a loop. Change the mirror direction.');
+    return trace.blocked ? gameText(context, 'الشعاع يخرج من حدود اللوحة أو يصطدم بعائق.', 'The beam leaves the board or hits an obstacle.') : gameText(context, 'لم يصل الشعاع إلى الهدف بعد.', 'The beam has not reached the target yet.');
   }
 
   Future<void> persist() async {
@@ -111,7 +114,7 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Laser Lab save failed: $error\n$stack');
-      if (mounted) setState(() => status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -119,7 +122,7 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
     if (restoring) return;
     final cell = session.mirrors.keys.first;
     final result = engine.applyMove(session, LaserMove(cell));
-    setState(() => status = result.accepted ? messageForTrace() : 'تعذر تدوير المرآة.');
+    setState(() => status = result.accepted ? messageForTrace() : gameText(context, 'تعذر تدوير المرآة.', 'Could not rotate the mirror.'));
     if (result.accepted) persistQuietly();
   }
 
@@ -205,10 +208,10 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
                 FilledButton.icon(
                   onPressed: restoring || trace.reachedTarget ? null : rotateMirror,
                   icon: const Icon(Icons.rotate_right),
-                  label: const Text('دوّر المرآة'),
+                  label: Text(gameText(context, 'دوّر المرآة', 'Rotate mirror')),
                 ),
                 const SizedBox(height: 12),
-                Text(status, textAlign: TextAlign.center),
+                Text(status.isEmpty ? gameText(context, 'وجّه الشعاع إلى الهدف بتدوير المرآة.', 'Rotate the mirror to direct the beam to the target.') : status, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -220,7 +223,7 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
                                 '/games/laser_lab?stage=${widget.stageNumber - 1}',
                               ),
                       icon: const Icon(Icons.chevron_left),
-                      label: const Text('السابق'),
+                      label: Text(gameText(context, 'السابق', 'Previous')),
                     ),
                     FilledButton.icon(
                       onPressed: widget.stageNumber >= 500
@@ -229,7 +232,7 @@ class _LaserLabPageState extends State<LaserLabPage> with WidgetsBindingObserver
                                 '/games/laser_lab?stage=${widget.stageNumber + 1}',
                               ),
                       icon: const Icon(Icons.chevron_right),
-                      label: const Text('التالي'),
+                      label: Text(gameText(context, 'التالي', 'Next')),
                     ),
                   ],
                 ),

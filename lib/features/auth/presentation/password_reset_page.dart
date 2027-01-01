@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../games/presentation/game_text.dart';
 
 class PasswordResetPage extends StatefulWidget {
   const PasswordResetPage({super.key});
@@ -26,12 +28,12 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
 
   String? validatePassword(String? value) {
     final password = value ?? '';
-    if (password.length < 8) return 'كلمة المرور يجب ألا تقل عن 8 أحرف';
+    if (password.length < 8) return gameText(context, 'كلمة المرور يجب ألا تقل عن 8 أحرف', 'Password must be at least 8 characters.');
     return null;
   }
 
   String? validateConfirmation(String? value) {
-    if (value != passwordController.text) return 'كلمتا المرور غير متطابقتين';
+    if (value != passwordController.text) return gameText(context, 'كلمتا المرور غير متطابقتين', 'The passwords do not match.');
     return null;
   }
 
@@ -39,7 +41,7 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
     if (busy || !formKey.currentState!.validate()) return;
     if (Supabase.instance.client.auth.currentSession == null) {
       setState(() => message =
-          'رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطاً جديداً.');
+          gameText(context, 'رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطاً جديداً.', 'The recovery link is invalid or has expired. Request a new link.'));
       return;
     }
 
@@ -49,13 +51,13 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
         UserAttributes(password: passwordController.text),
       );
       if (!mounted) return;
-      setState(() => message = 'تم تحديث كلمة المرور بنجاح.');
+      setState(() => message = gameText(context, 'تم تحديث كلمة المرور بنجاح.', 'Password updated successfully.'));
       await Future<void>.delayed(const Duration(milliseconds: 450));
       if (mounted) context.go('/player');
     } catch (_) {
       if (mounted) {
         setState(() => message =
-            'تعذر تحديث كلمة المرور. قد يكون رابط الاستعادة منتهياً؛ اطلب رابطاً جديداً.');
+            gameText(context, 'تعذر تحديث كلمة المرور. قد يكون رابط الاستعادة منتهياً؛ اطلب رابطاً جديداً.', 'Could not update the password. The recovery link may have expired; request a new link.'));
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -65,11 +67,11 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('تعيين كلمة مرور جديدة'),
+      title: Text(gameText(context, 'تعيين كلمة مرور جديدة', 'Set a new password')),
       leading: IconButton(
         onPressed: () => context.go('/account'),
         icon: const Icon(Icons.arrow_back),
-        tooltip: 'العودة إلى الحساب',
+        tooltip: gameText(context, 'العودة إلى الحساب', 'Back to account'),
       ),
     ),
     body: Center(
@@ -82,7 +84,7 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
             const Icon(Icons.lock_reset, size: 62),
             const SizedBox(height: 12),
             Text(
-              'اختر كلمة مرور جديدة لحسابك',
+              gameText(context, 'اختر كلمة مرور جديدة لحسابك', 'Choose a new password for your account.'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge,
             ),
@@ -95,7 +97,7 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
                   obscureText: obscure,
                   validator: validatePassword,
                   decoration: InputDecoration(
-                    labelText: 'كلمة المرور الجديدة',
+                    labelText: gameText(context, 'كلمة المرور الجديدة', 'New password'),
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: IconButton(
                       onPressed: () => setState(() => obscure = !obscure),
@@ -109,8 +111,8 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
                   controller: confirmController,
                   obscureText: obscure,
                   validator: validateConfirmation,
-                  decoration: const InputDecoration(
-                    labelText: 'تأكيد كلمة المرور',
+                  decoration: InputDecoration(
+                    labelText: gameText(context, 'تأكيد كلمة المرور', 'Confirm password'),
                     prefixIcon: Icon(Icons.lock_reset),
                     border: OutlineInputBorder(),
                   ),
@@ -124,7 +126,7 @@ class _PasswordResetPageState extends State<PasswordResetPage> {
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('حفظ كلمة المرور'),
+                      : Text(gameText(context, 'حفظ كلمة المرور', 'Save password')),
                 ),
               ]),
             ),

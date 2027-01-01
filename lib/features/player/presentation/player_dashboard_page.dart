@@ -1,14 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:material_ui/material_ui.dart';
+
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
 import '../../../core/database/app_database.dart';
-import '../../auth/data/local_guest_repository.dart';
-import '../../tasks/data/local_task_claim_repository.dart';
 import '../../achievements/data/local_achievement_claim_repository.dart';
+import '../../auth/data/local_guest_repository.dart';
+import '../../games/presentation/game_text.dart';
+import '../../tasks/data/local_task_claim_repository.dart';
 
 class PlayerDashboardPage extends StatefulWidget {
   const PlayerDashboardPage({super.key});
@@ -20,6 +22,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
   bool loading = true;
   bool busy = false;
   String? message;
+  bool get isArabic => Localizations.localeOf(context).languageCode == 'ar';
   bool get signedIn => AppBootstrap.isSupabaseInitialized &&
       Supabase.instance.client.auth.currentUser != null;
 
@@ -197,7 +200,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                   .where((id) => id.isNotEmpty)
                   .toSet();
               loading = false;
-              message = 'تعذر الاتصال. نعرض آخر نسخة محفوظة؛ المكافآت لا تُعتمد قبل المزامنة.';
+              message = gameText(context, 'تعذر الاتصال. نعرض آخر نسخة محفوظة؛ المكافآت لا تُعتمد قبل المزامنة.', 'Connection failed. Showing the last saved version; rewards are not confirmed until sync.');
             });
             return;
           }
@@ -207,7 +210,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
       }
       if (mounted) setState(() {
         loading = false;
-        message = 'تعذر تحميل الملف. تحقق من الاتصال ثم حدّث الصفحة.';
+        message = gameText(context, 'تعذر تحميل الملف. تحقق من الاتصال ثم حدّث الصفحة.', 'Could not load the profile. Check your connection and refresh.');
       });
     }
   }
@@ -224,12 +227,12 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     if (!signedIn || busy) return;
     final task = findBy(tasks, 'user_task_id', taskId);
     if (task == null || task['status'] != 'completed') {
-      setState(() => message = 'لا يمكن استلام هذه المهمة قبل اكتمالها.');
+      setState(() => message = gameText(context, 'لا يمكن استلام هذه المهمة قبل اكتمالها.', 'You cannot claim this task before it is completed.'));
       return;
     }
     final taskTemplateId = valueOf(task['task_template_id'], '');
     if (taskTemplateId.isEmpty) {
-      setState(() => message = 'تعذر تحديد تعريف المهمة.');
+      setState(() => message = gameText(context, 'تعذر تحديد تعريف المهمة.', 'Could not find the task definition.'));
       return;
     }
 
@@ -256,7 +259,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         if (mounted) {
           setState(() {
             pendingTaskClaims = pending;
-            message = 'أكد الخادم استلام المكافأة وتم تحديث الحساب.';
+            message = gameText(context, 'أكد الخادم استلام المكافأة وتم تحديث الحساب.', 'The server confirmed the reward claim and the account was updated.');
           });
         }
       } else if (claimStatus == 'rejected') {
@@ -264,28 +267,28 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         if (mounted) {
           setState(() {
             pendingTaskClaims = pending;
-            message = 'لم يعتمد الخادم استلام المكافأة. تحقق من حالة المهمة وحاول مجدداً.';
+            message = gameText(context, 'لم يعتمد الخادم استلام المكافأة. تحقق من حالة المهمة وحاول مجدداً.', 'The server did not accept the reward claim. Check the task status and try again.');
           });
         }
       } else if (claimStatus == 'local_only') {
         if (mounted) {
           setState(() {
             pendingTaskClaims = pending;
-            message = 'الطلب مرتبط بحساب آخر؛ لم يتم صرف أي مكافأة لهذا الحساب.';
+            message = gameText(context, 'الطلب مرتبط بحساب آخر؛ لم يتم صرف أي مكافأة لهذا الحساب.', 'This request belongs to another account. No reward was issued to this account.');
           });
         }
       } else if (mounted) {
         setState(() {
           pendingTaskClaims = pending;
           message = queued
-              ? 'حُفظ طلب استلام المكافأة على الجهاز. سيُعتمَد عند عودة الاتصال.'
-              : 'طلب استلام هذه المهمة موجود بالفعل وينتظر المزامنة.';
+              ? gameText(context, 'حُفظ طلب استلام المكافأة على الجهاز. سيُعتمَد عند عودة الاتصال.', 'The reward claim was saved on this device and will be verified when you reconnect.')
+              : gameText(context, 'طلب استلام هذه المهمة موجود بالفعل وينتظر المزامنة.', 'This task reward claim is already queued and waiting to sync.');
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          message = 'تعذر حفظ طلب المكافأة محلياً. لم يتغير رصيدك.';
+          message = gameText(context, 'تعذر حفظ طلب المكافأة محلياً. لم يتغير رصيدك.', 'Could not save the reward request on this device. Your balance did not change.');
         });
       }
     } finally {
@@ -302,7 +305,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
       if (!mounted) return;
       context.go('/account');
     } catch (_) {
-      if (mounted) setState(() => message = 'تعذر تسجيل الخروج الآن.');
+      if (mounted) setState(() => message = gameText(context, 'تعذر تسجيل الخروج الآن.', 'Could not sign out right now.'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -312,7 +315,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     if (!signedIn || busy) return;
     final unlocked = findBy(achievements, 'achievement_id', id);
     if (unlocked == null || unlocked['unlocked_at'] == null) {
-      if (mounted) setState(() => message = 'أكمل متطلبات الإنجاز قبل استلام مكافأته.');
+      if (mounted) setState(() => message = gameText(context, 'أكمل متطلبات الإنجاز قبل استلام مكافأته.', 'Complete the achievement requirements before claiming its reward.'));
       return;
     }
 
@@ -336,7 +339,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         if (mounted) {
           setState(() {
             pendingAchievementClaims = pending;
-            message = 'أكد الخادم استلام مكافأة الإنجاز.';
+            message = gameText(context, 'أكد الخادم استلام مكافأة الإنجاز.', 'The server confirmed the achievement reward claim.');
           });
         }
       } else if (status == 'rejected') {
@@ -344,27 +347,27 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
         if (mounted) {
           setState(() {
             pendingAchievementClaims = pending;
-            message = 'لم يعتمد الخادم استلام مكافأة الإنجاز. تحقق من حالة الإنجاز.';
+            message = gameText(context, 'لم يعتمد الخادم استلام مكافأة الإنجاز. تحقق من حالة الإنجاز.', 'The server did not accept the achievement reward claim. Check the achievement status.');
           });
         }
       } else if (status == 'local_only') {
         if (mounted) {
           setState(() {
             pendingAchievementClaims = pending;
-            message = 'طلب المكافأة مرتبط بحساب آخر؛ لم يتم صرف أي شيء.';
+            message = gameText(context, 'طلب المكافأة مرتبط بحساب آخر؛ لم يتم صرف أي شيء.', 'This reward request belongs to another account. Nothing was issued.');
           });
         }
       } else if (mounted) {
         setState(() {
           pendingAchievementClaims = pending;
           message = queued
-              ? 'حُفظ طلب مكافأة الإنجاز وسيتم التحقق منه عند عودة الاتصال.'
-              : 'طلب مكافأة هذا الإنجاز موجود بالفعل وينتظر المزامنة.';
+              ? gameText(context, 'حُفظ طلب مكافأة الإنجاز وسيتم التحقق منه عند عودة الاتصال.', 'The achievement reward request was saved and will be verified when you reconnect.')
+              : gameText(context, 'طلب مكافأة هذا الإنجاز موجود بالفعل وينتظر المزامنة.', 'This achievement reward claim is already queued and waiting to sync.');
         });
       }
     } catch (_) {
       if (mounted) {
-        setState(() => message = 'تعذر حفظ طلب المكافأة محلياً. لم يتغير رصيدك.');
+        setState(() => message = gameText(context, 'تعذر حفظ طلب المكافأة محلياً. لم يتغير رصيدك.', 'Could not save the reward request on this device. Your balance did not change.'));
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -398,11 +401,11 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     final pendingClaim = pendingTaskClaims.contains(taskId);
     final ratio = target <= 0 ? 0.0 : (current / target).clamp(0.0, 1.0).toDouble();
     final title = template == null
-        ? 'مهمة اللاعب'
-        : valueOf(template['title_ar'], valueOf(template['title_en']));
+        ? gameText(context, 'مهمة اللاعب', 'Player task')
+        : valueOf(isArabic ? template['title_ar'] : template['title_en'], valueOf(isArabic ? template['title_en'] : template['title_ar']));
     final reward = template == null ? '' :
         '+' + number(template['reward_xp']).toString() + ' XP · +' +
-        number(template['reward_coins']).toString() + ' عملة';
+        number(template['reward_coins']).toString() + gameText(context, ' عملة', ' coins');
 
     return Card(child: Padding(
       padding: const EdgeInsets.all(12),
@@ -423,21 +426,21 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 4,
               children: [
-                const Chip(label: Text('بانتظار المزامنة')),
+                Chip(label: Text(gameText(context, 'بانتظار المزامنة', 'Waiting to sync'))),
                 TextButton.icon(
                   onPressed: busy ? null : () => claimTask(taskId),
                   icon: const Icon(Icons.sync, size: 18),
-                  label: const Text('إعادة المحاولة'),
+                  label: Text(gameText(context, 'إعادة المحاولة', 'Retry')),
                 ),
               ],
             )
           else if (completed)
             FilledButton.tonal(
               onPressed: busy ? null : () => claimTask(taskId),
-              child: const Text('استلام'),
+              child: Text(gameText(context, 'استلام', 'Claim')),
             )
           else if (row['status'] == 'claimed')
-            const Chip(label: Text('تم الاستلام')),
+            Chip(label: Text(gameText(context, 'تم الاستلام', 'Claimed'))),
         ]),
       ]),
     ));
@@ -456,14 +459,14 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
     final pendingClaim = pendingAchievementClaims.contains(id);
     final ratio = target <= 0 ? 0.0 : (current / target).clamp(0.0, 1.0).toDouble();
     final reward = '+' + number(definition['reward_xp']).toString() +
-        ' XP · +' + number(definition['reward_coins']).toString() + ' عملة';
+        ' XP · +' + number(definition['reward_coins']).toString() + gameText(context, ' عملة', ' coins');
 
     return Card(child: ListTile(
       leading: Icon(unlocked ? Icons.workspace_premium : Icons.lock_outline),
-      title: Text(valueOf(definition['title_ar'],
-          valueOf(definition['title_en']))),
+      title: Text(valueOf(isArabic ? definition['title_ar'] : definition['title_en'],
+          valueOf(isArabic ? definition['title_en'] : definition['title_ar']))),
       subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(valueOf(definition['description_ar'], '')),
+        Text(valueOf(isArabic ? definition['description_ar'] : definition['description_en'], '')),
         const SizedBox(height: 5),
         LinearProgressIndicator(value: ratio),
         Text(current.toString() + ' / ' + target.toString() + ' · ' + reward),
@@ -471,15 +474,15 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
       trailing: !unlocked
           ? null
           : claimed
-              ? const Chip(label: Text('تم الاستلام'))
+              ? Chip(label: Text(gameText(context, 'تم الاستلام', 'Claimed')))
               : pendingClaim
                   ? TextButton.icon(
                       onPressed: busy ? null : () => claimAchievement(id),
                       icon: const Icon(Icons.sync, size: 18),
-                      label: const Text('إعادة المزامنة'),
+                      label: Text(gameText(context, 'إعادة المزامنة', 'Retry sync')),
                     )
                   : IconButton(
-                      tooltip: 'استلام المكافأة',
+                      tooltip: gameText(context, 'استلام المكافأة', 'Claim reward'),
                       onPressed: busy ? null : () => claimAchievement(id),
                       icon: const Icon(Icons.redeem),
                     ),
@@ -488,7 +491,7 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final name = valueOf(profile['display_name'], 'لاعب');
+    final name = valueOf(profile['display_name'], gameText(context, 'لاعب', 'Player'));
     final level = number(profile['player_level']).clamp(1, 100);
     final experience = number(profile['experience']);
     final coins = number(wallet['available_balance']);
@@ -501,29 +504,29 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ملفي'),
+        title: Text(gameText(context, 'ملفي', 'My profile')),
         actions: [
           IconButton(
             onPressed: () => context.go('/notifications'),
             icon: const Icon(Icons.notifications_outlined),
-            tooltip: 'الإشعارات',
+            tooltip: gameText(context, 'الإشعارات', 'Notifications'),
           ),
           IconButton(
             onPressed: loading ? null : () => unawaited(load()),
             icon: const Icon(Icons.refresh),
-            tooltip: 'تحديث',
+            tooltip: gameText(context, 'تحديث', 'Refresh'),
           ),
           if (signedIn)
             IconButton(
               onPressed: busy ? null : () => unawaited(signOut()),
               icon: const Icon(Icons.logout),
-              tooltip: 'تسجيل الخروج',
+              tooltip: gameText(context, 'تسجيل الخروج', 'Sign out'),
             )
           else
             IconButton(
               onPressed: () => context.go('/account'),
               icon: const Icon(Icons.manage_accounts_outlined),
-              tooltip: 'الحساب',
+              tooltip: gameText(context, 'الحساب', 'Account'),
             ),
         ],
       ),
@@ -545,15 +548,15 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                             style: Theme.of(context).textTheme.titleLarge),
                         Text(signedIn
                             ? '@' + valueOf(profile['username'])
-                            : 'ضيف · حفظ محلي على هذا الجهاز'),
+                            : gameText(context, 'ضيف · حفظ محلي على هذا الجهاز', 'Guest · saved locally on this device')),
                         if (signedIn)
-                          Text('رمز الصداقة: ' +
+                          Text(gameText(context, 'رمز الصداقة: ', 'Friend code: ') +
                               valueOf(profile['friend_code']),
                               style: Theme.of(context).textTheme.labelSmall),
                       ],
                     )),
                     Column(children: [
-                      const Text('المستوى'),
+                      Text(gameText(context, 'المستوى', 'Level')),
                       Text(level.toString(),
                           style: Theme.of(context).textTheme.headlineMedium),
                     ]),
@@ -573,10 +576,10 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                   physics: const NeverScrollableScrollPhysics(),
                   childAspectRatio: 1.25,
                   children: [
-                    stat('الخبرة', experience.toString(), Icons.bolt),
-                    stat('العملات', signedIn ? coins.toString() : number(profile['local_coins']).toString(),
+                    stat(gameText(context, 'الخبرة', 'Experience'), experience.toString(), Icons.bolt),
+                    stat(gameText(context, 'العملات', 'Coins'), signedIn ? coins.toString() : number(profile['local_coins']).toString(),
                         Icons.toll),
-                    stat('مراحل مكتملة', completedStages.toString(),
+                    stat(gameText(context, 'مراحل مكتملة', 'Stages completed'), completedStages.toString(),
                         Icons.flag_outlined),
                   ],
                 ),
@@ -584,13 +587,13 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                   Card(child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(children: [
-                      const Text(
-                        'تقدم الضيف محفوظ على هذا الجهاز. أنشئ حساباً لمزامنة نتائج المراحل والتحقق من المكافآت.',
+                      Text(
+                        gameText(context, 'تقدم الضيف محفوظ على هذا الجهاز. أنشئ حساباً لمزامنة نتائج المراحل والتحقق من المكافآت.', 'Guest progress is saved on this device. Create an account to sync stage results and verify rewards.'),
                       ),
                       const SizedBox(height: 8),
                       FilledButton(
                         onPressed: () => context.go('/account'),
-                        child: const Text('إنشاء حساب أو تسجيل الدخول'),
+                        child: Text(gameText(context, 'إنشاء حساب أو تسجيل الدخول', 'Create account or sign in')),
                       ),
                     ]),
                   )),
@@ -602,55 +605,55 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                       FilledButton.tonalIcon(
                         onPressed: () => context.go('/shop'),
                         icon: const Icon(Icons.storefront_outlined),
-                        label: const Text('فتح المتجر'),
+                        label: Text(gameText(context, 'فتح المتجر', 'Open shop')),
                       ),
                       FilledButton.tonalIcon(
                         onPressed: () => context.go('/social'),
                         icon: const Icon(Icons.people_outline),
-                        label: const Text('الأصدقاء والتحديات'),
+                        label: Text(gameText(context, 'الأصدقاء والتحديات', 'Friends & challenges')),
                       ),
                     ],
                   ),
-                  heading('إحصاءات اللعب'),
+                  heading(gameText(context, 'إحصاءات اللعب', 'Play statistics')),
                   GridView.count(
                     crossAxisCount: 2,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     childAspectRatio: 2.2,
                     children: [
-                      stat('الألعاب المجربة',
+                      stat(gameText(context, 'الألعاب المجربة', 'Games played'),
                           number(stats['games_played']).toString(),
                           Icons.extension),
-                      stat('الانتصارات الموثقة',
+                      stat(gameText(context, 'الانتصارات الموثقة', 'Verified wins'),
                           number(stats['verified_wins']).toString(),
                           Icons.verified),
-                      stat('الإنجازات المفتوحة', unlocked.toString(),
+                      stat(gameText(context, 'الإنجازات المفتوحة', 'Achievements unlocked'), unlocked.toString(),
                           Icons.workspace_premium),
-                      stat('وقت اللعب بالدقائق',
+                      stat(gameText(context, 'وقت اللعب بالدقائق', 'Play time in minutes'),
                           (number(stats['total_play_seconds']) ~/ 60)
                               .toString(),
                           Icons.timer_outlined),
                     ],
                   ),
-                  heading('المهام اليومية والأسبوعية'),
+                  heading(gameText(context, 'المهام اليومية والأسبوعية', 'Daily and weekly tasks')),
                   if (tasks.isEmpty)
-                    const Card(child: Padding(
+                    Card(child: Padding(
                       padding: EdgeInsets.all(14),
-                      child: Text('ستظهر المهام النشطة هنا.'),
+                      child: Text(gameText(context, 'ستظهر المهام النشطة هنا.', 'Active tasks will appear here.')),
                     )),
                   ...tasks.map(taskCard),
-                  heading('الإنجازات'),
+                  heading(gameText(context, 'الإنجازات', 'Achievements')),
                   if (achievements.isEmpty)
-                    const Card(child: Padding(
+                    Card(child: Padding(
                       padding: EdgeInsets.all(14),
-                      child: Text('لم تُسجل إنجازات لهذا الحساب بعد.'),
+                      child: Text(gameText(context, 'لم تُسجل إنجازات لهذا الحساب بعد.', 'No achievements have been recorded for this account yet.')),
                     )),
                   ...achievements.map(achievementCard),
-                  heading('الشارات المكتسبة'),
+                  heading(gameText(context, 'الشارات المكتسبة', 'Earned badges')),
                   if (badges.isEmpty)
-                    const Card(child: Padding(
+                    Card(child: Padding(
                       padding: EdgeInsets.all(14),
-                      child: Text('أكمل المراحل الموثقة لفتح أول شارة.'),
+                      child: Text(gameText(context, 'أكمل المراحل الموثقة لفتح أول شارة.', 'Complete verified stages to unlock your first badge.')),
                     )),
                   ...badges.map((row) {
                     final definition = findBy(badgeCatalog, 'badge_id',
@@ -658,29 +661,29 @@ class _PlayerDashboardPageState extends State<PlayerDashboardPage> {
                     if (definition == null) return const SizedBox.shrink();
                     return Card(child: ListTile(
                       leading: const Icon(Icons.military_tech),
-                      title: Text(valueOf(definition['title_ar'],
-                          valueOf(definition['title_en']))),
+                      title: Text(valueOf(isArabic ? definition['title_ar'] : definition['title_en'],
+                          valueOf(isArabic ? definition['title_en'] : definition['title_ar']))),
                       subtitle: Text(valueOf(
-                          definition['description_ar'], '')),
+                          (isArabic ? definition['description_ar'] : definition['description_en']), '')),
                       trailing: Text(valueOf(definition['tier'])),
                     ));
                   }),
                 ] else ...[
-                  heading('التقدم المحلي'),
+                  heading(gameText(context, 'التقدم المحلي', 'Local progress')),
                   ...localProgress.map((row) => Card(child: ListTile(
                     leading: const Icon(Icons.extension_outlined),
                     title: Text(valueOf(row['game_id'])),
-                    subtitle: Text('المرحلة التالية: ' +
+                    subtitle: Text(gameText(context, 'المرحلة التالية: ', 'Next stage: ') +
                         number(row['current_stage_number']).toString()),
                     trailing: Text(number(row['completed_stages']).toString() +
-                        ' مكتملة'),
+                        gameText(context, ' مكتملة', ' completed')),
                   ))),
                 ],
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => context.go('/'),
                   icon: const Icon(Icons.grid_view),
-                  label: const Text('العودة إلى مكتبة الألعاب'),
+                  label: Text(gameText(context, 'العودة إلى مكتبة الألعاب', 'Back to game library')),
                 ),
               ]),
             ),

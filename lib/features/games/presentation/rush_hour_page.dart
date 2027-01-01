@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
-import '../data/local_session_repository.dart';
-import '../domain/rush_hour_engine.dart';
-import '../domain/engine_contract.dart';
-import 'game_hint_action.dart';
 import '../content/rush_hour_stage_generator.dart';
+import '../data/local_session_repository.dart';
+import '../domain/engine_contract.dart';
+import '../domain/rush_hour_engine.dart';
+import 'game_hint_action.dart';
+import 'game_text.dart';
 
 class RushHourPage extends StatefulWidget {
   const RushHourPage({super.key, this.stageNumber = 1});
@@ -28,7 +31,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
   late String sessionId;
   String selectedVehicle = 'red';
   bool restoring = true;
-  String status = 'حرّك السيارة الزرقاء إلى أسفل، ثم أخرج السيارة الحمراء إلى اليمين.';
+  String status = '';
 
   @override
   void initState() {
@@ -65,10 +68,10 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
         session = engine.restoreSession(RushHourSnapshot(puzzle: puzzle, vehicles: vehicles, moves: data['moves'] as int));
         sessionId = saved.sessionId;
       }
-      setState(() { restoring = false; status = 'تم استعادة وضع السيارات.'; });
+      setState(() { restoring = false; status = gameText(context, 'تم استعادة وضع السيارات.', 'The car positions were restored.'); });
     } catch (error, stack) {
       debugPrint('Rush Hour restore failed: $error\n$stack');
-      if (mounted) setState(() { restoring = false; status = 'بدأت مرحلة جديدة.'; });
+      if (mounted) setState(() { restoring = false; status = gameText(context, 'بدأت مرحلة جديدة.', 'A new stage was started.'); });
     }
   }
 
@@ -98,7 +101,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Rush Hour save failed: $error\n$stack');
-      if (mounted) setState(() => status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -122,8 +125,8 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
     final result = engine.applyMove(session, RushHourMove(selectedVehicle, distance));
     setState(() {
       status = result.accepted
-          ? (session.isComplete ? 'أحسنت! خرجت السيارة الحمراء.' : 'تم تحريك السيارة.')
-          : 'المسار مسدود أو الحركة خارج اللوحة.';
+          ? (session.isComplete ? gameText(context, 'أحسنت! خرجت السيارة الحمراء.', 'Well done! The red car escaped.') : gameText(context, 'تم تحريك السيارة.', 'Car moved.'))
+          : gameText(context, 'المسار مسدود أو الحركة خارج اللوحة.', 'The path is blocked or the move is outside the board.');
     });
     if (result.accepted) persistQuietly();
   }
@@ -133,7 +136,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
       session = engine.createSession(puzzle);
       sessionId = const Uuid().v4();
       selectedVehicle = 'red';
-      status = 'أعيدت المرحلة.';
+      status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     persistQuietly();
   }
@@ -177,7 +180,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('الحركات: ' + session.moves.toString()),
+                Text(gameText(context, 'الحركات: ', 'Moves: ') + session.moves.toString()),
                 const SizedBox(height: 16),
                 AspectRatio(
                   aspectRatio: 1,
@@ -210,7 +213,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                   ),
                 ),
                 const SizedBox(height: 14),
-                Text('المركبة المحددة: ' + (selectedVehicle == 'red' ? 'الحمراء' : 'الزرقاء')),
+                Text(gameText(context, 'المركبة المحددة: ', 'Selected vehicle: ') + (selectedVehicle == 'red' ? gameText(context, 'الحمراء', 'Red') : gameText(context, 'الزرقاء', 'Blue'))),
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -220,7 +223,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                     IconButton.filledTonal(onPressed: restoring ? null : () => move(1), icon: Icon(horizontal ? Icons.keyboard_arrow_right : Icons.keyboard_arrow_down)),
                   ],
                 ),
-                Text(status, textAlign: TextAlign.center),
+                Text(status.isEmpty ? gameText(context, 'حرّك السيارة الزرقاء إلى أسفل، ثم أخرج السيارة الحمراء إلى اليمين.', 'Move the blue car down, then drive the red car out to the right.') : status, textAlign: TextAlign.center),
                 const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -232,7 +235,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                                 '/games/rush_hour?stage=${widget.stageNumber - 1}',
                               ),
                       icon: Icon(Icons.chevron_left),
-                      label: const Text('السابق'),
+                      label: Text(gameText(context, 'السابق', 'Previous')),
                     ),
                     FilledButton.icon(
                       onPressed: widget.stageNumber >= 500
@@ -241,7 +244,7 @@ class _RushHourPageState extends State<RushHourPage> with WidgetsBindingObserver
                                 '/games/rush_hour?stage=${widget.stageNumber + 1}',
                               ),
                       icon: Icon(Icons.chevron_right),
-                      label: const Text('التالي'),
+                      label: Text(gameText(context, 'التالي', 'Next')),
                     ),
                   ],
                 ),

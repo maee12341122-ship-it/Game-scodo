@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../../games/presentation/game_text.dart';
 import '../data/auth_repository.dart';
 import '../data/local_guest_repository.dart';
 
@@ -35,7 +36,7 @@ class _AuthPageState extends State<AuthPage> {
   String? _validateEmail(String? value) {
     final email = value?.trim() ?? '';
     if (email.isEmpty || !email.contains('@') || email.startsWith('@')) {
-      return 'أدخل بريداً إلكترونياً صحيحاً';
+      return gameText(context, 'أدخل بريداً إلكترونياً صحيحاً', 'Enter a valid email address.');
     }
     return null;
   }
@@ -43,7 +44,7 @@ class _AuthPageState extends State<AuthPage> {
   String? _validatePassword(String? value) {
     final password = value ?? '';
     if (password.length < 8) {
-      return 'كلمة المرور يجب ألا تقل عن 8 أحرف';
+      return gameText(context, 'كلمة المرور يجب ألا تقل عن 8 أحرف', 'Password must be at least 8 characters.');
     }
     return null;
   }
@@ -65,7 +66,7 @@ class _AuthPageState extends State<AuthPage> {
         if (!mounted) return;
         setState(() {
           _message =
-              'تم إرسال طلب إنشاء الحساب. راجع بريدك إذا وصلتك رسالة تأكيد.';
+              gameText(context, 'تم إرسال طلب إنشاء الحساب. راجع بريدك إذا وصلتك رسالة تأكيد.', 'Your sign-up request was sent. Check your email for a confirmation message.');
         });
       } else {
         await _authRepository.signIn(
@@ -80,8 +81,8 @@ class _AuthPageState extends State<AuthPage> {
       // Do not disclose whether a particular email address is registered.
       setState(() {
         _message = _isSignUp
-            ? 'تعذر إنشاء الحساب. تحقق من البيانات والاتصال ثم أعد المحاولة.'
-            : 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور والاتصال.';
+            ? gameText(context, 'تعذر إنشاء الحساب. تحقق من البيانات والاتصال ثم أعد المحاولة.', 'Could not create the account. Check your details and connection, then try again.')
+            : gameText(context, 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور والاتصال.', 'Could not sign in. Check your email, password, and connection.');
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -103,12 +104,12 @@ class _AuthPageState extends State<AuthPage> {
       if (!mounted) return;
       setState(() {
         _message =
-            'تم تنفيذ طلب الاستعادة إن كان العنوان مسجلاً. افحص البريد والرسائل غير المرغوبة.';
+            gameText(context, 'تم تنفيذ طلب الاستعادة إن كان العنوان مسجلاً. افحص البريد والرسائل غير المرغوبة.', 'If the address is registered, a recovery request has been sent. Check your inbox and spam folder.');
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _message = 'تعذر إرسال طلب الاستعادة. تحقق من الاتصال وحاول مجدداً.';
+        _message = gameText(context, 'تعذر إرسال طلب الاستعادة. تحقق من الاتصال وحاول مجدداً.', 'Could not send the recovery request. Check your connection and try again.');
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -127,7 +128,7 @@ class _AuthPageState extends State<AuthPage> {
       context.go('/');
     } catch (_) {
       if (!mounted) return;
-      setState(() => _message = 'تعذر إنشاء ملف اللعب المحلي على هذا الجهاز.');
+      setState(() => _message = gameText(context, 'تعذر إنشاء ملف اللعب المحلي على هذا الجهاز.', 'Could not create a local player profile on this device.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -138,9 +139,9 @@ class _AuthPageState extends State<AuthPage> {
     final cloudReady = AppBootstrap.isSupabaseInitialized;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الحساب'),
+        title: Text(gameText(context, 'الحساب', 'Account')),
         leading: IconButton(
-          tooltip: 'العودة',
+          tooltip: gameText(context, 'العودة', 'Back'),
           onPressed: () => context.go('/'),
           icon: const Icon(Icons.arrow_back),
         ),
@@ -159,23 +160,23 @@ class _AuthPageState extends State<AuthPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                _isSignUp ? 'إنشاء حساب جديد' : 'تسجيل الدخول',
+                _isSignUp ? gameText(context, 'إنشاء حساب جديد', 'Create a new account') : gameText(context, 'تسجيل الدخول', 'Sign in'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
               Text(
-                'يمكنك اللعب كضيف وحفظ تقدمك على هذا الجهاز دون اتصال.',
+                gameText(context, 'يمكنك اللعب كضيف وحفظ تقدمك على هذا الجهاز دون اتصال.', 'You can play as a guest and save your progress on this device offline.'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 24),
               if (!cloudReady)
-                const Card(
+                Card(
                   child: Padding(
-                    padding: EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(12),
                     child: Text(
-                      'خدمة الحساب السحابي غير مهيأة في هذا البناء. ما زال اللعب المحلي متاحاً.',
+                      gameText(context, 'خدمة الحساب السحابي غير مهيأة في هذا البناء. ما زال اللعب المحلي متاحاً.', 'Cloud account service is not configured in this build. Local play is still available.'),
                     ),
                   ),
                 ),
@@ -187,15 +188,15 @@ class _AuthPageState extends State<AuthPage> {
                       TextFormField(
                         controller: _displayNameController,
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'اسم اللاعب',
+                        decoration: InputDecoration(
+                          labelText: gameText(context, 'اسم اللاعب', 'Player name'),
                           prefixIcon: Icon(Icons.person_outline),
                           border: OutlineInputBorder(),
                         ),
                         validator: (value) {
                           final name = value?.trim() ?? '';
                           if (name.isEmpty || name.length > 32) {
-                            return 'أدخل اسماً من 1 إلى 32 حرفاً';
+                            return gameText(context, 'أدخل اسماً من 1 إلى 32 حرفاً', 'Enter a name between 1 and 32 characters.');
                           }
                           return null;
                         },
@@ -207,8 +208,8 @@ class _AuthPageState extends State<AuthPage> {
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const <String>[AutofillHints.email],
-                      decoration: const InputDecoration(
-                        labelText: 'البريد الإلكتروني',
+                      decoration: InputDecoration(
+                        labelText: gameText(context, 'البريد الإلكتروني', 'Email'),
                         prefixIcon: Icon(Icons.mail_outline),
                         border: OutlineInputBorder(),
                       ),
@@ -222,7 +223,7 @@ class _AuthPageState extends State<AuthPage> {
                           ? const <String>[AutofillHints.newPassword]
                           : const <String>[AutofillHints.password],
                       decoration: InputDecoration(
-                        labelText: 'كلمة المرور',
+                        labelText: gameText(context, 'كلمة المرور', 'Password'),
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
                           onPressed: () => setState(
@@ -250,12 +251,12 @@ class _AuthPageState extends State<AuthPage> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_isSignUp ? 'إنشاء الحساب' : 'دخول'),
+                    : Text(_isSignUp ? 'إنشاء الحساب' : gameText(context, 'دخول', 'Sign in')),
               ),
               if (!_isSignUp)
                 TextButton(
                   onPressed: !cloudReady || _busy ? null : _recoverPassword,
-                  child: const Text('نسيت كلمة المرور؟'),
+                  child: Text(gameText(context, 'نسيت كلمة المرور؟', 'Forgot password?')),
                 ),
               TextButton(
                 onPressed: _busy
@@ -266,15 +267,15 @@ class _AuthPageState extends State<AuthPage> {
                         }),
                 child: Text(
                   _isSignUp
-                      ? 'لديك حساب؟ سجل الدخول'
-                      : 'إنشاء حساب جديد',
+                      ? gameText(context, 'لديك حساب؟ سجل الدخول', 'Already have an account? Sign in')
+                      : gameText(context, 'إنشاء حساب جديد', 'Create a new account'),
                 ),
               ),
               const Divider(height: 32),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _continueAsGuest,
                 icon: const Icon(Icons.person_outline),
-                label: const Text('المتابعة كضيف على هذا الجهاز'),
+                label: Text(gameText(context, 'المتابعة كضيف على هذا الجهاز', 'Continue as a guest on this device')),
               ),
               if (_message != null) ...<Widget>[
                 const SizedBox(height: 16),

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mind_orbit/features/games/domain/engine_contract.dart';
 import 'package:mind_orbit/features/games/presentation/game_hint_action.dart';
@@ -8,6 +8,9 @@ void main() {
     var generated = 0;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(
           appBar: AppBar(
             actions: [
@@ -46,6 +49,9 @@ void main() {
     var generated = 0;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('ar'),
+        supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(
           appBar: AppBar(
             actions: [

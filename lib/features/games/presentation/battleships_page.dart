@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/battleships_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/battleships_engine.dart';
 import 'game_hint_action.dart';
-import '../content/battleships_stage_generator.dart';
+import 'game_text.dart';
 
 class BattleshipsPage extends StatefulWidget {
   const BattleshipsPage({super.key, this.stageNumber = 1});
@@ -30,7 +33,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
   int selectedColumn = 0;
   bool horizontal = true;
   bool restoring = true;
-  String status = 'ضع السفينة بطول خانتين وفق أعداد الصفوف والأعمدة.';
+  String status = '';
 
   @override
   void initState() {
@@ -64,10 +67,10 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
         session = engine.restoreSession(BattleshipsSnapshot(puzzle: puzzle, placements: placements, moves: data['moves'] as int));
         sessionId = saved.sessionId;
       }
-      setState(() { restoring = false; status = 'تم استعادة التقدم المحلي.'; });
+      setState(() { restoring = false; status = gameText(context, 'تم استعادة التقدم المحلي.', 'Your local progress was restored.'); });
     } catch (error, stack) {
       debugPrint('Battleships restore failed: $error\n$stack');
-      if (mounted) setState(() { restoring = false; status = 'بدأت مرحلة جديدة.'; });
+      if (mounted) setState(() { restoring = false; status = gameText(context, 'بدأت مرحلة جديدة.', 'A new stage was started.'); });
     }
   }
 
@@ -99,7 +102,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Battleships save failed: $error\n$stack');
-      if (mounted) setState(() => status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -111,8 +114,8 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
     final validation = engine.validate(session);
     setState(() {
       status = result.accepted
-          ? (validation.isComplete ? 'ممتاز! طابقت كل أعداد الصفوف والأعمدة.' : 'تم وضع السفينة.')
-          : 'الموقع غير صالح أو يلامس سفينة أخرى.';
+          ? (validation.isComplete ? gameText(context, 'ممتاز! طابقت كل أعداد الصفوف والأعمدة.', 'Great! All row and column totals match.') : gameText(context, 'تم وضع السفينة.', 'Ship placed.'))
+          : gameText(context, 'الموقع غير صالح أو يلامس سفينة أخرى.', 'That position is invalid or touches another ship.');
     });
     if (result.accepted) persistQuietly();
   }
@@ -123,7 +126,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
       sessionId = const Uuid().v4();
       selectedRow = 0;
       selectedColumn = 0;
-      status = 'أعيدت المرحلة.';
+      status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     persistQuietly();
   }
@@ -161,9 +164,9 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text('أعداد الصفوف: ${puzzle.rowCounts.join(' · ')}'),
+              Text(gameText(context, 'أعداد الصفوف: ', 'Row totals: ') + puzzle.rowCounts.join(' · ')),
               const SizedBox(height: 4),
-              Text('أعداد الأعمدة: ${puzzle.columnCounts.join(' · ')}'),
+              Text(gameText(context, 'أعداد الأعمدة: ', 'Column totals: ') + puzzle.columnCounts.join(' · ')),
               const SizedBox(height: 16),
               AspectRatio(
                 aspectRatio: 1,
@@ -191,17 +194,17 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
               ),
               const SizedBox(height: 12),
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('أفقي')),
-                  ButtonSegment(value: false, label: Text('عمودي')),
+                segments: [
+                  ButtonSegment(value: true, label: Text(gameText(context, 'أفقي', 'Horizontal'))),
+                  ButtonSegment(value: false, label: Text(gameText(context, 'عمودي', 'Vertical'))),
                 ],
                 selected: {horizontal},
                 onSelectionChanged: (v) => setState(() => horizontal = v.first),
               ),
               const SizedBox(height: 10),
-              FilledButton(onPressed: restoring || session.placements.isNotEmpty ? null : placeShip, child: const Text('ضع السفينة بطول 2')),
+              FilledButton(onPressed: restoring || session.placements.isNotEmpty ? null : placeShip, child: Text(gameText(context, 'ضع السفينة بطول 2', 'Place the length-2 ship'))),
               const SizedBox(height: 12),
-              Text(status, textAlign: TextAlign.center),
+              Text(status.isEmpty ? gameText(context, 'ضع السفينة بطول خانتين وفق أعداد الصفوف والأعمدة.', 'Place the two-cell ship using the row and column totals.') : status, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -213,7 +216,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
                               '/games/battleships?stage=${widget.stageNumber - 1}',
                             ),
                     icon: const Icon(Icons.chevron_left),
-                    label: const Text('السابق'),
+                    label: Text(gameText(context, 'السابق', 'Previous')),
                   ),
                   FilledButton.icon(
                     onPressed: widget.stageNumber >= 500
@@ -222,7 +225,7 @@ class _BattleshipsPageState extends State<BattleshipsPage> with WidgetsBindingOb
                               '/games/battleships?stage=${widget.stageNumber + 1}',
                             ),
                     icon: const Icon(Icons.chevron_right),
-                    label: const Text('التالي'),
+                    label: Text(gameText(context, 'التالي', 'Next')),
                   ),
                 ],
               ),

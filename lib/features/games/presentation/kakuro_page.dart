@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:go_router/go_router.dart';
+
 import '../../../core/bootstrap/app_bootstrap.dart';
+import '../content/kakuro_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/kakuro_engine.dart';
 import 'game_hint_action.dart';
-import '../content/kakuro_stage_generator.dart';
+import 'game_text.dart';
 
 class KakuroPage extends StatefulWidget {
   const KakuroPage({super.key, this.stageNumber = 1});
@@ -28,7 +31,7 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
   int? selectedRow;
   int? selectedColumn;
   bool restoring = true;
-  String status = 'كل صف وعمود له مجموع محدد، ولا يتكرر رقم داخل المجموعة.';
+  String status = '';
 
   @override
   void initState() {
@@ -62,10 +65,10 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
         ));
         sessionId = saved.sessionId;
       }
-      setState(() { restoring = false; status = 'تم استعادة تقدمك المحلي.'; });
+      setState(() { restoring = false; status = gameText(context, 'تم استعادة تقدمك المحلي.', 'Your local progress was restored.'); });
     } catch (error, stack) {
       debugPrint('Kakuro restore failed: $error\n$stack');
-      if (mounted) setState(() { restoring = false; status = 'بدأت جلسة جديدة.'; });
+      if (mounted) setState(() { restoring = false; status = gameText(context, 'بدأت جلسة جديدة.', 'A new session was started.'); });
     }
   }
 
@@ -85,21 +88,21 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
   void persistQuietly() {
     unawaited(persist().catchError((Object error, StackTrace stack) {
       debugPrint('Kakuro save failed: $error\n$stack');
-      if (mounted) setState(() => status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
   void enter(int value) {
     if (restoring || selectedRow == null || selectedColumn == null) {
-      setState(() => status = 'اختر خلية أولاً.');
+      setState(() => status = gameText(context, 'اختر خلية أولاً.', 'Select a cell first.'));
       return;
     }
     final result = engine.applyMove(session, KakuroMove(selectedRow!, selectedColumn!, value));
     final validation = engine.validate(session);
     setState(() {
       status = result.accepted
-          ? (validation.isComplete ? 'ممتاز! تحققت جميع المجاميع.' : 'تم حفظ الحركة.')
-          : 'الرقم يخالف مجموع الصف أو العمود أو يكرر رقماً.';
+          ? (validation.isComplete ? gameText(context, 'ممتاز! تحققت جميع المجاميع.', 'Great! All sums are correct.') : gameText(context, 'تم حفظ الحركة.', 'Move saved.'))
+          : gameText(context, 'الرقم يخالف مجموع الصف أو العمود أو يكرر رقماً.', 'The number breaks a row or column sum, or repeats a number.');
     });
     persistQuietly();
   }
@@ -110,7 +113,7 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
       sessionId = const Uuid().v4();
       selectedRow = null;
       selectedColumn = null;
-      status = 'أعيدت المرحلة.';
+      status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     persistQuietly();
   }
@@ -147,8 +150,8 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                Text('الحركات: ' + session.moves.toString()),
-                Text('الأخطاء: ' + session.errors.toString()),
+                Text(gameText(context, 'الحركات: ', 'Moves: ') + session.moves.toString()),
+                Text(gameText(context, 'الأخطاء: ', 'Errors: ') + session.errors.toString()),
               ]),
               const SizedBox(height: 16),
               for (var row = 0; row < 2; row++)
@@ -187,9 +190,9 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
                 spacing: 8,
                 children: List.generate(9, (index) => SizedBox(width: 44, child: FilledButton.tonal(onPressed: () => enter(index + 1), child: Text((index + 1).toString())))),
               ),
-              TextButton(onPressed: () => enter(0), child: const Text('مسح الخلية')),
+              TextButton(onPressed: () => enter(0), child: Text(gameText(context, 'مسح الخلية', 'Clear cell'))),
               const SizedBox(height: 10),
-              Text(status, textAlign: TextAlign.center),
+              Text(status.isEmpty ? gameText(context, 'كل صف وعمود له مجموع محدد، ولا يتكرر رقم داخل المجموعة.', 'Each row and column has a target sum. Numbers cannot repeat within a group.') : status, textAlign: TextAlign.center),
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -201,7 +204,7 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
                               '/games/kakuro?stage=${widget.stageNumber - 1}',
                             ),
                     icon: const Icon(Icons.chevron_left),
-                    label: const Text('السابق'),
+                    label: Text(gameText(context, 'السابق', 'Previous')),
                   ),
                   FilledButton.icon(
                     onPressed: widget.stageNumber >= 500
@@ -210,7 +213,7 @@ class _KakuroPageState extends State<KakuroPage> with WidgetsBindingObserver {
                               '/games/kakuro?stage=${widget.stageNumber + 1}',
                             ),
                     icon: const Icon(Icons.chevron_right),
-                    label: const Text('التالي'),
+                    label: Text(gameText(context, 'التالي', 'Next')),
                   ),
                 ],
               ),

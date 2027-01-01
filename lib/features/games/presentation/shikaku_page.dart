@@ -10,6 +10,7 @@ import '../content/shikaku_stage_generator.dart';
 import '../data/local_session_repository.dart';
 import '../domain/shikaku_engine.dart';
 import 'game_hint_action.dart';
+import 'game_text.dart';
 
 class ShikakuPage extends StatefulWidget {
   const ShikakuPage({super.key, this.stageNumber = 1});
@@ -46,7 +47,7 @@ class _ShikakuPageState extends State<ShikakuPage>
   ShikakuCell? _dragEnd;
   bool _restoring = true;
   bool _switching = false;
-  String _status = 'اسحب لرسم مستطيل يحتوي رقماً واحداً ومساحته تساوي الرقم.';
+  String _status = '';
 
   String get _stageId => _stage.stageId;
   ShikakuPuzzle get _puzzle => _stage.puzzle;
@@ -69,11 +70,11 @@ class _ShikakuPageState extends State<ShikakuPage>
   }
 
   String _difficultyLabel(String difficulty) => switch (difficulty) {
-        'beginner' => 'مبتدئ',
-        'easy' => 'سهل',
-        'medium' => 'متوسط',
-        'advanced' => 'متقدم',
-        'expert' => 'خبير',
+        'beginner' => gameText(context, 'مبتدئ', 'Beginner'),
+        'easy' => gameText(context, 'سهل', 'Easy'),
+        'medium' => gameText(context, 'متوسط', 'Medium'),
+        'advanced' => gameText(context, 'متقدم', 'Advanced'),
+        'expert' => gameText(context, 'خبير', 'Expert'),
         _ => difficulty,
       };
 
@@ -114,15 +115,15 @@ class _ShikakuPageState extends State<ShikakuPage>
       setState(() {
         _restoring = false;
         _status = _engine.validate(_session).isComplete
-            ? 'تم استعادة مرحلة مكتملة.'
-            : 'تم استعادة تقدمك المحلي.';
+            ? gameText(context, 'تم استعادة مرحلة مكتملة.', 'Completed stage restored.')
+            : gameText(context, 'تم استعادة تقدمك المحلي.', 'Your local progress was restored.');
       });
     } catch (error, stack) {
       debugPrint('Shikaku restore failed: $error\n$stack');
       if (mounted && _stage.stageId == stageId) {
         setState(() {
           _restoring = false;
-          _status = 'بدأت مرحلة محلية جديدة.';
+          _status = gameText(context, 'بدأت مرحلة محلية جديدة.', 'A new local stage was started.');
         });
       }
     }
@@ -174,7 +175,7 @@ class _ShikakuPageState extends State<ShikakuPage>
   void _persistQuietly() {
     unawaited(_persist().catchError((Object error, StackTrace stack) {
       debugPrint('Shikaku save failed: $error\n$stack');
-      if (mounted) setState(() => _status = 'تعذر حفظ التقدم محلياً.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر حفظ التقدم محلياً.', 'Could not save progress on this device.'));
     }));
   }
 
@@ -232,9 +233,9 @@ class _ShikakuPageState extends State<ShikakuPage>
       _dragEnd = null;
       _status = result.accepted
           ? (validation.isComplete
-              ? 'ممتاز! غطيت اللوحة في المرحلة ${_stage.stageNumber}.'
-              : 'تم اعتماد المستطيل.')
-          : 'المستطيل لا يطابق مساحة الرقم أو يحتوي رقماً آخر أو يتداخل.';
+              ? gameText(context, 'ممتاز! غطيت اللوحة في المرحلة ${_stage.stageNumber}.', 'Great! You covered the board in stage ${_stage.stageNumber}.')
+              : gameText(context, 'تم اعتماد المستطيل.', 'Rectangle accepted.'))
+          : gameText(context, 'المستطيل لا يطابق مساحة الرقم أو يحتوي رقماً آخر أو يتداخل.', 'The rectangle has the wrong area, contains another number, or overlaps another rectangle.');
     });
     if (result.accepted) _persistQuietly();
   }
@@ -282,12 +283,12 @@ class _ShikakuPageState extends State<ShikakuPage>
         _session = _engine.createSession(_puzzle);
         _dragStart = null;
         _dragEnd = null;
-        _status = 'يتم تحميل المرحلة $number…';
+        _status = gameText(context, 'يتم تحميل المرحلة $number…', 'Loading stage $number…');
       });
       await _restore();
     } catch (error, stack) {
       debugPrint('Shikaku stage switch failed: $error\n$stack');
-      if (mounted) setState(() => _status = 'تعذر الانتقال إلى المرحلة.');
+      if (mounted) setState(() => _status = gameText(context, 'تعذر الانتقال إلى المرحلة.', 'Could not move to that stage.'));
     } finally {
       if (mounted) setState(() => _switching = false);
     }
@@ -300,7 +301,7 @@ class _ShikakuPageState extends State<ShikakuPage>
       _sessionId = const Uuid().v4();
       _dragStart = null;
       _dragEnd = null;
-      _status = 'أعيدت المرحلة.';
+      _status = gameText(context, 'أعيدت المرحلة.', 'Stage reset.');
     });
     _persistQuietly();
   }
@@ -329,7 +330,7 @@ class _ShikakuPageState extends State<ShikakuPage>
         actions: [
           GameHintAction(onGenerate: (level) => _engine.generateHint(_session, level), enabled: !_switching),
           IconButton(
-            tooltip: 'المرحلة السابقة',
+            tooltip: gameText(context, 'المرحلة السابقة', 'Previous stage'),
             onPressed: _switching || _stageIndex == 0
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber - 1)),
@@ -342,7 +343,7 @@ class _ShikakuPageState extends State<ShikakuPage>
             ),
           ),
           IconButton(
-            tooltip: 'المرحلة التالية',
+            tooltip: gameText(context, 'المرحلة التالية', 'Next stage'),
             onPressed: _switching || _stageIndex == _stages.length - 1
                 ? null
                 : () => unawaited(_switchStage(_stage.stageNumber + 1)),
@@ -351,7 +352,7 @@ class _ShikakuPageState extends State<ShikakuPage>
           IconButton(
             onPressed: _switching ? null : _restart,
             icon: const Icon(Icons.restart_alt),
-            tooltip: 'إعادة',
+            tooltip: gameText(context, 'إعادة', 'Reset'),
           ),
         ],
       ),
@@ -366,14 +367,14 @@ class _ShikakuPageState extends State<ShikakuPage>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('المرحلة ${_stage.stageNumber}'),
+                    Text(gameText(context, 'المرحلة ${_stage.stageNumber}', 'Stage ${_stage.stageNumber}')),
                     Chip(label: Text(_difficultyLabel(_stage.difficulty))),
                     Text('${_session.rectangles.length}/${_puzzle.clues.length}'),
                   ],
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'اسحب من خلية إلى أخرى لرسم مستطيل. يجب أن يحتوي رقماً واحداً فقط ومساحته تساوي الرقم.',
+                Text(
+                  gameText(context, 'اسحب من خلية إلى أخرى لرسم مستطيل. يجب أن يحتوي رقماً واحداً فقط ومساحته تساوي الرقم.', 'Drag between cells to draw a rectangle. It must contain exactly one number and have an area equal to that number.'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 14),
@@ -455,7 +456,7 @@ class _ShikakuPageState extends State<ShikakuPage>
                   ),
                 ),
                 const SizedBox(height: 14),
-                Text(_status, textAlign: TextAlign.center),
+                Text(_status.isEmpty ? gameText(context, 'اسحب لرسم مستطيل يحتوي رقماً واحداً ومساحته تساوي الرقم.', 'Drag to draw a rectangle containing exactly one number and with an area equal to that number.') : _status, textAlign: TextAlign.center),
                 if (_restoring || _switching) ...[
                   const SizedBox(height: 12),
                   const CircularProgressIndicator(),
@@ -469,7 +470,7 @@ class _ShikakuPageState extends State<ShikakuPage>
                               _switchStage(_stage.stageNumber + 1),
                             ),
                     icon: const Icon(Icons.arrow_forward),
-                    label: const Text('المرحلة التالية'),
+                    label: Text(gameText(context, 'المرحلة التالية', 'Next stage')),
                   ),
                 ],
               ],
