@@ -14,7 +14,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.sports_soccer_rounded,
       color: Color(0xFFFF7559),
       darkColor: Color(0xFF7A3328),
-      questionCount: 5,
+      questionCount: 15,
     ),
     QuizCategory(
       id: 'culture',
@@ -23,7 +23,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.auto_stories_rounded,
       color: Color(0xFF6178E8),
       darkColor: Color(0xFF2E3A83),
-      questionCount: 5,
+      questionCount: 15,
     ),
     QuizCategory(
       id: 'history',
@@ -32,7 +32,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.account_balance_rounded,
       color: Color(0xFFB7834F),
       darkColor: Color(0xFF634328),
-      questionCount: 5,
+      questionCount: 15,
     ),
     QuizCategory(
       id: 'geography',
@@ -41,7 +41,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.public_rounded,
       color: Color(0xFF35BFA5),
       darkColor: Color(0xFF155B50),
-      questionCount: 5,
+      questionCount: 15,
     ),
     QuizCategory(
       id: 'science',
@@ -50,7 +50,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.science_rounded,
       color: Color(0xFF9475D5),
       darkColor: Color(0xFF4E3C7B),
-      questionCount: 5,
+      questionCount: 15,
     ),
     QuizCategory(
       id: 'technology',
@@ -59,7 +59,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.memory_rounded,
       color: Color(0xFF438DAB),
       darkColor: Color(0xFF1E5267),
-      questionCount: 5,
+      questionCount: 15,
     ),
     QuizCategory(
       id: 'arab_world',
@@ -68,7 +68,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.flag_rounded,
       color: Color(0xFFD9799C),
       darkColor: Color(0xFF753E52),
-      questionCount: 5,
+      questionCount: 15,
     ),
     QuizCategory(
       id: 'islamic',
@@ -77,7 +77,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.mosque_rounded,
       color: Color(0xFF6C9A65),
       darkColor: Color(0xFF355A32),
-      questionCount: 5,
+      questionCount: 15,
     ),
   ];
 
