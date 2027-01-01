@@ -35,7 +35,7 @@ flutter run
 
 ## اتصال Supabase
 
-الاتصال السحابي معطّل افتراضيًا في Preview وCodemagic. فعّله صراحةً فقط بعد تجهيز مشروع Supabase مستقل لمِيدان وتطبيق ترحيلاته واختبار RLS عليه. لا تستخدم مشروع Game-scodo القديم.
+الاتصال السحابي معطّل افتراضيًا في Preview وCodemagic. بناءً على قرار مالك المنتج، يستخدم مِيدان مشروع Supabase الحالي Game scode بالمرجع `culfutvnfyouaibyphtu` بعد تطبيق ترحيلات مِيدان عليه. يسمح التطبيق بهذا المرجع وحده، ولا يفعّل الاتصال إلا صراحةً في بيئتي development أو production وبمفتاح publishable. تبقى جداول الألغاز القديمة معزولة عن مسارات مِيدان إلى أن يكتمل أرشفتها وتنظيفها.
 
 ```bash
 flutter run \
@@ -45,9 +45,9 @@ flutter run \
   --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_DEVELOPMENT_PUBLISHABLE_KEY
 ```
 
-التطبيق يحظر عمدًا الاتصال بمشروع Game-scodo السابق `culfutvnfyouaibyphtu` في جميع البيئات. لا تمرر مفاتيح الخدمة أو مفاتيح سرية إلى تطبيق العميل.
+يسمح التطبيق عمدًا بالاتصال بالمشروع المعتمد `culfutvnfyouaibyphtu` فقط. لا تمرر مفاتيح service-role أو أي مفاتيح سرية إلى تطبيق العميل.
 
-في Codemagic، تبقى متغيرات `MAYDAN_ENABLE_CLOUD=false` و`SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` فارغة افتراضيًا حتى إنشاء مشروع إنتاج مستقل لمِيدان. بعد التجهيز، عيّن متغيرات بيئة الإصدار صراحةً، واضبط `MAYDAN_ENABLE_CLOUD=true` مع URL ومفتاح `sb_publishable_` الخاصين بمشروع مِيدان فقط. لا تغيّر APP_ENV إلى `preview` لتفعيل الاتصال؛ البيئات المسموحة هي `development` أو `production` فقط.
+في Codemagic، تبقى متغيرات `MAYDAN_ENABLE_CLOUD=false` و`SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` فارغة افتراضيًا. بعد اكتمال ترحيلات مِيدان واختبارات RLS، اضبط `MAYDAN_ENABLE_CLOUD=true` مع URL ومفتاح `sb_publishable_` للمشروع المعتمد `culfutvnfyouaibyphtu` فقط. لا تغيّر APP_ENV إلى `preview` لتفعيل الاتصال؛ البيئات المسموحة هي `development` أو `production` فقط.
 
 ## البناء
 
