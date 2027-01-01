@@ -22,3 +22,6 @@ key.properties
 
 # Local synthetic load-test credentials
 supabase/load-tests/test-accounts.local.json
+
+# Maydan synthetic k6 accounts
+supabase/load-tests/test-users.local.json
