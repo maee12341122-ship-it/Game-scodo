@@ -1,38 +1,69 @@
-# Supabase project
+# Supabase — مِيدان
 
-Target project ref: `culfutvnfyouaibyphtu` (Game scode).
+هذه الشجرة مخصصة لمِيدان فقط. لا تحتوي مجلدات الترحيل الحالية على مخطط Sudoku أو Mind Orbit أو مراحل الألغاز السابقة.
 
-This repository is connected to the existing Supabase Free project. The project is already initialized and contains the production-development schema and puzzle content. Do not create another project, run a remote reset, drop schemas, or delete existing player data.
+## قاعدة البيانات المطلوبة
 
-## Migration ledger
+استخدم مشروع Supabase جديدًا ونظيفًا باسم/مرجع مِيدان. لا تستخدم مشروع Game-scodo القديم ولا فرعًا ينسخ بياناته. التطبيق يمنع الاتصال بالمرجع السابق عمدًا.
 
-- 50 migrations are recorded in the connected project.
-- The 50 files in `migrations/` use the exact 14-digit versions from the remote migration ledger.
-- The first-correct challenge migration appears twice in the remote ledger (two distinct recorded versions). Both recorded versions are represented in the repository so local and remote migration histories remain aligned. Do not remove either file.
-- New migration files must use a unique 14-digit UTC timestamp prefix, for example `20270102091500_feature_name.sql`.
-- Never rename or edit a migration after it has been applied. Add a new migration for changes.
-- Apply only unapplied migrations. Never use `db reset` against the connected project.
+طبّق كل الملفات في `supabase/migrations/` بالترتيب التصاعدي على مشروع مِيدان الجديد فقط. لا تحذف أو تعِد استخدام تاريخ ترحيلات قاعدة الإنتاج القديمة.
 
-The private schema contains stage answer keys and challenge-validation payloads. API roles have no direct read access. Server-side verification is performed by restricted functions in the private schema and public invoker wrappers where an RPC is required.
+## الترحيلات الحالية
 
-## Verified project state
+- `20270101060000_maydan_quiz_platform.sql`: الفئات والأسئلة ومصادرها ومفاتيح الإجابة الخاصة واللاعبين والجلسات والغرف والتحديات والبطولات الأساسية.
+- `20270101060500_harden_maydan_helpers_and_quiz_assignment.sql`: تثبيت صلاحيات الدوال الداخلية وتعيين الأسئلة مع مفاتيح الإجابة.
+- `20270101061000_quiz_content_admin_workflow.sql`: إنشاء الأسئلة ومراجعتها ونشرها عبر RPC.
+- `20270101061500_quiz_room_and_profile_hardening.sql`: تدقيق صلاحيات الملفات الشخصية والغرف.
+- `20270101062000_quiz_room_lifecycle.sql`: مغادرة آمنة للغرف ونقل المضيف.
+- `20270101062500_enable_quiz_room_realtime.sql`: نشر تحديثات الغرف والأعضاء عبر Realtime.
+- `20270101063000_content_review_separation_of_duties.sql`: منع المؤلف من اعتماد سؤاله.
+- `20270101063500_quiz_room_match_engine.sql`: محرك المباراة المتصلة ومهلة الجولة الخادمية.
+- `20270101064000_hide_other_players_room_answers.sql`: قصر قراءة سجل الإجابة على صاحبها.
+- `20270101064500_server_authoritative_solo_quiz_timing.sql`: مهلة فردية خادمية وإعادة نتيجة كاملة عند إعادة الطلب.
+- `20270101065000_provision_new_player_profiles.sql`: إنشاء ملف اللاعب وإحصاءاته عند تسجيل الحساب.
+- `20270101065500_start_solo_question_timer_on_activation.sql`: بدء مؤقت السؤال الحالي فقط واستعادة الجلسة ووقت الخادم.
+- `20270101070000_daily_challenge_engine.sql`: حزمة يومية مشتركة، محاولة واحدة، استئناف ومكافأة ولوحة ترتيب.
+- `20270101070500_tournament_workflow.sql`: إنشاء البطولة للمشرف، التسجيل، محاولة فردية خادمية لكل لاعب، نافذة بداية ونهاية ولوحة ترتيب.
 
-- 46 application tables across `public` and `private`, with RLS enabled on all.
-- 50 public RLS policies and explicit deny-all policies on the two private answer/validation tables.
-- 12 games with 6,012 published stages and 6,012 private answer-key rows.
-- Security Advisor returned no security findings at the latest check.
-- In-app event notifications are written by database triggers and respect per-user notification preferences.
-- Store purchases use a server-enforced idempotency key bound to a single item and account; retries are serialized by locking the player's wallet row.
+## أول إعداد إداري
 
-## SQL verification
+بعد إنشاء أول حساب مِيدان وتأكيد بريده في Supabase Auth، امنحه دور المشرف من SQL Editor باستخدام حساب موثوق:
 
-Run these scripts in the Supabase SQL editor when validating a schema or logic change:
+```sql
+insert into public.quiz_admin_roles(user_id,role,granted_by)
+select id,'super_admin',id
+from auth.users
+where lower(email)=lower('YOUR_ADMIN_EMAIL')
+on conflict(user_id) do update
+set role='super_admin',granted_at=now();
+```
 
-1. `tests/rls_policy_catalog_test.sql` — RLS, role grants, private answer access, private function privileges, and no answer-bearing public metadata.
-2. `tests/business_workflow_smoke_test.sql` — signup bootstrap, verified completion, duplicate reward prevention, task/achievement claims, idempotent purchases, friend requests, friend challenges, and notification delivery.
-3. `tests/content_pack_integrity_test.sql` — published stage/answer-key consistency and absence of solution-bearing public metadata.
-4. `tests/daily_challenge_reward_smoke_test.sql` — current daily challenge result, completion state, reward ledger and duplicate-completion idempotency.
+استبدل `YOUR_ADMIN_EMAIL` ببريد الحساب الذي تم التحقق منه. لا تمنح هذا الدور بناء على metadata قادم من العميل.
 
-Each business workflow script uses synthetic Auth users and deletes them on successful completion. A SQL exception aborts the script transaction and rolls back the generated records. The daily challenge catalog row itself may remain as the shared daily challenge.
+## محتوى الأسئلة
 
-No Edge Functions, Node.js server, Firebase, or separate backend are used. The client must use the publishable key only.
+- السؤال المنشور يجب أن يكون له مصدر HTTPS ومراجعة مستقلة ومفتاح إجابة خاص.
+- لا ترسل مفتاح الإجابة ضمن JSON السؤال.
+- إضافة الأسئلة ومراجعتها ونشرها تتم عبر RPC الإداري.
+- بنك Flutter المحلي نموذج تدريب فقط، ولا يمنح نقاط ترتيب عالمية.
+- لا تُنشر أسئلة دينية أو معلومات متغيرة دون مراجعة مصدر مختص وتاريخ تحقق واضح.
+
+## اختبارات SQL
+
+نفّذ الاختبارات التالية على قاعدة مِيدان تطوير فقط، وليس على الإنتاج:
+
+- `supabase/tests/maydan_quiz_security_test.sql`
+- `supabase/tests/maydan_solo_quiz_workflow_test.sql`
+- `supabase/tests/maydan_daily_challenge_workflow_test.sql`
+- `supabase/tests/maydan_room_lifecycle_test.sql`
+- `supabase/tests/maydan_online_match_workflow_test.sql`
+- `supabase/tests/maydan_content_review_workflow_test.sql`
+- `supabase/tests/maydan_tournament_workflow_test.sql`
+
+تستخدم الاختبارات حسابات وأسئلة اصطناعية داخل معاملات تنتهي بـ rollback. لا تعتبر نجاح Flutter CI بديلًا عن تشغيل هذه الاختبارات على Supabase فعلي.
+
+## الاتصال من التطبيق
+
+الإعداد السحابي افتراضيًا مغلق. لا تمرر سوى `SUPABASE_URL` ومفتاح `sb_publishable_` إلى العميل. يمنع التطبيق المرجع القديم، ويرفض أي إعداد لا يحمل البيئة الصحيحة وعلم التفعيل الصريح.
+
+لا تستخدم service-role key في تطبيق Flutter أو Web.

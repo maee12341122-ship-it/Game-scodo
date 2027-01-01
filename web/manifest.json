@@ -1,10 +1,10 @@
 {
-  "name": "MIND ORBIT",
-  "short_name": "MIND ORBIT",
+  "name": "مِيدان - المسابقات العربية",
+  "short_name": "مِيدان",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#101936",
-  "theme_color": "#101936",
-  "description": "A world of logic and puzzle games.",
+  "background_color": "#F6F4EF",
+  "theme_color": "#17223B",
+  "description": "ساحة مسابقات عربية للمعرفة والتحدي والمنافسة.",
   "orientation": "portrait-primary"
 }

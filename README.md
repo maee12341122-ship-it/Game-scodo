@@ -1,18 +1,70 @@
-# MIND ORBIT
+# مِيدان — منصة المسابقات العربية
 
-Flutter + Dart puzzle collection for Android, iOS and Web.
+مِيدان تطبيق Flutter للمسابقات الفردية والجماعية باللغة العربية، يستهدف الجمهور العربي من أول إطلاق.
 
-## Current implementation
-- 12 playable puzzle engines with local session persistence and generated stage packs.
-- Supabase Auth, protected stage verification, wallet rewards, tasks, achievements, social/challenge foundations and shop.
-- Drift local persistence and idempotent sync for sessions, verified stage results, cosmetic purchases, task and achievement reward claims, and notification read status.
-- Arabic-first Material 3 interface with persistent theme and text-scale settings.
-- GitHub Actions checks analysis, tests, Web Release and Android Debug APK.
+## توجه المنتج
 
-See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) for verified scope and remaining production work.
+- مسابقات في الرياضة والثقافة والتاريخ والجغرافيا والعلوم والتقنية والعالم العربي والمعرفة الإسلامية.
+- جولات فردية قصيرة مع مؤقت وشرح ومراجعة للنتائج.
+- تحدي محلي بين فريقين على جهاز واحد.
+- غرف دعوة عبر الإنترنت: إنشاء، رمز دعوة، انضمام، قائمة المشاركين وتحديث Realtime.
+- ملف لاعب بإحصاءات متصلة للحساب المسجل، وحفظ محلي مستقل لنتائج الضيف.
+- لوحة إدارة أولية لبنك الأسئلة مع فصل المؤلف عن المراجع.
+- واجهات عربية RTL وهوية بصرية مستقلة.
+- Android وWeb.
 
-## Constraints
-- Flutter/Dart client; Supabase PostgreSQL/Auth/Realtime.
-- Drift for offline-first local persistence.
-- No Node.js, Firebase, Edge Functions, or separate backend.
-- Never commit secrets, signing keys, or service-role credentials.
+**السودوكو وجميع محركات الألغاز القديمة خارج نطاق مِيدان.** لا تستخدم صفحاتها أو بيانات مراحلها أو مفاتيح إجاباتها في تدفق التطبيق الجديد.
+
+## الحالة التنفيذية
+
+النسخة الحالية إعادة تأسيس للعميل. بنك الأسئلة المضمّن محدود وهو لأغراض UX والاختبار فقط؛ ليس بنك إطلاق موثقًا أو مراجعًا بشريًا. اللعب الفردي يعمل محليًا للضيف، ويستخدم RPC خادميًا للحساب المسجّل عندما تكون بيئة تطوير Supabase مهيأة. الخادم يختار الأسئلة ويصحح الإجابات ويفرض مهلة 20 ثانية تبدأ عند تفعيل كل سؤال، ويعيد نتيجة idempotent مع توقيت السؤال التالي عند إعادة الطلب.
+
+تحدي اليوم يستخدم حزمة أسئلة واحدة ثابتة لجميع اللاعبين حسب تاريخ UTC، محاولة واحدة لكل حساب، استئناف الجلسة، ومكافأة خادمية مرة واحدة بعد الإكمال. كما تعرض لوحة التحدي ترتيب اليوم.
+
+الغرف تدعم بدء مباراة متصلة، تعيين أسئلة على الخادم، استقبال إجابة واحدة لكل لاعب في الجولة، احتساب النقاط والتقدم بين الجولات. محرك المباراة يتضمن مهلة خادمية 60 ثانية، واستعادة حالة الجولة بعد الرجوع إلى التطبيق؛ لم يُختبر بعد على قاعدة تطوير Supabase فعلية. محرك التحدي اليومي أضيف في الفرع لكنه يحتاج اختبارًا على قاعدة تطوير مستقلة. البطولات المتصلة ما زالت تحتاج تنفيذ تدفق المشاركة والجولات والنتائج.
+
+## التشغيل محليًا
+
+```bash
+flutter pub get
+dart format .
+dart analyze
+flutter test
+flutter run
+```
+
+## اتصال Supabase
+
+الاتصال السحابي معطّل افتراضيًا في Preview وCodemagic. فعّله صراحةً فقط بعد تجهيز مشروع Supabase مستقل لمِيدان وتطبيق ترحيلاته واختبار RLS عليه. لا تستخدم مشروع Game-scodo القديم.
+
+```bash
+flutter run \
+  --dart-define=APP_ENV=development \
+  --dart-define=MAYDAN_ENABLE_CLOUD=true \
+  --dart-define=SUPABASE_URL=https://YOUR_DEVELOPMENT_REF.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_DEVELOPMENT_PUBLISHABLE_KEY
+```
+
+التطبيق يحظر عمدًا الاتصال بمشروع Game-scodo السابق `culfutvnfyouaibyphtu` في جميع البيئات. لا تمرر مفاتيح الخدمة أو مفاتيح سرية إلى تطبيق العميل.
+
+في Codemagic، تبقى متغيرات `MAYDAN_ENABLE_CLOUD=false` و`SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` فارغة افتراضيًا حتى إنشاء مشروع إنتاج مستقل لمِيدان. بعد التجهيز، عيّن متغيرات بيئة الإصدار صراحةً، واضبط `MAYDAN_ENABLE_CLOUD=true` مع URL ومفتاح `sb_publishable_` الخاصين بمشروع مِيدان فقط. لا تغيّر APP_ENV إلى `preview` لتفعيل الاتصال؛ البيئات المسموحة هي `development` أو `production` فقط.
+
+## البناء
+
+```bash
+flutter build apk --debug
+flutter build web --release
+```
+
+يحتوي `codemagic.yaml` على مسارات APK وAAB وWeb. مسارات البناء الافتراضية لا تتصل بقاعدة الإنتاج. احتفظ بمفتاح توقيع Android الحالي. معرف الحزمة الجديد `com.maeentech.maydan` يعني أن مِيدان تطبيق مستقل عن إدراج اللعبة القديمة في Google Play.
+
+## الجودة والأمان
+
+- `docs/QUALITY_GATES.md`: اختبارات الكود وSupabase والأمان.
+- `docs/LOAD_TESTING.md`: خطة k6 مع حساب مستقل لكل مستخدم افتراضي حتى 10,000.
+- `docs/ARCHITECTURE.md`: معمارية العميل والخدمات.
+- `docs/REBUILD_AND_CUTOVER_PLAN.md`: مراحل التحويل الآمن.
+- `docs/PRODUCT_REQUIREMENTS.md`: متطلبات المنتج.
+- `supabase/migrations/`: مخطط مِيدان الإضافي.
+
+لا تعتبر نجاح التحليل أو بناء APK دليلاً على الجاهزية الإنتاجية أو تحمل الضغط. اختبارات قاعدة البيانات والضغط لم تُنفذ بعد على بيئة تطوير مستقلة.

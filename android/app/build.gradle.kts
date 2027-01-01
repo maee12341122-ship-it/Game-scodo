@@ -16,7 +16,7 @@ val hasCiSigning = !ciKeystorePath.isNullOrBlank() && File(ciKeystorePath).exist
 val hasLocalSigning = signingProperties.getProperty("storeFile").orEmpty().isNotBlank()
 
 extensions.configure<ApplicationExtension>("android") {
-    namespace = "com.maeentech.mindorbit"
+    namespace = "com.maeentech.maydan"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -26,7 +26,7 @@ extensions.configure<ApplicationExtension>("android") {
     }
 
     defaultConfig {
-        applicationId = "com.maeentech.mindorbit"
+        applicationId = "com.maeentech.maydan"
         minSdk = 23
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

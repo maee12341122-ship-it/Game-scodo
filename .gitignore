@@ -15,3 +15,13 @@ coverage/
 *.provisionprofile
 ios/Flutter/Generated.xcconfig
 ios/Flutter/flutter_export_environment.sh
+
+# Local Android signing secrets
+android/key.properties
+key.properties
+
+# Local synthetic load-test credentials
+supabase/load-tests/test-accounts.local.json
+
+# Maydan synthetic k6 accounts
+supabase/load-tests/test-users.local.json

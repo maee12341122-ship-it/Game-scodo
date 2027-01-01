@@ -1,33 +1,56 @@
-# Architecture
+# معمارية مِيدان
 
-## Target architecture
-- Flutter + Dart client for Android, iOS and Web.
-- Riverpod for application state.
-- GoRouter for stable route configuration and deep links.
-- Drift/SQLite for durable local-first state.
-- Supabase Auth and PostgreSQL for cloud identity and authoritative shared state.
-- PostgreSQL functions and constraints for sensitive atomic operations.
-- No Node.js, Firebase, Edge Functions, or separate backend.
+## العميل
 
-## Layers
-1. Presentation: responsive screens, game boards and accessible controls.
-2. Application: Riverpod controllers and use cases.
-3. Domain: game engines, rules, stage models, scoring and hint providers.
-4. Data: Drift DAOs, Supabase repositories and sync adapters.
-5. Infrastructure: connectivity probe, retry policy, telemetry and content packs.
+- Flutter / Dart.
+- GoRouter لتنقل الشاشات.
+- Theme مخصص باسم MaydanTheme.
+- SharedPreferences لحفظ حالة الضيف التجريبية فقط.
+- Supabase Auth وPostgres للميزات المتصلة.
+- جميع شاشات اللعب الفردي تستخدم نموذج سؤال موحدًا.
+- الحسابات المتصلة تحصل على الأسئلة وتصحح الإجابات عبر RPC، بينما الضيف يستخدم بنكًا محليًا للتدريب.
+- الاتصال السحابي يتطلب MAYDAN_ENABLE_CLOUD صراحةً مع APP_ENV development أو production، وURL HTTPS ومفتاح publishable؛ preview يبقى offline. المشروع القديم محظور دائمًا.
 
-## Game engine boundary
-Each game engine must be pure Dart and testable without Flutter widgets. Engines expose game-specific legal moves, validation, snapshot/restore and completion evaluation. Shared interfaces must not force nonsensical operations on a game.
+## مجالات المنتج
 
-## Offline-first invariants
-- Persist a meaningful move locally before acknowledging it in the UI.
-- Keep local projections separate from cloud-authoritative wallet and ownership.
-- Use UUID idempotency keys for outbound events.
-- Never delete an outbox event until the server confirms acceptance.
-- A Realtime disconnect must not block single-player gameplay.
+1. Content: الفئات والأسئلة ومصادرها ومراجعاتها.
+2. Solo quiz: الجلسات والأسئلة المختارة والإجابات والنتائج.
+3. Party board: لعب محلي بين فريقين على جهاز واحد.
+4. Social rooms: غرف ودعوات وأعضاء وفرق، مع RPC لبدء المباراة وتعيين أسئلة سرية وإرسال إجابات موثقة وتحديث الحالة عبر Realtime.
+5. Daily challenge: حزمة أسئلة يومية موحدة بتاريخ UTC، محاولة واحدة لكل لاعب، استئناف، مكافأة إكمال واحدة، وترتيب يومي.
+6. Tournaments: منافسات زمنية وتصنيفات.
+7. Player: الحساب والإحصاءات والإنجازات.
 
-## Security invariants
-- Never ship service-role or secret keys in the app.
-- Enable RLS on every exposed table.
-- Never expose private answer keys through the Data API.
-- Reward, purchase and challenge authority must be enforced in PostgreSQL.
+## حدود الثقة
+
+- بنك الأسئلة المحلي الحالي خاص بالتجربة فقط، ولا يصنع نتائج ترتيب عالمية موثوقة.
+- مفتاح الإجابة لا يرسل في حزمة السؤال المتصلة. يبقى في مخطط maydan_private.
+- إجابة المباراة المتصلة والنتيجة والنقاط تُحسب وتُعتمد عبر RPC خادمي؛ لا يملك العميل صلاحية كتابة نتائج الغرف مباشرة. لكل جولة مهلة 60 ثانية يفرضها الخادم، وتُسجل الإجابة المنتهية بلا نقاط إذا انقضى الوقت.
+- مفتاح إجابة الغرفة لا يظهر في حالة السؤال قبل أن يجيب اللاعب، وبعد الإجابة يظهر لصاحب الإجابة فقط. وسياسة قراءة سجل الإجابات تمنع أي عضو آخر من قراءة اختيار اللاعب.
+- النقاط والتصنيفات لا تقبل تحديثًا مباشرًا من العميل.
+- صلاحيات المحتوى الإداري تمنح عبر quiz_admin_roles وتراجع كل عملية وفق الدور.
+
+## قاعدة البيانات
+
+يضيف الترحيل 20270101060000_maydan_quiz_platform نطاقًا إضافيًا للمسابقات. لا يحذف جداول اللعبة القديمة ولا يغير مفاتيحها الأجنبية.
+
+هذا الفصل مقصود: إزالة الواجهات القديمة من العميل لا تعني إسقاط البيانات من قاعدة الإنتاج. لا تنفذ DROP أو TRUNCATE على المخطط القديم في هذه المرحلة.
+
+## العمل دون اتصال
+
+- يسمح ببنك محلي محدود ومسابقات تدريب فردية.
+- نتائج الضيف محفوظة محليًا ولا تدرج في leaderboard.
+- المسابقة الفردية المتصلة تستخدم مؤقت 20 ثانية يختمه الخادم من وقت تفعيل السؤال؛ لا يعتمد احتساب النقاط على ساعة العميل.
+- إحصاءات الحساب والملف الشخصي تقرأ من سجلات المستخدم في Supabase؛ ولا تُخلط بنتائج الضيف المحلية.
+- الغرف والبطولات والنتائج المعتمدة تتطلب اتصالًا ومصادقة.
+- شاشة الغرف تدعم الإنشاء والانضمام والانتظار وبدء المباراة وعرض الأسئلة والإجابات والتقدم والنتيجة. كود المحرك أضيف في الفرع، لكنه لم يُختبر بعد على قاعدة Supabase تطوير فعلية.
+- تحدي اليوم الرسمي يتطلب حسابًا واتصالًا؛ الضيف يلعب نسخة تدريب محلية لا تدخل الترتيب.
+- مزامنة الضيف إلى حساب تحتاج سياسة دمج واضحة قبل تنفيذها.
+
+## التوسع
+
+- Pagination في قوائم الأسئلة والنتائج.
+- فهارس حسب category/status/difficulty.
+- جلب جلسة بأسئلة مختارة مرة واحدة بدل N+1.
+- RPC idempotent مع معرف عملية لكل إرسال.
+- مراقبة زمن RPC ورفض الطلبات ومعدل الإجابات.

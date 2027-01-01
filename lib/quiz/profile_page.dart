@@ -1,0 +1,378 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/maydan_theme.dart';
+import 'quiz_local_store.dart';
+import 'quiz_models.dart';
+
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({required this.cloudReady, super.key});
+  final bool cloudReady;
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  late Future<PlayerStats> _statsFuture;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  bool get _signedIn =>
+      widget.cloudReady && Supabase.instance.client.auth.currentUser != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _statsFuture = _loadStats();
+    if (widget.cloudReady) {
+      _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
+        (_) {
+          if (mounted) unawaited(_refreshStats());
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<PlayerStats> _loadStats() async {
+    final user = _signedIn ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) return appLocalStore.loadStats();
+
+    final client = Supabase.instance.client;
+    final profile = await client
+        .from('quiz_player_profiles')
+        .select('display_name')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    final totals = await client
+        .from('quiz_player_stats')
+        .select('total_xp,total_quizzes,total_answers,correct_answers')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    final best = await client
+        .from('quiz_sessions')
+        .select('score')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .order('score', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    return PlayerStats(
+      displayName: profile?['display_name'] as String? ??
+          user.userMetadata?['display_name'] as String? ??
+          'لاعب ميدان',
+      totalQuizzes: (totals?['total_quizzes'] as num?)?.toInt() ?? 0,
+      totalCorrect: (totals?['correct_answers'] as num?)?.toInt() ?? 0,
+      totalQuestions: (totals?['total_answers'] as num?)?.toInt() ?? 0,
+      totalXp: (totals?['total_xp'] as num?)?.toInt() ?? 0,
+      bestScore: (best?['score'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<void> _refreshStats() async {
+    setState(() => _statsFuture = _loadStats());
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+      if (!mounted) return;
+      setState(() => _statsFuture = appLocalStore.loadStats());
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تسجيل الخروج. حاول مرة أخرى.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: FutureBuilder<PlayerStats>(
+          future: _statsFuture,
+          builder: (context, snapshot) {
+            final stats = snapshot.data ?? const PlayerStats();
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'ملف اللاعب',
+                        style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 31),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'تحديث الإحصاءات',
+                      onPressed: _refreshStats,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 19),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: MaydanColors.ink,
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 61,
+                        height: 61,
+                        decoration: BoxDecoration(
+                          color: MaydanColors.yellow,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Icon(Icons.person_rounded, color: MaydanColors.ink, size: 34),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              stats.displayName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _signedIn
+                                  ? 'حساب ميدان · إحصاءات متزامنة'
+                                  : 'ضيف ميدان · حفظ محلي على هذا الجهاز',
+                              style: const TextStyle(color: Color(0xFFCAD2E0), fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => _editName(stats.displayName),
+                        color: Colors.white,
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 19),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatCard(
+                        value: stats.totalQuizzes.toString(),
+                        label: 'مسابقة',
+                        color: MaydanColors.blue,
+                        icon: Icons.quiz_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _StatCard(
+                        value: stats.totalXp.toString(),
+                        label: 'نقطة خبرة',
+                        color: MaydanColors.coral,
+                        icon: Icons.bolt_rounded,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _StatCard(
+                        value: stats.accuracy.toString() + '%',
+                        label: 'دقة الإجابة',
+                        color: MaydanColors.mint,
+                        icon: Icons.track_changes_rounded,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _StatCard(
+                        value: stats.bestScore.toString(),
+                        label: 'أفضل نتيجة',
+                        color: MaydanColors.lilac,
+                        icon: Icons.emoji_events_rounded,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Text('حسابك ومزامنتك', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 9),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE5F2F1),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.cloud_sync_outlined, color: MaydanColors.success),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _signedIn
+                              ? 'نتائج المسابقات المتصلة محفوظة في حسابك. يمكنك فتح حسابك من أي جهاز بعد تسجيل الدخول.'
+                              : 'أنت تلعب الآن كضيف. نتائج هذا الوضع محفوظة محليًا على هذا الجهاز فقط.',
+                          style: TextStyle(
+                            color: MaydanColors.ink,
+                            height: 1.5,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 23),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(_signedIn ? Icons.logout_rounded : Icons.login_rounded),
+                  title: Text(_signedIn ? 'تسجيل الخروج' : 'تسجيل الدخول'),
+                  subtitle: Text(
+                    _signedIn ? 'الخروج من حساب ميدان على هذا الجهاز' : 'احفظ نتائجك وشارك من أكثر من جهاز',
+                  ),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: _signedIn ? _signOut : () => context.push('/account'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.fact_check_outlined),
+                  title: const Text('إدارة المحتوى'),
+                  subtitle: const Text('لوحة مراجعة وإدارة بنك الأسئلة'),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => context.push('/admin'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.settings_outlined),
+                  title: const Text('الإعدادات'),
+                  subtitle: const Text('خيارات التطبيق والخصوصية'),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: () => context.push('/settings'),
+                ),
+                const SizedBox(height: 23),
+                Text('حول ميدان', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 10),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.auto_awesome_outlined),
+                  title: Text('منصة مسابقات عربية'),
+                  subtitle: Text('الإصدار التأسيسي 1.0.0'),
+                ),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.privacy_tip_outlined),
+                  title: Text('الخصوصية والبيانات'),
+                  subtitle: Text('نتائج الضيف محفوظة محليًا على الجهاز.'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editName(String current) async {
+    final controller = TextEditingController(text: current);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('اسم اللاعب'),
+        content: TextField(
+          controller: controller,
+          maxLength: 24,
+          decoration: const InputDecoration(hintText: 'اكتب اسمك'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty) return;
+    if (_signedIn) {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      try {
+        await Supabase.instance.client
+            .from('quiz_player_profiles')
+            .update({'display_name': name})
+            .eq('user_id', user.id);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر حفظ الاسم في الحساب. تحقق من الاتصال.')),
+        );
+        return;
+      }
+    } else {
+      await appLocalStore.saveDisplayName(name);
+    }
+    if (!mounted) return;
+    setState(() => _statsFuture = _loadStats());
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.icon,
+  });
+
+  final String value;
+  final String label;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: MaydanColors.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 21),
+          const SizedBox(height: 12),
+          Text(value, style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 2),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
