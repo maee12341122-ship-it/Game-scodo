@@ -1,6 +1,6 @@
 workflows:
   maydan_android_debug_apk:
-    name: MAYDAN - Android Debug APK
+    name: MAYDAN - Android Debug APK (Offline Preview)
     max_build_duration: 120
     instance_type: linux_x2
     environment:
@@ -8,9 +8,7 @@ workflows:
       java: 17
       vars:
         PACKAGE_NAME: com.maeentech.maydan
-        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
-        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
-        APP_ENV: development
+        APP_ENV: preview
     triggering:
       events: [push]
       branch_patterns:
@@ -37,11 +35,9 @@ workflows:
           dart format .
           dart analyze
           flutter test --reporter expanded
-      - name: Build installable debug APK
+      - name: Build offline preview APK
         script: |
           flutter build apk --debug \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
@@ -57,8 +53,6 @@ workflows:
         - mind-orbit-release-key
       vars:
         PACKAGE_NAME: com.maeentech.maydan
-        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
-        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
         APP_ENV: production
     scripts:
       - name: Verify persistent Android signing identity
@@ -77,8 +71,6 @@ workflows:
       - name: Build signed release APK
         script: |
           flutter build apk --release \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
@@ -94,8 +86,6 @@ workflows:
         - mind-orbit-release-key
       vars:
         PACKAGE_NAME: com.maeentech.maydan
-        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
-        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
         APP_ENV: production
     scripts:
       - name: Verify persistent Android signing identity
@@ -114,8 +104,6 @@ workflows:
       - name: Build signed release AAB
         script: |
           flutter build appbundle --release \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/app/outputs/bundle/release/*.aab
@@ -127,8 +115,6 @@ workflows:
     environment:
       flutter: stable
       vars:
-        SUPABASE_URL: https://culfutvnfyouaibyphtu.supabase.co
-        SUPABASE_PUBLISHABLE_KEY: sb_publishable_Fscaof5QrRXgL7G5cS9u0A_eIIGFqbh
         APP_ENV: production
     scripts:
       - name: Resolve dependencies
@@ -138,11 +124,9 @@ workflows:
           dart format .
           dart analyze
           flutter test --reporter expanded
-      - name: Build Web
+      - name: Build Web offline preview
         script: |
           flutter build web --release \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=APP_ENV="$APP_ENV"
     artifacts:
       - build/web/**
