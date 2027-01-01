@@ -10,13 +10,14 @@ void main() {
     });
 
     test('every prototype question has four options and a valid answer', () {
-      expect(QuizQuestionBank.questions, isNotEmpty);
+      expect(QuizQuestionBank.questions, hasLength(160));
       for (final question in QuizQuestionBank.questions) {
         expect(question.options, hasLength(4), reason: question.id);
         expect(question.hasValidAnswer, isTrue, reason: question.id);
         expect(question.prompt.trim().length, greaterThan(8), reason: question.id);
         expect(question.explanation.trim(), isNotEmpty, reason: question.id);
         expect(question.sourceLabel.trim(), isNotEmpty, reason: question.id);
+        expect(question.difficulty, inInclusiveRange(1, 5), reason: question.id);
       }
     });
 
@@ -27,7 +28,22 @@ void main() {
 
     test('each initial category has a playable question pack', () {
       for (final category in QuizQuestionBank.categories) {
-        expect(QuizQuestionBank.byCategory(category.id), isNotEmpty);
+        expect(QuizQuestionBank.byCategory(category.id), hasLength(20));
+        expect(QuizQuestionBank.forTraining(category.id), hasLength(20));
+      }
+    });
+
+    test('training presets provide a progressively harder question pool', () {
+      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 1).length, 10);
+      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 2).length, 7);
+      expect(QuizQuestionBank.forTraining('culture', difficultyMode: 3).length, 6);
+    });
+
+    test('party board maps point values to the matching difficulty tier', () {
+      for (var points = 100; points <= 500; points += 100) {
+        final question = QuizQuestionBank.partyQuestion('sports', points);
+        expect(question, isNotNull);
+        expect(question!.difficulty, points ~/ 100);
       }
     });
 

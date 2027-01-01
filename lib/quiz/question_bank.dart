@@ -1,6 +1,10 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'quiz_models.dart';
+import 'question_bank_expansion.dart';
+import 'question_bank_further.dart';
 
 abstract final class QuizQuestionBank {
   static const categories = <QuizCategory>[
@@ -11,7 +15,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.sports_soccer_rounded,
       color: Color(0xFFFF7559),
       darkColor: Color(0xFF7A3328),
-      questionCount: 5,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'culture',
@@ -20,7 +24,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.auto_stories_rounded,
       color: Color(0xFF6178E8),
       darkColor: Color(0xFF2E3A83),
-      questionCount: 5,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'history',
@@ -29,7 +33,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.account_balance_rounded,
       color: Color(0xFFB7834F),
       darkColor: Color(0xFF634328),
-      questionCount: 5,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'geography',
@@ -38,7 +42,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.public_rounded,
       color: Color(0xFF35BFA5),
       darkColor: Color(0xFF155B50),
-      questionCount: 5,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'science',
@@ -47,7 +51,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.science_rounded,
       color: Color(0xFF9475D5),
       darkColor: Color(0xFF4E3C7B),
-      questionCount: 5,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'technology',
@@ -56,7 +60,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.memory_rounded,
       color: Color(0xFF438DAB),
       darkColor: Color(0xFF1E5267),
-      questionCount: 5,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'arab_world',
@@ -65,7 +69,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.flag_rounded,
       color: Color(0xFFD9799C),
       darkColor: Color(0xFF753E52),
-      questionCount: 5,
+      questionCount: 20,
     ),
     QuizCategory(
       id: 'islamic',
@@ -74,7 +78,7 @@ abstract final class QuizQuestionBank {
       icon: Icons.mosque_rounded,
       color: Color(0xFF6C9A65),
       darkColor: Color(0xFF355A32),
-      questionCount: 5,
+      questionCount: 20,
     ),
   ];
 
@@ -127,6 +131,8 @@ abstract final class QuizQuestionBank {
     const QuizQuestion(id: 'is-003', categoryId: 'islamic', prompt: 'إلى أي مدينة هاجر النبي محمد ﷺ؟', options: ['الطائف', 'القدس', 'المدينة المنورة', 'دمشق'], correctIndex: 2, explanation: 'هاجر النبي ﷺ من مكة إلى المدينة المنورة.', sourceLabel: 'السيرة النبوية'),
     const QuizQuestion(id: 'is-004', categoryId: 'islamic', prompt: 'كم عدد الصلوات المفروضة في اليوم والليلة؟', options: ['ثلاث', 'أربع', 'خمس', 'ست'], correctIndex: 2, explanation: 'الصلوات المفروضة خمس صلوات في اليوم والليلة.', sourceLabel: 'صحيح مسلم — كتاب الإيمان'),
     const QuizQuestion(id: 'is-005', categoryId: 'islamic', prompt: 'ما الشهر الذي يصوم فيه المسلمون شهر رمضان؟', options: ['الشهر السابع', 'الشهر الثامن', 'الشهر التاسع', 'الشهر العاشر'], correctIndex: 2, explanation: 'رمضان هو الشهر التاسع في التقويم الهجري.', sourceLabel: 'التقويم الهجري'),
+    ...ExpandedQuizQuestionBank.questions,
+    ...FurtherQuizQuestionBank.questions,
   ];
 
   static const dailyCategory = QuizCategory(
@@ -147,14 +153,52 @@ abstract final class QuizQuestionBank {
     );
   }
 
-  static List<QuizQuestion> byCategory(String id) => id == 'mixed'
-      ? List<QuizQuestion>.unmodifiable(questions)
-      : questions.where((question) => question.categoryId == id).toList();
+  static List<QuizQuestion> byCategory(String id, {int? difficulty}) {
+    final result = (id == 'mixed'
+            ? questions
+            : questions.where((question) => question.categoryId == id))
+        .where((question) =>
+            difficulty == null || question.difficulty == difficulty)
+        .toList(growable: false);
+    return List<QuizQuestion>.unmodifiable(result);
+  }
 
-  static QuizQuestion? partyQuestion(String categoryId, int points) {
-    final list = byCategory(categoryId);
-    if (list.isEmpty) return null;
-    final index = ((points ~/ 100) - 1).clamp(0, list.length - 1).toInt();
-    return list[index];
+  static List<QuizQuestion> forTraining(
+    String categoryId, {
+    int difficultyMode = 0,
+  }) {
+    final source = byCategory(categoryId);
+    return List<QuizQuestion>.unmodifiable(source.where((question) {
+      switch (difficultyMode) {
+        case 1:
+          return question.difficulty <= 2;
+        case 2:
+          return question.difficulty >= 3 && question.difficulty <= 4;
+        case 3:
+          return question.difficulty >= 4;
+        default:
+          return true;
+      }
+    }));
+  }
+
+  static QuizQuestion? questionById(String id) {
+    for (final question in questions) {
+      if (question.id == id) return question;
+    }
+    return null;
+  }
+
+  static QuizQuestion? partyQuestion(
+    String categoryId,
+    int points, {
+    Set<String> excludedIds = const <String>{},
+  }) {
+    final level = (points ~/ 100).clamp(1, 5).toInt();
+    final candidates = byCategory(categoryId, difficulty: level)
+        .where((question) => !excludedIds.contains(question.id))
+        .toList(growable: false);
+    if (candidates.isEmpty) return null;
+    return candidates[Random().nextInt(candidates.length)];
   }
 }

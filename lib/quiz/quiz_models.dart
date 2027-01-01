@@ -29,6 +29,7 @@ class QuizQuestion {
     required this.correctIndex,
     required this.explanation,
     required this.sourceLabel,
+    this.difficulty = 1,
   });
 
   final String id;
@@ -38,6 +39,7 @@ class QuizQuestion {
   final int correctIndex;
   final String explanation;
   final String sourceLabel;
+  final int difficulty;
 
   bool get hasValidAnswer =>
       options.length >= 2 && correctIndex >= 0 && correctIndex < options.length;
@@ -49,12 +51,15 @@ class QuizRunConfig {
     this.questionCount = 5,
     this.dailyChallenge = false,
     this.tournamentId,
+    this.trainingDifficulty = 0,
   });
 
   final String categoryId;
   final int questionCount;
   final bool dailyChallenge;
   final String? tournamentId;
+  /// Local training preset: 0 mixed, 1 beginner, 2 advanced, 3 expert.
+  final int trainingDifficulty;
 }
 
 class QuizAnswerRecord {
@@ -126,6 +131,11 @@ class PlayerStats {
   int get accuracy => totalQuestions == 0
       ? 0
       : ((totalCorrect / totalQuestions) * 100).round();
+
+  int get playerLevel => (totalXp ~/ 500) + 1;
+  int get levelXp => totalXp % 500;
+  int get xpToNextLevel => 500 - levelXp;
+  double get levelProgress => levelXp / 500;
 
   factory PlayerStats.fromJson(Map<String, Object?> json) => PlayerStats(
         displayName: json['displayName'] as String? ?? 'لاعب ميدان',

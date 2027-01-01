@@ -288,6 +288,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
   int _answeredCount = 0;
   int _totalPlayers = 0;
   int _totalRounds = 0;
+  int _roundCount = 10;
   String? _error;
   String? _actionMessage;
   bool _actionError = false;
@@ -490,6 +491,89 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
         hex.substring(20);
   }
 
+  String _teamName(int teamNumber) {
+    final key = teamNumber == 2 ? 'team_two_name' : 'team_one_name';
+    final fallback = teamNumber == 2 ? 'الفريق الثاني' : 'الفريق الأول';
+    return _room?[key] as String? ?? fallback;
+  }
+
+  Future<void> _renameTeams() async {
+    final firstController = TextEditingController(text: _teamName(1));
+    final secondController = TextEditingController(text: _teamName(2));
+    final names = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('أسماء الفريقين'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: firstController,
+              maxLength: 24,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'اسم الفريق الأول',
+                prefixIcon: Icon(Icons.groups_rounded),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: secondController,
+              maxLength: 24,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                labelText: 'اسم الفريق الثاني',
+                prefixIcon: Icon(Icons.groups_rounded),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              [firstController.text.trim(), secondController.text.trim()],
+            ),
+            child: const Text('حفظ الأسماء'),
+          ),
+        ],
+      ),
+    );
+    firstController.dispose();
+    secondController.dispose();
+    if (names == null || !mounted) return;
+    try {
+      await Supabase.instance.client.rpc<Map<String, dynamic>>(
+        'update_quiz_room_team_names',
+        params: {
+          'p_room_id': widget.roomId,
+          'p_team_one_name': names[0],
+          'p_team_two_name': names[1],
+        },
+      );
+      await _refresh();
+      if (mounted) _showActionMessage('تم تحديث اسمي الفريقين.', false);
+    } on PostgrestException catch (error) {
+      final value = error.message.toLowerCase();
+      final message = value.contains('team_names_must_differ')
+          ? 'اختر اسمين مختلفين للفريقين.'
+          : value.contains('invalid_team_name')
+              ? 'يجب أن يكون اسم كل فريق بين حرفين و24 حرفًا.'
+              : value.contains('room_not_waiting')
+                  ? 'لا يمكن تغيير أسماء الفرق بعد بدء المباراة.'
+                  : value.contains('room_host_required')
+                      ? 'تغيير أسماء الفرق متاح لمنشئ الغرفة فقط.'
+                      : 'تعذر حفظ أسماء الفريقين. حاول مرة أخرى.';
+      if (mounted) _showActionMessage(message, true);
+    } catch (_) {
+      if (mounted) _showActionMessage('تعذر حفظ أسماء الفريقين. تحقق من الاتصال.', true);
+    }
+  }
+
   Future<void> _startMatch() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null || _room?['host_user_id'] != user.id || _starting) return;
@@ -500,7 +584,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
     try {
       await Supabase.instance.client.rpc<Map<String, dynamic>>(
         'start_quiz_room',
-        params: {'p_room_id': widget.roomId, 'p_round_count': 10},
+        params: {'p_room_id': widget.roomId, 'p_round_count': _roundCount},
       );
       await _refresh();
       if (mounted) _showActionMessage('بدأت المسابقة. بالتوفيق للجميع!', false);
@@ -646,7 +730,9 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
     final first = _teamScore(1);
     final second = _teamScore(2);
     if (first == second) return 'تعادل رائع!';
-    return first > second ? 'الفريق الأول فاز!' : 'الفريق الثاني فاز!';
+    final firstName = _room?['mode'] == 'duel' ? 'اللاعب الأول' : _teamName(1);
+    final secondName = _room?['mode'] == 'duel' ? 'اللاعب الثاني' : _teamName(2);
+    return first > second ? 'فاز ' + firstName + '!' : 'فاز ' + secondName + '!';
   }
 
   @override
@@ -729,7 +815,36 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
                         if (waiting) ...[
                           _waitingCard(),
                           const SizedBox(height: 12),
-                          if (isHost)
+                          if (isHost && room?['mode'] != 'duel')
+                            OutlinedButton.icon(
+                              onPressed: _starting ? null : _renameTeams,
+                              icon: const Icon(Icons.edit_rounded),
+                              label: const Text('تسمية الفريقين'),
+                            ),
+                          if (isHost && room?['mode'] != 'duel')
+                            const SizedBox(height: 10),
+                          if (isHost) ...[
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                'عدد أسئلة المباراة',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              children: [5, 10, 15, 20].map((count) {
+                                return ChoiceChip(
+                                  label: Text('$count سؤال'),
+                                  selected: _roundCount == count,
+                                  onSelected: _starting
+                                      ? null
+                                      : (_) => setState(() => _roundCount = count),
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 12),
                             FilledButton.icon(
                               onPressed: _starting || _members.length < 2 ? null : _startMatch,
                               icon: _starting
@@ -739,9 +854,11 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
                                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                                     )
                                   : const Icon(Icons.play_arrow_rounded),
-                              label: Text(_starting ? 'جارٍ تجهيز الأسئلة…' : 'ابدأ المسابقة · 10 أسئلة'),
-                            )
-                          else
+                              label: Text(_starting
+                                  ? 'جارٍ تجهيز الأسئلة…'
+                                  : 'ابدأ المسابقة · $_roundCount سؤال'),
+                            ),
+                          ] else
                             const Text(
                               'بانتظار منشئ الغرفة لبدء المسابقة.',
                               textAlign: TextAlign.center,
@@ -817,7 +934,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
       children: [
         Expanded(
           child: _TeamScoreCard(
-            title: _room?['mode'] == 'duel' ? 'اللاعب الأول' : 'الفريق الأول',
+            title: _room?['mode'] == 'duel' ? 'اللاعب الأول' : _teamName(1),
             score: _teamScore(1),
             color: MaydanColors.blue,
           ),
@@ -825,7 +942,7 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
         const SizedBox(width: 10),
         Expanded(
           child: _TeamScoreCard(
-            title: _room?['mode'] == 'duel' ? 'اللاعب الثاني' : 'الفريق الثاني',
+            title: _room?['mode'] == 'duel' ? 'اللاعب الثاني' : _teamName(2),
             score: _teamScore(2),
             color: MaydanColors.coral,
           ),
@@ -1030,7 +1147,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
           Text(_winnerLabel(), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
           const SizedBox(height: 9),
           Text(
-            'الفريق الأول: $first نقطة\nالفريق الثاني: $second نقطة',
+            (_room?['mode'] == 'duel' ? 'اللاعب الأول' : _teamName(1)) + ': $first نقطة\n' +
+                (_room?['mode'] == 'duel' ? 'اللاعب الثاني' : _teamName(2)) + ': $second نقطة',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Color(0xFFD5DCE7), height: 1.7, fontWeight: FontWeight.w700),
           ),
@@ -1059,7 +1177,10 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
 
   Widget _memberTile(Map<String, dynamic> member) {
     final host = member['is_host'] == true;
-    final team = member['team_number'] == 2 ? 'الفريق الثاني' : 'الفريق الأول';
+    final teamNumber = member['team_number'] == 2 ? 2 : 1;
+    final team = _room?['mode'] == 'duel'
+        ? (teamNumber == 2 ? 'اللاعب الثاني' : 'اللاعب الأول')
+        : _teamName(teamNumber);
     final score = (member['score'] as num?)?.toInt() ?? 0;
     return Container(
       margin: const EdgeInsets.only(bottom: 9),

@@ -15,11 +15,12 @@ class PartyBoardPage extends StatefulWidget {
 class _PartyBoardPageState extends State<PartyBoardPage> {
   static const _values = [100, 200, 300, 400, 500];
   final Set<String> _used = <String>{};
+  final Set<String> _usedQuestionIds = <String>{};
   final List<int> _scores = [0, 0];
+  final List<String> _teamNames = ['الفريق الأول', 'الفريق الثاني'];
   int _activeTeam = 0;
 
-  List<QuizCategory> get _boardCategories =>
-      QuizQuestionBank.categories.take(6).toList();
+  List<QuizCategory> get _boardCategories => QuizQuestionBank.categories;
 
   @override
   Widget build(BuildContext context) {
@@ -78,8 +79,9 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
               children: [
                 Expanded(
                   child: _TeamScoreCard(
-                    name: 'الفريق الأول',
+                    name: _teamNames[0],
                     score: _scores[0],
+                    onRename: () => _renameTeam(0),
                     active: _activeTeam == 0 && !finished,
                     color: MaydanColors.blue,
                   ),
@@ -87,8 +89,9 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _TeamScoreCard(
-                    name: 'الفريق الثاني',
+                    name: _teamNames[1],
                     score: _scores[1],
+                    onRename: () => _renameTeam(1),
                     active: _activeTeam == 1 && !finished,
                     color: MaydanColors.coral,
                   ),
@@ -111,7 +114,7 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
                       finished
                           ? 'انتهت اللوحة! ' + _winnerLabel()
                           : 'الدور الآن: ' +
-                              (_activeTeam == 0 ? 'الفريق الأول' : 'الفريق الثاني') +
+                              _teamNames[_activeTeam] +
                               ' — اختر قيمة من اللوحة.',
                       style: const TextStyle(
                         color: MaydanColors.ink,
@@ -214,12 +217,53 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
     );
   }
 
+  Future<void> _renameTeam(int index) async {
+    var enteredName = _teamNames[index];
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('اسم ' + (index == 0 ? 'الفريق الأول' : 'الفريق الثاني')),
+        content: TextFormField(
+          initialValue: enteredName,
+          autofocus: true,
+          maxLength: 24,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(
+            hintText: 'اكتب اسمًا يميز فريقك',
+            prefixIcon: Icon(Icons.groups_rounded),
+          ),
+          onChanged: (value) => enteredName = value,
+          onFieldSubmitted: (value) =>
+              Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, enteredName.trim()),
+            child: const Text('حفظ الاسم'),
+          ),
+        ],
+      ),
+    );
+    final normalized = name?.trim();
+    if (normalized == null || normalized.isEmpty || !mounted) return;
+    setState(() => _teamNames[index] = normalized);
+  }
+
   Future<void> _openQuestion(
     QuizCategory category,
     int points,
     String key,
   ) async {
-    final question = QuizQuestionBank.partyQuestion(category.id, points);
+    final question = QuizQuestionBank.partyQuestion(
+      category.id,
+      points,
+      excludedIds: _usedQuestionIds,
+    );
     if (question == null) return;
     final correct = await showDialog<bool>(
       context: context,
@@ -286,6 +330,7 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
     if (correct == null || !mounted) return;
     setState(() {
       _used.add(key);
+      _usedQuestionIds.add(question.id);
       if (correct) _scores[_activeTeam] += points;
       _activeTeam = 1 - _activeTeam;
     });
@@ -306,8 +351,10 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
   }
 
   String _winnerLabel() {
-    if (_scores[0] == _scores[1]) return 'تعادل جميل!';
-    return _scores[0] > _scores[1] ? 'الفريق الأول فاز!' : 'الفريق الثاني فاز!';
+    if (_scores[0] == _scores[1]) return 'تعادل جميل بين الفريقين!';
+    return _scores[0] > _scores[1]
+        ? 'فاز ' + _teamNames[0] + '!'
+        : 'فاز ' + _teamNames[1] + '!';
   }
 
   Future<void> _showWinner() async {
@@ -317,8 +364,8 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
         icon: const Icon(Icons.emoji_events_rounded, color: MaydanColors.coral, size: 42),
         title: Text(_winnerLabel()),
         content: Text(
-          'الفريق الأول: ' + _scores[0].toString() +
-              ' نقطة\nالفريق الثاني: ' + _scores[1].toString() + ' نقطة',
+          _teamNames[0] + ': ' + _scores[0].toString() +
+              ' نقطة\n' + _teamNames[1] + ': ' + _scores[1].toString() + ' نقطة',
           textAlign: TextAlign.center,
         ),
         actions: [
@@ -337,6 +384,7 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
   void _resetBoard() {
     setState(() {
       _used.clear();
+      _usedQuestionIds.clear();
       _scores[0] = 0;
       _scores[1] = 0;
       _activeTeam = 0;
@@ -350,12 +398,14 @@ class _TeamScoreCard extends StatelessWidget {
     required this.score,
     required this.active,
     required this.color,
+    required this.onRename,
   });
 
   final String name;
   final int score;
   final bool active;
   final Color color;
+  final VoidCallback onRename;
 
   @override
   Widget build(BuildContext context) {
@@ -373,15 +423,33 @@ class _TeamScoreCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            name,
-            style: TextStyle(
-              color: active ? Colors.white : MaydanColors.muted,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: active ? Colors.white : MaydanColors.muted,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'تغيير اسم الفريق',
+                visualDensity: VisualDensity.compact,
+                onPressed: onRename,
+                icon: Icon(
+                  Icons.edit_rounded,
+                  size: 17,
+                  color: active ? Colors.white : MaydanColors.muted,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 1),
           Text(
             score.toString(),
             style: TextStyle(

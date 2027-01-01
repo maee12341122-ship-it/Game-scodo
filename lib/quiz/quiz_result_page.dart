@@ -8,6 +8,14 @@ class QuizResultPage extends StatelessWidget {
   const QuizResultPage({required this.result, super.key});
   final QuizRunSummary result;
 
+  static String _difficultyLabel(int value) => switch (value) {
+        1 => 'تمهيدي',
+        2 => 'سهل',
+        3 => 'متوسط',
+        4 => 'صعب',
+        _ => 'خبير',
+      };
+
   @override
   Widget build(BuildContext context) {
     final category = QuizQuestionBank.categoryById(result.categoryId);
@@ -162,6 +170,23 @@ class QuizResultPage extends StatelessWidget {
                           Text(item.question.prompt, style: Theme.of(context).textTheme.titleMedium),
                           const SizedBox(height: 5),
                           Text(item.question.explanation, style: Theme.of(context).textTheme.bodySmall),
+                          const SizedBox(height: 5),
+                          Text(
+                            'المصدر: ' + item.question.sourceLabel,
+                            style: const TextStyle(
+                              color: MaydanColors.muted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'مستوى الصعوبة: ' + _difficultyLabel(item.question.difficulty),
+                            style: const TextStyle(
+                              color: MaydanColors.blue,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ],
                       ),
                     ),
