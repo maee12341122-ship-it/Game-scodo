@@ -36,7 +36,7 @@ begin
   if v_user_id is null then
     raise exception 'authentication_required' using errcode='28000';
   end if;
-  if p_question_count not between 1 and 20 then
+  if p_question_count is null or p_question_count not between 1 and 20 then
     raise exception 'invalid_question_count' using errcode='22023';
   end if;
   if p_idempotency_key is null then
@@ -77,18 +77,29 @@ begin
       v_user_id,p_category_id,'solo','in_progress',p_question_count,p_idempotency_key
     ) returning session_id into v_session_id;
 
-    insert into maydan_private.quiz_session_questions(session_id,question_id,position)
-    select v_session_id,chosen.question_id,chosen.position
-    from (
-      select q.question_id,
-        row_number() over(order by random())::smallint as position
+    with picked_questions as materialized (
+      select q.question_id
       from public.quiz_questions q
       join maydan_private.quiz_answer_keys k on k.question_id=q.question_id
       where q.category_id=p_category_id
         and q.content_status='published'
       order by random()
       limit p_question_count
-    ) chosen;
+    ),
+    ordered_questions as (
+      select
+        question_id,
+        row_number() over(order by random())::smallint as position
+      from picked_questions
+    )
+    insert into maydan_private.quiz_session_questions(
+      session_id,question_id,position
+    )
+    select
+      v_session_id,
+      question_id,
+      position
+    from ordered_questions;
 
     get diagnostics v_assigned = row_count;
     if v_assigned <> p_question_count then
