@@ -480,7 +480,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user uuid := (select auth.uid());
   v_room public.quiz_rooms%rowtype;
@@ -601,7 +601,7 @@ begin
     'room_status',v_new_status
   );
 end;
-$;
+$$;
 
 revoke all on function public.get_quiz_room_state(uuid) from public,anon;
 revoke all on function public.start_quiz_room(uuid,integer) from public,anon;
