@@ -9,10 +9,17 @@ class AppConfig {
   static const bool cloudExplicitlyEnabled =
       bool.fromEnvironment('MAYDAN_ENABLE_CLOUD', defaultValue: false);
 
-  static bool isLegacyProductionProject(String url) {
+  // The owner explicitly selected the existing Game scode project for Maydan.
+  // Keep this allowlist strict so other Supabase projects cannot be used by
+  // accident during development or release builds.
+  static const String authorizedMaydanSupabaseHost =
+      'culfutvnfyouaibyphtu.supabase.co';
+
+  static bool isMaydanSupabaseProject(String url) {
     final uri = Uri.tryParse(url);
     return uri != null &&
-        uri.host.toLowerCase().startsWith('culfutvnfyouaibyphtu.');
+        uri.scheme == 'https' &&
+        uri.host.toLowerCase() == authorizedMaydanSupabaseHost;
   }
 
   static bool isSafeCloudConfiguration({
@@ -21,16 +28,12 @@ class AppConfig {
     required String url,
     required String publishableKey,
   }) {
-    final uri = Uri.tryParse(url);
     final allowedEnvironment =
         environment == 'development' || environment == 'production';
     return allowedEnvironment &&
         explicitlyEnabled &&
-        uri != null &&
-        uri.scheme == 'https' &&
-        uri.host.isNotEmpty &&
-        publishableKey.startsWith('sb_publishable_') &&
-        !isLegacyProductionProject(url);
+        isMaydanSupabaseProject(url) &&
+        publishableKey.startsWith('sb_publishable_');
   }
 
   static bool get hasSupabaseConfiguration => isSafeCloudConfiguration(

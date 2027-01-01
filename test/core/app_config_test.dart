@@ -3,14 +3,21 @@ import 'package:maydan_quiz/core/app_config.dart';
 
 void main() {
   group('AppConfig project safety', () {
-    const developmentUrl = 'https://maydan-dev.supabase.co';
-    const productionUrl = 'https://maydan-prod.supabase.co';
+    const selectedProjectUrl =
+        'https://culfutvnfyouaibyphtu.supabase.co';
+    const anotherProjectUrl = 'https://unapproved-project.supabase.co';
     const publishableKey = 'sb_publishable_test_value';
 
-    test('blocks the legacy Game-scodo Supabase project', () {
+    test('allows only the explicitly selected Game scode project', () {
+      expect(AppConfig.isMaydanSupabaseProject(selectedProjectUrl), isTrue);
+      expect(AppConfig.isMaydanSupabaseProject(anotherProjectUrl), isFalse);
+
       expect(
-        AppConfig.isLegacyProductionProject(
-          'https://culfutvnfyouaibyphtu.supabase.co',
+        AppConfig.isSafeCloudConfiguration(
+          environment: 'production',
+          explicitlyEnabled: true,
+          url: selectedProjectUrl,
+          publishableKey: publishableKey,
         ),
         isTrue,
       );
@@ -18,53 +25,34 @@ void main() {
         AppConfig.isSafeCloudConfiguration(
           environment: 'production',
           explicitlyEnabled: true,
-          url: 'https://culfutvnfyouaibyphtu.supabase.co',
+          url: anotherProjectUrl,
           publishableKey: publishableKey,
         ),
         isFalse,
       );
     });
 
-    test('allows a separate development project only when explicitly enabled', () {
-      expect(
-        AppConfig.isSafeCloudConfiguration(
-          environment: 'development',
-          explicitlyEnabled: true,
-          url: developmentUrl,
-          publishableKey: publishableKey,
-        ),
-        isTrue,
-      );
-      expect(
-        AppConfig.isSafeCloudConfiguration(
-          environment: 'development',
-          explicitlyEnabled: false,
-          url: developmentUrl,
-          publishableKey: publishableKey,
-        ),
-        isFalse,
-      );
-    });
-
-    test('allows a separate production project only when explicitly enabled', () {
-      expect(
-        AppConfig.isSafeCloudConfiguration(
-          environment: 'production',
-          explicitlyEnabled: true,
-          url: productionUrl,
-          publishableKey: publishableKey,
-        ),
-        isTrue,
-      );
-      expect(
-        AppConfig.isSafeCloudConfiguration(
-          environment: 'production',
-          explicitlyEnabled: false,
-          url: productionUrl,
-          publishableKey: publishableKey,
-        ),
-        isFalse,
-      );
+    test('allows the selected project only when cloud is explicitly enabled', () {
+      for (final environment in ['development', 'production']) {
+        expect(
+          AppConfig.isSafeCloudConfiguration(
+            environment: environment,
+            explicitlyEnabled: true,
+            url: selectedProjectUrl,
+            publishableKey: publishableKey,
+          ),
+          isTrue,
+        );
+        expect(
+          AppConfig.isSafeCloudConfiguration(
+            environment: environment,
+            explicitlyEnabled: false,
+            url: selectedProjectUrl,
+            publishableKey: publishableKey,
+          ),
+          isFalse,
+        );
+      }
     });
 
     test('rejects preview and unknown environments even when cloud is enabled', () {
@@ -73,7 +61,7 @@ void main() {
           AppConfig.isSafeCloudConfiguration(
             environment: environment,
             explicitlyEnabled: true,
-            url: productionUrl,
+            url: selectedProjectUrl,
             publishableKey: publishableKey,
           ),
           isFalse,
@@ -87,7 +75,7 @@ void main() {
         AppConfig.isSafeCloudConfiguration(
           environment: 'development',
           explicitlyEnabled: true,
-          url: 'http://maydan-dev.supabase.co',
+          url: 'http://culfutvnfyouaibyphtu.supabase.co',
           publishableKey: publishableKey,
         ),
         isFalse,
@@ -96,7 +84,7 @@ void main() {
         AppConfig.isSafeCloudConfiguration(
           environment: 'development',
           explicitlyEnabled: true,
-          url: developmentUrl,
+          url: selectedProjectUrl,
           publishableKey: 'service_role_not_allowed',
         ),
         isFalse,
