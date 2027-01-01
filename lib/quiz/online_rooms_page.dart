@@ -1123,7 +1123,8 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
           Text(_winnerLabel(), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
           const SizedBox(height: 9),
           Text(
-            'الفريق الأول: $first نقطة\nالفريق الثاني: $second نقطة',
+            (_room?['mode'] == 'duel' ? 'اللاعب الأول' : _teamName(1)) + ': $first نقطة\n' +
+                (_room?['mode'] == 'duel' ? 'اللاعب الثاني' : _teamName(2)) + ': $second نقطة',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Color(0xFFD5DCE7), height: 1.7, fontWeight: FontWeight.w700),
           ),
