@@ -81,11 +81,11 @@ begin
     'بطولة اختبار ميدان',
     'اختبار تدفق التسجيل والنتيجة.',
     'culture',
-    5,
+    5::smallint,
     clock_timestamp()+interval '2 minutes',
     clock_timestamp()+interval '2 hours',
     32,
-    null
+    null::char(2)
   );
 
   v_payload := public.join_quiz_tournament(v_tournament);
