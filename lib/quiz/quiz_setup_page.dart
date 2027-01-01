@@ -30,7 +30,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
       category.id,
       difficultyMode: difficultyMode,
     ).length;
-    final countOptions = <int>[5, 10, 15]
+    final countOptions = <int>[5, 10, 15, 20]
         .where((value) => value <= available)
         .toList(growable: false);
     final visibleCountOptions = countOptions.isEmpty && available > 0
