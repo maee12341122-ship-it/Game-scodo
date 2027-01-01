@@ -247,7 +247,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 'read_at': null,
               };
             }
-            message = gameText(context, 'لم يعتمد الخادم تحديث قراءة هذا الإشعار.', 'The server did not accept this notification's read update.');
+            message = gameText(context, 'لم يعتمد الخادم تحديث قراءة هذا الإشعار.', 'The server did not accept the read update for this notification.');
           });
           await _persistNotificationCache();
         } else if (status != 'synced' && mounted) {
