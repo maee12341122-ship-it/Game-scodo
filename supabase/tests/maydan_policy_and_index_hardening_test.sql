@@ -90,5 +90,13 @@ begin
      ) then
     raise exception 'API roles can read archived puzzle content directly';
   end if;
+
+  if exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime'
+      and schemaname='maydan_legacy_archive'
+  ) then
+    raise exception 'Archived puzzle tables remain in the Realtime publication';
+  end if;
 end
-$$;
+$;
