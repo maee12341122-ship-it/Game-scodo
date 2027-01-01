@@ -76,7 +76,7 @@ final GoRouter _router = GoRouter(
           routes: [
             GoRoute(
               path: '/profile',
-              builder: (context, state) => const ProfilePage(cloudReady: maydanCloudReady),
+              builder: (context, state) => ProfilePage(cloudReady: maydanCloudReady),
             ),
           ],
         ),

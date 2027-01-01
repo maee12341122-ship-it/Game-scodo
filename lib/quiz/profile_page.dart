@@ -222,10 +222,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     color: const Color(0xFFE5F2F1),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: const Row(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.cloud_sync_outlined, color: MaydanColors.success),
+                      const Icon(Icons.cloud_sync_outlined, color: MaydanColors.success),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
