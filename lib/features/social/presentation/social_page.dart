@@ -468,7 +468,7 @@ class _SocialPageState extends State<SocialPage> {
               if (action == 'remove') unawaited(removeFriend(id));
               if (action == 'block') unawaited(blockPlayer(id));
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(value: 'challenge', child: Text(gameText(context, 'تحدي', 'Challenge'))),
               PopupMenuItem(value: 'remove', child: Text(gameText(context, 'إزالة صديق', 'Remove friend'))),
               PopupMenuItem(value: 'block', child: Text(gameText(context, 'حظر', 'Block'))),
