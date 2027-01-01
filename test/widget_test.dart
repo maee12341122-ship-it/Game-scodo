@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:maydan_quiz/main.dart';
 import 'package:maydan_quiz/quiz/quiz_local_store.dart';
+import 'package:maydan_quiz/quiz/party_board_page.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,4 +22,18 @@ void main() {
     expect(find.text('سودوكو'), findsNothing);
     expect(find.text('كلمات متقاطعة'), findsNothing);
   });
+  testWidgets('lets both party teams customize their names', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: PartyBoardPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('تغيير اسم الفريق').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'الصقور');
+    await tester.tap(find.text('حفظ الاسم'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الصقور'), findsOneWidget);
+    expect(find.text('الفريق الثاني'), findsOneWidget);
+  });
 }
+
