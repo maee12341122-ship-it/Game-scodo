@@ -33,7 +33,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          dart analyze
+          flutter analyze --fatal-warnings --no-fatal-infos
           flutter test --reporter expanded
       - name: Build offline preview APK
         script: |
@@ -66,7 +66,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          dart analyze
+          flutter analyze --fatal-warnings --no-fatal-infos
           flutter test --reporter expanded
       - name: Build signed release APK
         script: |
@@ -99,7 +99,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          dart analyze
+          flutter analyze --fatal-warnings --no-fatal-infos
           flutter test --reporter expanded
       - name: Build signed release AAB
         script: |
@@ -122,7 +122,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          dart analyze
+          flutter analyze --fatal-warnings --no-fatal-infos
           flutter test --reporter expanded
       - name: Build Web offline preview
         script: |

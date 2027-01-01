@@ -11,6 +11,11 @@ class QuizResultPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final category = QuizQuestionBank.categoryById(result.categoryId);
+    final runTitle = result.isDailyChallenge
+        ? result.serverVerified
+            ? 'تحدي اليوم الرسمي'
+            : 'تدريب يومي محلي'
+        : category.title;
     final perfect = result.accuracy == 100;
     return Scaffold(
       body: SafeArea(
@@ -47,7 +52,7 @@ class QuizResultPage extends StatelessWidget {
             ),
             const SizedBox(height: 7),
             Text(
-              'أنهيت مسابقة ' + category.title + '. استمر، وكل جولة تزيد خبرتك.',
+              'أنهيت ' + runTitle + '. استمر، وكل جولة تزيد خبرتك.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: MaydanColors.muted,
                   ),

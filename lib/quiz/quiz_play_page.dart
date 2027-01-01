@@ -118,6 +118,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           elapsedSeconds: 0,
           serverVerified: true,
           bonusXp: session.rewardXp,
+          isDailyChallenge: widget.config.dailyChallenge,
         );
         context.go('/quiz/result', extra: summary);
         return;
@@ -403,6 +404,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         elapsedSeconds: elapsed,
         serverVerified: _serverMode,
         bonusXp: _serverMode ? _serverBonusXp : 0,
+        isDailyChallenge: widget.config.dailyChallenge,
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);

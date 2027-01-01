@@ -79,6 +79,7 @@ class QuizRunSummary {
     required this.elapsedSeconds,
     this.serverVerified = false,
     this.bonusXp = 0,
+    this.isDailyChallenge = false,
   });
 
   final String categoryId;
@@ -87,6 +88,7 @@ class QuizRunSummary {
   final int elapsedSeconds;
   final bool serverVerified;
   final int bonusXp;
+  final bool isDailyChallenge;
 
   int get correctCount => answers.where((item) => item.isCorrect).length;
   int get totalCount => answers.length;

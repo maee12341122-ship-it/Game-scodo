@@ -40,6 +40,21 @@ void main() {
       expect(summary.xpEarned, 12);
     });
 
+    test('daily challenge summary keeps its daily identity', () {
+      const summary = QuizRunSummary(
+        categoryId: 'mixed',
+        answers: [],
+        score: 500,
+        elapsedSeconds: 0,
+        serverVerified: true,
+        bonusXp: 50,
+        isDailyChallenge: true,
+      );
+
+      expect(summary.isDailyChallenge, isTrue);
+      expect(summary.xpEarned, 550);
+    });
+
     test('daily server XP includes the server-issued reward bonus', () {
       const summary = QuizRunSummary(
         categoryId: 'mixed',
