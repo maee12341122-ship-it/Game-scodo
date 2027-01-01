@@ -48,6 +48,41 @@ workflows:
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
+  maydan_android_connected_debug_apk:
+    name: MAYDAN - Android Debug APK (Connected to Supabase)
+    max_build_duration: 120
+    instance_type: linux_x2
+    environment:
+      flutter: stable
+      java: 17
+      vars:
+        PACKAGE_NAME: com.maeentech.maydan
+        APP_ENV: development
+    scripts:
+      - name: Verify Maydan Supabase development configuration
+        script: |
+          test "${SUPABASE_URL:-}" = "https://culfutvnfyouaibyphtu.supabase.co"
+          case "${SUPABASE_PUBLISHABLE_KEY:-}" in
+            sb_publishable_*) ;;
+            *) echo "Missing Maydan sb_publishable_ key."; exit 1 ;;
+          esac
+      - name: Resolve dependencies
+        script: flutter pub get
+      - name: Format, analyze and test
+        script: |
+          dart format .
+          flutter analyze --fatal-warnings --no-fatal-infos
+          flutter test --reporter expanded
+      - name: Build connected debug APK
+        script: |
+          flutter build apk --debug \
+            --dart-define=APP_ENV="$APP_ENV" \
+            --dart-define=MAYDAN_ENABLE_CLOUD=true \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+
   maydan_android_release_apk:
     name: MAYDAN - Signed Android Release APK
     max_build_duration: 120
