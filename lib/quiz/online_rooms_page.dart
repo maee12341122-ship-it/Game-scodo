@@ -814,6 +814,14 @@ class _OnlineRoomPageState extends State<OnlineRoomPage> {
                         if (waiting) ...[
                           _waitingCard(),
                           const SizedBox(height: 12),
+                          if (isHost && room?['mode'] != 'duel')
+                            OutlinedButton.icon(
+                              onPressed: _starting ? null : _renameTeams,
+                              icon: const Icon(Icons.edit_rounded),
+                              label: const Text('تسمية الفريقين'),
+                            ),
+                          if (isHost && room?['mode'] != 'duel')
+                            const SizedBox(height: 10),
                           if (isHost)
                             FilledButton.icon(
                               onPressed: _starting || _members.length < 2 ? null : _startMatch,
