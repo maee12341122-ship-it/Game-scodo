@@ -3,11 +3,14 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/maydan_theme.dart';
+import '../core/maydan_cloud.dart';
 import 'question_bank.dart';
 import 'quiz_local_store.dart';
 import 'quiz_models.dart';
+import 'quiz_session_repository.dart';
 
 class QuizPlayPage extends StatefulWidget {
   const QuizPlayPage({required this.config, super.key});
@@ -19,7 +22,7 @@ class QuizPlayPage extends StatefulWidget {
 
 class _QuizPlayPageState extends State<QuizPlayPage> {
   static const _secondsPerQuestion = 20;
-  late final List<QuizQuestion> _questions;
+  late List<QuizQuestion> _questions;
   final List<QuizAnswerRecord> _records = [];
   Timer? _timer;
   int _index = 0;
@@ -27,23 +30,140 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   int _score = 0;
   int? _selectedIndex;
   bool _locked = false;
+  bool _loading = true;
+  bool _submitting = false;
+  bool _serverMode = false;
   DateTime? _startedAt;
+  String? _loadError;
+  String? _answerError;
+  QuizSessionRepository? _repository;
+  ServerQuizSession? _serverSession;
+  ServerQuizAnswer? _serverFeedback;
+  String? _startIdempotencyKey;
+  String? _pendingAnswerIdempotencyKey;
+  int? _pendingServerOptionIndex;
+  int? _pendingElapsedMilliseconds;
 
   QuizQuestion get _current => _questions[_index];
 
   @override
   void initState() {
     super.initState();
+    _startedAt = DateTime.now();
+    _serverMode = maydanCloudReady &&
+        Supabase.instance.client.auth.currentUser != null;
+    if (_serverMode) {
+      _repository = QuizSessionRepository(Supabase.instance.client);
+      unawaited(_loadServerSession());
+    } else {
+      _loadLocalSession();
+    }
+  }
+
+  void _loadLocalSession() {
     final pool = QuizQuestionBank.byCategory(widget.config.categoryId).toList()
       ..shuffle(Random());
     final count = widget.config.questionCount.clamp(1, pool.length).toInt();
     _questions = pool.take(count).toList(growable: false);
-    _startedAt = DateTime.now();
+    _loading = false;
     _startTimer();
+  }
+
+  Future<void> _loadServerSession() async {
+    final repository = _repository;
+    if (repository == null) return;
+    try {
+      _startIdempotencyKey ??= repository.createIdempotencyKey();
+      final session = await repository.start(
+        categoryId: widget.config.categoryId,
+        questionCount: widget.config.questionCount,
+        idempotencyKey: _startIdempotencyKey!,
+      );
+      if (!mounted) return;
+      _serverSession = session;
+      _questions = session.questions.map((question) {
+        return QuizQuestion(
+          id: question.id,
+          categoryId: widget.config.categoryId,
+          prompt: question.prompt,
+          options: question.optionLabels,
+          correctIndex: -1,
+          explanation: '',
+          sourceLabel: 'محتوى ميدان',
+        );
+      }).toList(growable: false);
+      setState(() {
+        _loading = false;
+        _loadError = null;
+      });
+      _startTimer();
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = _friendlySessionError(error.message);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = 'تعذر تحميل أسئلة المسابقة. تحقق من الاتصال وحاول مجددًا.';
+      });
+    }
+  }
+
+  String _friendlySessionError(String message) {
+    final value = message.toLowerCase();
+    if (value.contains('not_enough_published_questions')) {
+      return 'لا تتوفر أسئلة منشورة كافية في هذا المجال حتى الآن.';
+    }
+    if (value.contains('category_unavailable')) {
+      return 'هذا المجال غير متاح حاليًا.';
+    }
+    if (value.contains('authentication_required')) {
+      return 'انتهت جلسة حسابك. سجّل الدخول مرة أخرى.';
+    }
+    return 'لم نتمكن من بدء المسابقة من الخادم. جرّب التدريب المحلي مؤقتًا.';
+  }
+
+  void _startLocalTraining() {
+    if (_serverMode) {
+      _timer?.cancel();
+      _serverMode = false;
+      _serverSession = null;
+      _repository = null;
+      _records.clear();
+      _index = 0;
+      _score = 0;
+      _selectedIndex = null;
+      _locked = false;
+      _serverFeedback = null;
+      _pendingServerOptionIndex = null;
+      _pendingAnswerIdempotencyKey = null;
+      _loadError = null;
+      _startedAt = DateTime.now();
+      _loadLocalSession();
+      if (mounted) setState(() {});
+    }
   }
 
   void _startTimer() {
     _timer?.cancel();
+    if (_serverMode && _serverSession != null) {
+      final activatedAt = _serverSession!.questions[_index].activatedAt;
+      final elapsedMilliseconds = DateTime.now()
+          .toUtc()
+          .difference(activatedAt.toUtc())
+          .inMilliseconds;
+      _secondsLeft = max(
+        0,
+        ((_secondsPerQuestion * 1000 - elapsedMilliseconds) / 1000).ceil(),
+      );
+      if (_secondsLeft == 0) {
+        unawaited(_submitAnswer(-1));
+        return;
+      }
+    }
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || _locked) {
         timer.cancel();
@@ -51,16 +171,22 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       }
       if (_secondsLeft <= 1) {
         timer.cancel();
-        _submitAnswer(-1);
+        unawaited(_submitAnswer(-1));
       } else {
         setState(() => _secondsLeft--);
       }
     });
   }
 
-  void _submitAnswer(int index) {
-    if (_locked || !mounted) return;
+  Future<void> _submitAnswer(int index) async {
+    if (_locked || !mounted || _submitting) return;
     _timer?.cancel();
+
+    if (_serverMode) {
+      await _submitServerAnswer(index);
+      return;
+    }
+
     final correct = index == _current.correctIndex;
     final elapsed = _secondsPerQuestion - _secondsLeft;
     final points = correct ? 100 + (_secondsLeft * 3) : 0;
@@ -81,6 +207,117 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     unawaited(Future<void>.delayed(const Duration(milliseconds: 1050), _nextQuestion));
   }
 
+  Future<void> _submitServerAnswer(int index) async {
+    final repository = _repository;
+    final session = _serverSession;
+    if (repository == null || session == null || index < -1) return;
+
+    if (_pendingServerOptionIndex != null &&
+        _pendingServerOptionIndex != index) {
+      return;
+    }
+
+    _pendingServerOptionIndex ??= index;
+    _pendingElapsedMilliseconds ??=
+        ((_secondsPerQuestion - _secondsLeft) * 1000).clamp(0, 120000).toInt();
+    _pendingAnswerIdempotencyKey ??= repository.createIdempotencyKey();
+
+    setState(() {
+      _submitting = true;
+      _selectedIndex = index;
+      _answerError = null;
+    });
+
+    try {
+      final serverQuestion = session.questions[_index];
+      final optionKey = index < 0
+          ? '__timeout__'
+          : serverQuestion.optionKeys[index];
+      final feedback = await repository.submit(
+        sessionId: session.id,
+        questionId: serverQuestion.id,
+        optionKey: optionKey,
+        elapsedMilliseconds: _pendingElapsedMilliseconds!,
+        idempotencyKey: _pendingAnswerIdempotencyKey!,
+      );
+
+      if (!mounted) return;
+      final correctIndex =
+          serverQuestion.optionKeys.indexOf(feedback.correctOptionKey);
+      final reviewedQuestion = QuizQuestion(
+        id: serverQuestion.id,
+        categoryId: widget.config.categoryId,
+        prompt: serverQuestion.prompt,
+        options: serverQuestion.optionLabels,
+        correctIndex: correctIndex,
+        explanation: feedback.explanation,
+        sourceLabel: 'محتوى ميدان',
+      );
+      final elapsedSeconds =
+          (_pendingElapsedMilliseconds! / 1000).ceil();
+      setState(() {
+        _serverFeedback = feedback;
+        _score = feedback.score;
+        _locked = true;
+        _submitting = false;
+        _answerError = null;
+        _records.add(
+          QuizAnswerRecord(
+            question: reviewedQuestion,
+            selectedIndex: index,
+            isCorrect: feedback.isCorrect,
+            points: feedback.pointsEarned,
+            elapsedSeconds: elapsedSeconds,
+          ),
+        );
+      });
+
+      _pendingServerOptionIndex = null;
+      _pendingElapsedMilliseconds = null;
+      _pendingAnswerIdempotencyKey = null;
+
+      unawaited(
+        Future<void>.delayed(
+          const Duration(milliseconds: 1200),
+          _nextQuestion,
+        ),
+      );
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _answerError = _friendlyAnswerError(error.message);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _answerError =
+            'لم يصلنا تأكيد الإجابة. أعد الإرسال بنفس الاختيار حتى لا تُحسب مرتين.';
+      });
+    }
+  }
+
+  String _friendlyAnswerError(String message) {
+    final value = message.toLowerCase();
+    if (value.contains('question_not_current')) {
+      return 'انتهى ترتيب هذا السؤال أو لم يعد نشطًا. أعد فتح المسابقة.';
+    }
+    if (value.contains('quiz_session_not_active')) {
+      return 'انتهت جلسة المسابقة على الخادم.';
+    }
+    if (value.contains('question_timeout_not_reached')) {
+      return 'لم تنتهِ المهلة حسب ساعة الخادم بعد. أعد المحاولة بعد لحظة.';
+    }
+    if (value.contains('invalid_option_key')) {
+      return 'الخيار غير صالح. حدّث المسابقة وحاول مجددًا.';
+    }
+    if (value.contains('idempotency_key_conflict')) {
+      return 'تعارض طلب الإجابة. لا تعِد اختيار إجابة مختلفة لهذا السؤال.';
+    }
+    return 'تعذر تأكيد الإجابة. أعد إرسال الاختيار نفسه.';
+  }
+
   Future<void> _nextQuestion() async {
     if (!mounted) return;
     if (_index + 1 >= _questions.length) {
@@ -90,17 +327,33 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         answers: List<QuizAnswerRecord>.unmodifiable(_records),
         score: _score,
         elapsedSeconds: elapsed,
+        serverVerified: _serverMode,
       );
-      await appLocalStore.recordResult(result);
+      if (!_serverMode) {
+        await appLocalStore.recordResult(result);
+      }
       if (!mounted) return;
       context.go('/quiz/result', extra: result);
       return;
     }
     setState(() {
       _index++;
-      _secondsLeft = _secondsPerQuestion;
+      if (_serverMode && _serverSession != null) {
+        final activatedAt = _serverSession!.questions[_index].activatedAt;
+        final elapsedMilliseconds = DateTime.now()
+            .toUtc()
+            .difference(activatedAt.toUtc())
+            .inMilliseconds;
+        _secondsLeft = max(
+          0,
+          ((_secondsPerQuestion * 1000 - elapsedMilliseconds) / 1000).ceil(),
+        );
+      } else {
+        _secondsLeft = _secondsPerQuestion;
+      }
       _selectedIndex = null;
       _locked = false;
+      _serverFeedback = null;
     });
     _startTimer();
   }
@@ -113,6 +366,56 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_loadError != null || _questions.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('تعذر بدء المسابقة'),
+          leading: IconButton(
+            onPressed: () => context.go('/'),
+            icon: const Icon(Icons.arrow_forward_rounded),
+          ),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.cloud_off_rounded, size: 42, color: MaydanColors.muted),
+                const SizedBox(height: 14),
+                Text(
+                  _loadError ?? 'لا توجد أسئلة متاحة حاليًا.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: _loading ? null : () {
+                    setState(() {
+                      _loading = true;
+                      _loadError = null;
+                    });
+                    unawaited(_loadServerSession());
+                  },
+                  child: const Text('إعادة المحاولة'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _startLocalTraining,
+                  child: const Text('العب كتدريب محلي'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final category = QuizQuestionBank.categoryById(widget.config.categoryId);
     final progress = (_index + 1) / _questions.length;
 
@@ -227,7 +530,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
                         ),
                         const SizedBox(height: 24),
                         ...List.generate(_current.options.length, (index) {
-                          final isCorrect = index == _current.correctIndex;
+                          final isCorrect = _serverMode
+                              ? _serverFeedback?.correctOptionKey ==
+                                  (_serverSession?.questions[_index].optionKeys[index])
+                              : index == _current.correctIndex;
                           final isSelected = index == _selectedIndex;
                           var background = Colors.white;
                           var border = MaydanColors.line;
@@ -251,7 +557,11 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
                               color: background,
                               borderRadius: BorderRadius.circular(18),
                               child: InkWell(
-                                onTap: _locked ? null : () => _submitAnswer(index),
+                                onTap: _locked ||
+                                        _submitting ||
+                                        _pendingServerOptionIndex != null
+                                    ? null
+                                    : () => unawaited(_submitAnswer(index)),
                                 borderRadius: BorderRadius.circular(18),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 160),
@@ -305,16 +615,41 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: _selectedIndex == _current.correctIndex
+                              color: (_serverMode
+                                          ? _serverFeedback?.isCorrect == true
+                                          : _selectedIndex == _current.correctIndex)
                                   ? const Color(0xFFE3F5EE)
                                   : const Color(0xFFFFF2DA),
                               borderRadius: BorderRadius.circular(17),
                             ),
-                            child: Text(
-                              _current.explanation,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _serverMode && _serverFeedback?.timedOut == true
+                                      ? 'انتهى الوقت — لم تُحتسب نقاط لهذا السؤال'
+                                      : (_serverMode
+                                          ? (_serverFeedback?.isCorrect == true
+                                              ? 'إجابة صحيحة'
+                                              : 'إجابة غير صحيحة')
+                                          : (_selectedIndex == _current.correctIndex
+                                              ? 'إجابة صحيحة'
+                                              : 'إجابة غير صحيحة')),
+                                  style: const TextStyle(
+                                    color: MaydanColors.ink,
+                                    fontWeight: FontWeight.w900,
                                   ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  _serverMode
+                                      ? (_serverFeedback?.explanation ?? '')
+                                      : _current.explanation,
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -323,10 +658,33 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
                   ),
                 ),
                 const SizedBox(height: 7),
-                Text(
-                  _locked ? 'تم تسجيل إجابتك' : 'اختر إجابة واحدة فقط',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                if (_answerError != null) ...[
+                  Text(
+                    _answerError!,
+                    style: const TextStyle(
+                      color: MaydanColors.danger,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  FilledButton.tonal(
+                    onPressed: _submitting || _pendingServerOptionIndex == null
+                        ? null
+                        : () => unawaited(
+                              _submitAnswer(_pendingServerOptionIndex!),
+                            ),
+                    child: Text(_submitting ? 'جارٍ تأكيد الإجابة…' : 'إعادة إرسال الإجابة'),
+                  ),
+                ] else
+                  Text(
+                    _submitting
+                        ? 'جارٍ تأكيد الإجابة من الخادم…'
+                        : _locked
+                            ? 'تم اعتماد إجابتك من الخادم'
+                            : 'اختر إجابة واحدة فقط',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
               ],
             ),
           ),

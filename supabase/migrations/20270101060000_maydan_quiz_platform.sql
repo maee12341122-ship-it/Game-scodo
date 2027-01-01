@@ -27,7 +27,8 @@ values
  ('science','علوم','Science','من الذرة إلى الفضاء','From atoms to space','science','#9475D5',50),
  ('technology','تقنية','Technology','عالم يتغيّر بسرعة','Computing and emerging technology','memory','#438DAB',60),
  ('arab_world','العالم العربي','Arab World','بلادنا وثقافتنا','The Arab region, heritage and people','flag','#D9799C',70),
- ('islamic','معرفة إسلامية','Islamic Knowledge','معلومات موثّقة','Reviewed Islamic knowledge','mosque','#6C9A65',80)
+ ('islamic','معرفة إسلامية','Islamic Knowledge','معلومات موثّقة','Reviewed Islamic knowledge','mosque','#6C9A65',80),
+ ('mixed','تحدي اليوم','Daily Mix','أسئلة من كل الميادين','A mix across all quiz categories','bolt','#17223B',90)
 on conflict (category_id) do update set
  title_ar=excluded.title_ar,
  title_en=excluded.title_en,
@@ -166,6 +167,7 @@ create table maydan_private.quiz_session_questions (
   question_id uuid not null references public.quiz_questions(question_id) on delete restrict,
   position smallint not null check (position between 1 and 20),
   is_answered boolean not null default false,
+  activated_at timestamptz not null default now(),
   primary key (session_id,question_id),
   unique (session_id,position)
 );
@@ -485,7 +487,7 @@ begin
   else
     select count(*) into v_available
     from public.quiz_questions q
-    where q.category_id=p_category_id
+    where (p_category_id='mixed' or q.category_id=p_category_id)
       and q.content_status='published';
 
     if v_available < p_question_count then
@@ -501,7 +503,7 @@ begin
     with picked_questions as materialized (
       select q.question_id
       from public.quiz_questions q
-      where q.category_id=p_category_id
+      where (p_category_id='mixed' or q.category_id=p_category_id)
         and q.content_status='published'
       order by random()
       limit p_question_count
@@ -534,7 +536,8 @@ begin
       'question_ar',q.question_ar,
       'question_en',q.question_en,
       'options',q.options,
-      'difficulty',q.difficulty
+      'difficulty',q.difficulty,
+      'activated_at',sq.activated_at
     ) order by sq.position
   ),'[]'::jsonb)
   into v_questions
@@ -651,7 +654,7 @@ begin
     raise exception 'question_not_current' using errcode='42501';
   end if;
 
-  if not exists (
+  if p_option_key <> '__timeout__' and not exists (
     select 1 from jsonb_array_elements(v_question.options) option_item
     where option_item ->> 'key' = p_option_key
   ) then

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_config.dart';
+import 'core/maydan_cloud.dart';
 import 'core/maydan_theme.dart';
 import 'quiz/admin_content_page.dart';
 import 'quiz/auth_page.dart';
@@ -19,7 +20,6 @@ import 'quiz/quiz_result_page.dart';
 import 'quiz/quiz_settings_page.dart';
 import 'quiz/quiz_setup_page.dart';
 
-bool maydanCloudReady = false;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,7 +76,7 @@ final GoRouter _router = GoRouter(
           routes: [
             GoRoute(
               path: '/profile',
-              builder: (context, state) => const ProfilePage(),
+              builder: (context, state) => const ProfilePage(cloudReady: maydanCloudReady),
             ),
           ],
         ),

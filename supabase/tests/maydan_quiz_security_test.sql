@@ -69,6 +69,28 @@ begin
     raise exception 'Quiz room tables are not published for Realtime';
   end if;
 
+  if not exists (
+    select 1 from pg_trigger t
+    join pg_class c on c.oid=t.tgrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='auth'
+      and c.relname='users'
+      and t.tgname='on_auth_user_created_maydan'
+      and not t.tgisinternal
+  ) then
+    raise exception 'New Auth users are not automatically provisioned for Maydan';
+  end if;
+
+  if not exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='maydan_private'
+      and p.proname='handle_new_auth_user'
+      and p.prosecdef
+  ) then
+    raise exception 'Maydan Auth provisioning trigger is not SECURITY DEFINER';
+  end if;
+
   if not has_function_privilege('authenticated','public.get_quiz_room_state(uuid)','EXECUTE')
      or not has_function_privilege('authenticated','public.start_quiz_room(uuid,integer)','EXECUTE')
      or not has_function_privilege('authenticated','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE')

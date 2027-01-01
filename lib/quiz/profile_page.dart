@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/maydan_theme.dart';
 import 'quiz_local_store.dart';
 import 'quiz_models.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({required this.cloudReady, super.key});
+  final bool cloudReady;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -13,11 +17,81 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   late Future<PlayerStats> _statsFuture;
+  StreamSubscription<AuthState>? _authSubscription;
+
+  bool get _signedIn =>
+      widget.cloudReady && Supabase.instance.client.auth.currentUser != null;
 
   @override
   void initState() {
     super.initState();
-    _statsFuture = appLocalStore.loadStats();
+    _statsFuture = _loadStats();
+    if (widget.cloudReady) {
+      _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
+        (_) {
+          if (mounted) unawaited(_refreshStats());
+        },
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<PlayerStats> _loadStats() async {
+    final user = _signedIn ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) return appLocalStore.loadStats();
+
+    final client = Supabase.instance.client;
+    final profile = await client
+        .from('quiz_player_profiles')
+        .select('display_name')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    final totals = await client
+        .from('quiz_player_stats')
+        .select('total_xp,total_quizzes,total_answers,correct_answers')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    final best = await client
+        .from('quiz_sessions')
+        .select('score')
+        .eq('user_id', user.id)
+        .eq('status', 'completed')
+        .order('score', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    return PlayerStats(
+      displayName: profile?['display_name'] as String? ??
+          user.userMetadata?['display_name'] as String? ??
+          'لاعب ميدان',
+      totalQuizzes: (totals?['total_quizzes'] as num?)?.toInt() ?? 0,
+      totalCorrect: (totals?['correct_answers'] as num?)?.toInt() ?? 0,
+      totalQuestions: (totals?['total_answers'] as num?)?.toInt() ?? 0,
+      totalXp: (totals?['total_xp'] as num?)?.toInt() ?? 0,
+      bestScore: (best?['score'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  Future<void> _refreshStats() async {
+    setState(() => _statsFuture = _loadStats());
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+      if (!mounted) return;
+      setState(() => _statsFuture = appLocalStore.loadStats());
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تسجيل الخروج. حاول مرة أخرى.')),
+      );
+    }
   }
 
   @override
@@ -31,9 +105,20 @@ class _ProfilePageState extends State<ProfilePage> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
               children: [
-                Text(
-                  'ملف اللاعب',
-                  style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 31),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'ملف اللاعب',
+                        style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 31),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'تحديث الإحصاءات',
+                      onPressed: _refreshStats,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 19),
                 Container(
@@ -67,9 +152,11 @@ class _ProfilePageState extends State<ProfilePage> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            const Text(
-                              'ضيف ميدان · حفظ محلي على هذا الجهاز',
-                              style: TextStyle(color: Color(0xFFCAD2E0), fontSize: 11),
+                            Text(
+                              _signedIn
+                                  ? 'حساب ميدان · إحصاءات متزامنة'
+                                  : 'ضيف ميدان · حفظ محلي على هذا الجهاز',
+                              style: const TextStyle(color: Color(0xFFCAD2E0), fontSize: 11),
                             ),
                           ],
                         ),
@@ -142,7 +229,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'أنت تلعب الآن كضيف. ربط الحساب والمزامنة بين الأجهزة سيُفعّلان مع خدمات الحسابات في المرحلة التالية.',
+                          _signedIn
+                              ? 'نتائج المسابقات المتصلة محفوظة في حسابك. يمكنك فتح حسابك من أي جهاز بعد تسجيل الدخول.'
+                              : 'أنت تلعب الآن كضيف. نتائج هذا الوضع محفوظة محليًا على هذا الجهاز فقط.',
                           style: TextStyle(
                             color: MaydanColors.ink,
                             height: 1.5,
@@ -157,11 +246,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 23),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.login_rounded),
-                  title: const Text('تسجيل الدخول'),
-                  subtitle: const Text('احفظ نتائجك وشارك من أكثر من جهاز'),
+                  leading: Icon(_signedIn ? Icons.logout_rounded : Icons.login_rounded),
+                  title: Text(_signedIn ? 'تسجيل الخروج' : 'تسجيل الدخول'),
+                  subtitle: Text(
+                    _signedIn ? 'الخروج من حساب ميدان على هذا الجهاز' : 'احفظ نتائجك وشارك من أكثر من جهاز',
+                  ),
                   trailing: const Icon(Icons.chevron_left_rounded),
-                  onTap: () => context.push('/account'),
+                  onTap: _signedIn ? _signOut : () => context.push('/account'),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -227,9 +318,26 @@ class _ProfilePageState extends State<ProfilePage> {
     );
     controller.dispose();
     if (name == null || name.isEmpty) return;
-    await appLocalStore.saveDisplayName(name);
+    if (_signedIn) {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      try {
+        await Supabase.instance.client
+            .from('quiz_player_profiles')
+            .update({'display_name': name})
+            .eq('user_id', user.id);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر حفظ الاسم في الحساب. تحقق من الاتصال.')),
+        );
+        return;
+      }
+    } else {
+      await appLocalStore.saveDisplayName(name);
+    }
     if (!mounted) return;
-    setState(() => _statsFuture = appLocalStore.loadStats());
+    setState(() => _statsFuture = _loadStats());
   }
 }
 

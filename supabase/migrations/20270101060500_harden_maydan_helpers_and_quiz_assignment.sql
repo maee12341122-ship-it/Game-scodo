@@ -63,7 +63,7 @@ begin
     select count(*) into v_available
     from public.quiz_questions q
     join maydan_private.quiz_answer_keys k on k.question_id=q.question_id
-    where q.category_id=p_category_id
+    where (p_category_id='mixed' or q.category_id=p_category_id)
       and q.content_status='published';
 
     if v_available < p_question_count then
@@ -81,7 +81,7 @@ begin
       select q.question_id
       from public.quiz_questions q
       join maydan_private.quiz_answer_keys k on k.question_id=q.question_id
-      where q.category_id=p_category_id
+      where (p_category_id='mixed' or q.category_id=p_category_id)
         and q.content_status='published'
       order by random()
       limit p_question_count
@@ -114,7 +114,8 @@ begin
       'question_ar',q.question_ar,
       'question_en',q.question_en,
       'options',q.options,
-      'difficulty',q.difficulty
+      'difficulty',q.difficulty,
+      'activated_at',sq.activated_at
     ) order by sq.position
   ),'[]'::jsonb)
   into v_questions

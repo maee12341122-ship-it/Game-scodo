@@ -112,7 +112,9 @@ class QuizResultPage extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '+' + result.xpEarned.toString() + ' نقطة خبرة أُضيفت إلى ملفك على هذا الجهاز',
+                      result.serverVerified
+                          ? 'تم اعتماد ' + result.xpEarned.toString() + ' نقطة خبرة في حسابك على الخادم'
+                          : '+' + result.xpEarned.toString() + ' نقطة خبرة أُضيفت إلى ملفك على هذا الجهاز',
                       style: const TextStyle(color: MaydanColors.ink, fontWeight: FontWeight.w800),
                     ),
                   ),

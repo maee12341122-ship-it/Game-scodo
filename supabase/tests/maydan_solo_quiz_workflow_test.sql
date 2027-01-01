@@ -13,6 +13,10 @@ declare
   v_start_key uuid := gen_random_uuid();
   v_session_id uuid;
   v_session_replay uuid;
+  v_timeout_session_id uuid;
+  v_timeout_question_id uuid;
+  v_timeout_answer_key uuid := gen_random_uuid();
+  v_timeout_payload jsonb;
   v_payload jsonb;
   v_answer jsonb;
   v_first_question uuid;
@@ -47,6 +51,14 @@ begin
     now(),
     now()
   );
+
+  if not exists (
+    select 1 from public.quiz_player_profiles p where p.user_id=v_user
+  ) or not exists (
+    select 1 from public.quiz_player_stats s where s.user_id=v_user
+  ) then
+    raise exception 'New Auth user was not provisioned with a Maydan profile and stats row';
+  end if;
 
   perform set_config('request.jwt.claim.sub',v_user::text,true);
 
@@ -218,7 +230,83 @@ begin
       v_count,v_score,v_correct;
   end if;
 
-  raise notice 'Maydan solo quiz smoke test passed for session %',v_session_id;
+  -- A retry after session completion must return the final authoritative totals.
+  v_replay := public.submit_solo_quiz_answer(
+    v_session_id,v_first_question,'A',5000,v_first_answer_key
+  );
+  if (v_replay ->> 'idempotent_replay')::boolean is not true
+     or (v_replay ->> 'score')::integer <> 500
+     or (v_replay ->> 'correct_count')::integer <> 5
+     or v_replay ->> 'session_status' <> 'completed' then
+    raise exception 'Completed solo-session retry lost its final totals: %',v_replay;
+  end if;
+
+  -- A timeout cannot be submitted early.
+  v_timeout_payload := public.start_solo_quiz(
+    'culture',1,gen_random_uuid()
+  );
+  v_timeout_session_id := (v_timeout_payload ->> 'session_id')::uuid;
+  select question_id into v_timeout_question_id
+  from maydan_private.quiz_session_questions
+  where session_id=v_timeout_session_id and position=1;
+
+  begin
+    perform public.submit_solo_quiz_answer(
+      v_timeout_session_id,
+      v_timeout_question_id,
+      '__timeout__',
+      20000,
+      v_timeout_answer_key
+    );
+    raise exception 'Solo question timeout was unexpectedly accepted early';
+  exception
+    when sqlstate '55000' then
+      null;
+  end;
+
+  -- Even a correct option submitted after the deadline is worth zero points.
+  update maydan_private.quiz_session_questions
+  set activated_at=clock_timestamp()-interval '30 seconds'
+  where session_id=v_timeout_session_id and position=1;
+
+  v_answer := public.submit_solo_quiz_answer(
+    v_timeout_session_id,
+    v_timeout_question_id,
+    'A',
+    1000,
+    v_timeout_answer_key
+  );
+  if (v_answer ->> 'is_correct')::boolean is not false
+     or (v_answer ->> 'points_earned')::integer <> 0
+     or (v_answer ->> 'timed_out')::boolean is not true
+     or v_answer ->> 'session_status' <> 'completed' then
+    raise exception 'Expired solo answer was not closed without points: %',v_answer;
+  end if;
+
+  v_replay := public.submit_solo_quiz_answer(
+    v_timeout_session_id,
+    v_timeout_question_id,
+    'A',
+    1000,
+    v_timeout_answer_key
+  );
+  if (v_replay ->> 'idempotent_replay')::boolean is not true
+     or (v_replay ->> 'timed_out')::boolean is not true
+     or (v_replay ->> 'points_earned')::integer <> 0 then
+    raise exception 'Timed-out answer retry changed its result: %',v_replay;
+  end if;
+
+  select total_quizzes,total_answers,correct_answers
+  into v_count,v_score,v_correct
+  from public.quiz_player_stats
+  where user_id=v_user;
+  if v_count <> 2 or v_score <> 6 or v_correct <> 5 then
+    raise exception 'Timeout changed player aggregate stats unexpectedly: %, %, %',
+      v_count,v_score,v_correct;
+  end if;
+
+  raise notice 'Maydan solo quiz smoke tests passed for sessions % and %',
+    v_session_id,v_timeout_session_id;
 end
 $$;
 

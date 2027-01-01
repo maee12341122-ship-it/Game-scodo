@@ -75,19 +75,22 @@ class QuizRunSummary {
     required this.answers,
     required this.score,
     required this.elapsedSeconds,
+    this.serverVerified = false,
   });
 
   final String categoryId;
   final List<QuizAnswerRecord> answers;
   final int score;
   final int elapsedSeconds;
+  final bool serverVerified;
 
   int get correctCount => answers.where((item) => item.isCorrect).length;
   int get totalCount => answers.length;
   int get accuracy => totalCount == 0
       ? 0
       : ((correctCount / totalCount) * 100).round();
-  int get xpEarned => correctCount * 12 + (accuracy == 100 ? 20 : 0);
+  int get xpEarned =>
+      serverVerified ? score : correctCount * 12 + (accuracy == 100 ? 20 : 0);
 }
 
 class PlayerStats {

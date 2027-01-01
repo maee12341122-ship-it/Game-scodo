@@ -13,6 +13,8 @@
 - 20270101063000_content_review_separation_of_duties.sql يمنع المراجع من اعتماد سؤاله.
 - 20270101063500_quiz_room_match_engine.sql يضيف بدء المباريات المتصلة، جلب حالة اللاعب، التحقق من الإجابة، وانتهاء مهلة الجولة بعد 60 ثانية.
 - 20270101064000_hide_other_players_room_answers.sql يخفي الإجابات الخام عن بقية أعضاء الغرفة.
+- 20270101064500_server_authoritative_solo_quiz_timing.sql يفرض مهلة الفردي من الخادم ويعيد نتيجة كاملة عند إعادة الطلب.
+- 20270101065000_provision_new_player_profiles.sql ينشئ ملف اللاعب وسجل الإحصاءات تلقائيًا عند تسجيل حساب جديد.
 - لا يسقط الجداول القديمة أو بيانات المراحل.
 - مفاتيح إجابات المسابقات في schema خاص غير مكشوف للعميل.
 
@@ -32,8 +34,8 @@
 
 ## اختبارات SQL
 
-- `supabase/tests/maydan_quiz_security_test.sql`: فحص بنية RLS والصلاحيات.
-- `supabase/tests/maydan_solo_quiz_workflow_test.sql`: اختبار تكاملي لمسابقة فردية كاملة، مع ترتيب الأسئلة وسرية المفاتيح وidempotency.
+- `supabase/tests/maydan_quiz_security_test.sql`: فحص بنية RLS والصلاحيات، بما فيها Trigger تهيئة ملف اللاعب.
+- `supabase/tests/maydan_solo_quiz_workflow_test.sql`: اختبار تكاملي لمسابقة فردية كاملة، مع ترتيب الأسئلة وسرية المفاتيح وidempotency، ومهلة 20 ثانية وإعادة الطلب بعد الاكتمال.
 - `supabase/tests/maydan_room_lifecycle_test.sql`: اختبار إنشاء الغرفة والانضمام ونقل المضيف ومغادرة كل اللاعبين.
 - `supabase/tests/maydan_online_match_workflow_test.sql`: اختبار مباراة بين لاعبين كاملة مع إخفاء مفاتيح الإجابة، منع الإجابة المكررة، حساب النقاط، إعادة المحاولة بعد الاكتمال، وانتهاء المهلة.
 - `supabase/tests/maydan_content_review_workflow_test.sql`: اختبار استقلال المراجع واعتماد السؤال ونشره.
