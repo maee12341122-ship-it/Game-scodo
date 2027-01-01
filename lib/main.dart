@@ -14,6 +14,7 @@ import 'features/notifications/presentation/notifications_page.dart';
 import 'features/settings/presentation/settings_page.dart';
 import 'features/games/presentation/game_library_page.dart';
 import 'features/games/presentation/stage_map_page.dart';
+import 'features/games/domain/stage_route_guard.dart';
 import 'features/games/presentation/memory_match_page.dart';
 import 'features/games/presentation/nonogram_page.dart';
 import 'features/games/presentation/sudoku_practice_page.dart';
@@ -50,6 +51,8 @@ final GoRouter _router = GoRouter(
       routes: <RouteBase>[
         GoRoute(
           path: 'games/sudoku',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('sudoku', state.uri),
           builder: (context, state) => SudokuPracticePage(
             key: ValueKey(
               'sudoku-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -61,6 +64,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/sokoban',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('sokoban', state.uri),
           builder: (context, state) => SokobanPage(
             key: ValueKey(
               'sokoban-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -72,6 +77,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/nonogram',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('nonogram', state.uri),
           builder: (context, state) => NonogramPage(
             key: ValueKey(
               'nonogram-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -83,6 +90,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/memory_match',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('memory_match', state.uri),
           builder: (context, state) => MemoryMatchPage(
             key: ValueKey(
               'memory_match-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -94,6 +103,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/futoshiki',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('futoshiki', state.uri),
           builder: (context, state) => FutoshikiPage(
             key: ValueKey(
               'futoshiki-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -105,6 +116,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/kakuro',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('kakuro', state.uri),
           builder: (context, state) => KakuroPage(
             key: ValueKey(
               'kakuro-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -116,6 +129,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/shikaku',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('shikaku', state.uri),
           builder: (context, state) => ShikakuPage(
             key: ValueKey(
               'shikaku-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -127,6 +142,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/battleships',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('battleships', state.uri),
           builder: (context, state) => BattleshipsPage(
             key: ValueKey(
               'battleships-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -138,6 +155,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/skyscrapers',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('skyscrapers', state.uri),
           builder: (context, state) => SkyscrapersPage(
             key: ValueKey(
               'skyscrapers-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -149,6 +168,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/rush_hour',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('rush_hour', state.uri),
           builder: (context, state) => RushHourPage(
             key: ValueKey(
               'rush_hour-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -160,6 +181,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/laser_lab',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('laser_lab', state.uri),
           builder: (context, state) => LaserLabPage(
             key: ValueKey(
               'laser_lab-stage-${state.uri.queryParameters['stage'] ?? '1'}',
@@ -171,6 +194,8 @@ final GoRouter _router = GoRouter(
         ),
         GoRoute(
           path: 'games/tangram',
+          redirect: (context, state) =>
+              StageRouteGuard.redirectToStageMap('tangram', state.uri),
           builder: (context, state) => TangramPage(
             key: ValueKey(
               'tangram-stage-${state.uri.queryParameters['stage'] ?? '1'}',

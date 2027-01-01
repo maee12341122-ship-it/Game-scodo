@@ -385,11 +385,13 @@ class _SocialPageState extends State<SocialPage> {
       if (mounted) {
         final details = error.message;
         setState(() {
-          message = details.contains('selected_stage_already_completed')
-              ? gameText(context, 'أكمل أحد الطرفين هذه المرحلة من قبل. اختر مرحلة أخرى.', 'One of the players has already completed this stage. Choose another stage.')
-              : details.contains('selected_stage_already_in_active_challenge')
-                  ? gameText(context, 'هذه المرحلة مستخدمة في تحدٍ نشط مع أحد الطرفين.', 'This stage is already used in an active challenge with one of the players.')
-                  : gameText(context, 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة واختر مرحلة متاحة.', 'Could not send the challenge. Make sure you are active friends and choose an available stage.');
+          message = details.contains('challenge_stage_locked')
+              ? gameText(context, 'لا يمكن إنشاء هذا التحدي قبل أن تكون المرحلة مفتوحة لدى الطرفين. اختر مرحلة يستطيع كلا اللاعبين الوصول إليها.', 'Both players must have unlocked this stage before creating a challenge. Choose a stage both players can access.')
+              : details.contains('selected_stage_already_completed')
+                  ? gameText(context, 'أكمل أحد الطرفين هذه المرحلة من قبل. اختر مرحلة أخرى.', 'One of the players has already completed this stage. Choose another stage.')
+                  : details.contains('selected_stage_already_in_active_challenge')
+                      ? gameText(context, 'هذه المرحلة مستخدمة في تحدٍ نشط مع أحد الطرفين.', 'This stage is already used in an active challenge with one of the players.')
+                      : gameText(context, 'تعذر إرسال التحدي. تأكد من وجود صداقة نشطة واختر مرحلة متاحة.', 'Could not send the challenge. Make sure you are active friends and choose an available stage.');
         });
       }
     } catch (_) {
