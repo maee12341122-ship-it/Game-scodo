@@ -51,7 +51,8 @@ flutter build web --release
 ## وثائق المشروع
 
 - `docs/ARCHITECTURE.md`: معمارية العميل والخدمات.
-- `docs/QUALITY_GATES.md`: بوابات الجودة والأمان والضغط.
+- `docs/QUALITY_GATES.md`: بوابات الجودة والأمان.
+- `docs/LOAD_TESTING.md`: اختبار تحمل RPC للمسابقات.
 - `supabase/migrations/`: مخطط المسابقات الإضافي.
 
 ## حدود الجاهزية

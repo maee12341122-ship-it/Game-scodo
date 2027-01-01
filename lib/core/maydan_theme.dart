@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 abstract final class MaydanColors {
   static const ink = Color(0xFF17223B);
@@ -105,7 +105,7 @@ class MaydanTheme {
         backgroundColor: MaydanColors.card,
         elevation: 0,
         height: 72,
-        indicatorColor: MaydanColors.yellow.withOpacity(0.35),
+        indicatorColor: MaydanColors.yellow.withValues(alpha: 0.35),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontSize: 11,

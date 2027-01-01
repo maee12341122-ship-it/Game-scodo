@@ -591,6 +591,11 @@ begin
   from public.quiz_answers a
   where a.user_id=v_user_id and a.idempotency_key=p_idempotency_key;
   if found then
+    if v_existing.session_id <> p_session_id
+       or v_existing.question_id <> p_question_id
+       or v_existing.selected_option_key <> p_option_key then
+      raise exception 'idempotency_key_conflict' using errcode='22023';
+    end if;
     return jsonb_build_object(
       'is_correct',v_existing.is_correct,
       'correct_option_key',v_existing.correct_option_key,
@@ -871,6 +876,7 @@ grant execute on function public.start_solo_quiz(text,integer,uuid) to authentic
 grant execute on function public.submit_solo_quiz_answer(uuid,uuid,text,integer,uuid) to authenticated;
 grant execute on function public.create_quiz_room(text,text) to authenticated;
 grant execute on function public.join_quiz_room(text) to authenticated;
+revoke all on function public.get_quiz_leaderboard(integer,char) from public;
 grant execute on function public.get_quiz_leaderboard(integer,char) to anon,authenticated;
 
 grant usage on schema maydan_private to postgres;

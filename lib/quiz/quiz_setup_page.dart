@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/maydan_theme.dart';
@@ -103,7 +103,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: category.color.withOpacity(0.12),
+                  color: category.color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(19),
                 ),
                 child: Row(

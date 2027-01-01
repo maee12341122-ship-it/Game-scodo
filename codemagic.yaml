@@ -35,7 +35,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          flutter analyze
+          dart analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart
           dart run tool/question_bank_audit.dart
@@ -74,7 +74,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          flutter analyze
+          dart analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart
       - name: Build signed release APK
@@ -112,7 +112,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          flutter analyze
+          dart analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart
       - name: Build signed release AAB
@@ -140,7 +140,7 @@ workflows:
       - name: Format, analyze and test
         script: |
           dart format .
-          flutter analyze
+          dart analyze
           flutter test --reporter expanded
           dart run tool/question_bank_audit.dart
       - name: Build Web

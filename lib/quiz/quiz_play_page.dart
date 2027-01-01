@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/maydan_theme.dart';
@@ -178,7 +178,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
                         color: _secondsLeft <= 5
-                            ? MaydanColors.coral.withOpacity(0.12)
+                            ? MaydanColors.coral.withValues(alpha: 0.12)
                             : Colors.white,
                         borderRadius: BorderRadius.circular(13),
                       ),
@@ -268,7 +268,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
                                         height: 31,
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
-                                          color: category.color.withOpacity(0.14),
+                                          color: category.color.withValues(alpha: 0.14),
                                           borderRadius: BorderRadius.circular(10),
                                         ),
                                         child: Text(

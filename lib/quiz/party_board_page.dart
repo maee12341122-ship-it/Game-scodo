@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/maydan_theme.dart';
 import 'question_bank.dart';
@@ -69,7 +69,7 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: MaydanColors.yellow.withOpacity(0.35),
+                color: MaydanColors.yellow.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(15),
               ),
               child: Row(
@@ -216,7 +216,7 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? category.color.withOpacity(0.15)
+                              ? category.color.withValues(alpha: 0.15)
                               : Colors.white,
                           borderRadius: BorderRadius.circular(13),
                           border: Border.all(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../core/maydan_theme.dart';
 import 'question_bank.dart';
@@ -182,7 +182,7 @@ class _FeaturedArena extends StatelessWidget {
                   height: 145,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(0.09), width: 1.5),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.09), width: 1.5),
                   ),
                 ),
               ),
@@ -261,7 +261,7 @@ class _FeaturedArena extends StatelessWidget {
                     Text(
                       '05',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.16),
+                        color: Colors.white.withValues(alpha: 0.16),
                         fontSize: 66,
                         height: 0.95,
                         fontWeight: FontWeight.w900,
@@ -332,7 +332,7 @@ class _CategoryTile extends StatelessWidget {
                 height: 94,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withOpacity(0.18), width: 15),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 15),
                 ),
               ),
             ),
@@ -345,7 +345,7 @@ class _CategoryTile extends StatelessWidget {
                     width: 39,
                     height: 39,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.22),
+                      color: Colors.white.withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: Icon(category.icon, color: Colors.white, size: 22),
@@ -361,7 +361,7 @@ class _CategoryTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.85),
+                      color: Colors.white.withValues(alpha: 0.85),
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                     ),
@@ -375,7 +375,7 @@ class _CategoryTile extends StatelessWidget {
               child: Icon(
                 Icons.north_west_rounded,
                 size: 16,
-                color: Colors.white.withOpacity(0.7),
+                color: Colors.white.withValues(alpha: 0.7),
               ),
             ),
           ],
@@ -460,7 +460,7 @@ class _ArenaPatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final ring = Paint()
-      ..color = Colors.white.withOpacity(0.055)
+      ..color = Colors.white.withValues(alpha: 0.055)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
     for (var i = 0; i < 4; i++) {
@@ -470,7 +470,7 @@ class _ArenaPatternPainter extends CustomPainter {
       );
       canvas.drawArc(rect, 0.2, 3.6, false, ring);
     }
-    final dots = Paint()..color = MaydanColors.coral.withOpacity(0.7);
+    final dots = Paint()..color = MaydanColors.coral.withValues(alpha: 0.7);
     for (var row = 0; row < 3; row++) {
       for (var col = 0; col < 5; col++) {
         canvas.drawCircle(

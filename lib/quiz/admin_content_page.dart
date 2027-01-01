@@ -167,30 +167,34 @@ class _AdminContentPageState extends State<AdminContentPage> {
                     decoration: const InputDecoration(labelText: 'نص السؤال'),
                   ),
                   const SizedBox(height: 10),
-                  ...List.generate(4, (index) {
-                    final key = String.fromCharCode(65 + index);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: options[index],
-                              decoration: InputDecoration(labelText: 'الخيار ' + key),
-                            ),
+                  RadioGroup<String>(
+                    groupValue: correctKey,
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => correctKey = value);
+                      }
+                    },
+                    child: Column(
+                      children: List.generate(4, (index) {
+                        final key = String.fromCharCode(65 + index);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: options[index],
+                                  decoration: InputDecoration(labelText: 'الخيار ' + key),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Radio<String>(value: key),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Radio<String>(
-                            value: key,
-                            groupValue: correctKey,
-                            onChanged: (value) {
-                              if (value != null) setDialogState(() => correctKey = value);
-                            },
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                        );
+                      }),
+                    ),
+                  ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
