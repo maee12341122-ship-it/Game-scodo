@@ -18,7 +18,9 @@ class AppConfig {
     required String url,
     required String publishableKey,
   }) {
-    return environment == 'development' &&
+    final allowedEnvironment =
+        environment == 'development' || environment == 'production';
+    return allowedEnvironment &&
         explicitlyEnabled &&
         url.startsWith('https://') &&
         publishableKey.startsWith('sb_publishable_') &&

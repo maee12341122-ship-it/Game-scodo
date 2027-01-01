@@ -51,9 +51,12 @@ workflows:
       java: 17
       android_signing:
         - mind-orbit-release-key
+      groups:
+        - MAYDAN_SUPABASE_PROD
       vars:
         PACKAGE_NAME: com.maeentech.maydan
         APP_ENV: production
+        MAYDAN_ENABLE_CLOUD: "true"
     scripts:
       - name: Verify persistent Android signing identity
         script: |
@@ -61,6 +64,14 @@ workflows:
           test -n "${CM_KEYSTORE_PASSWORD:-}"
           test -n "${CM_KEY_ALIAS:-}"
           test -n "${CM_KEY_PASSWORD:-}"
+      - name: Verify Maydan production Supabase configuration
+        script: |
+          test "$MAYDAN_ENABLE_CLOUD" = "true"
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          case "$SUPABASE_URL" in https://*.supabase.co) ;; *) exit 1 ;; esac
+          test "$SUPABASE_URL" != "https://culfutvnfyouaibyphtu.supabase.co"
+          case "$SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) exit 1 ;; esac
       - name: Resolve dependencies
         script: flutter pub get
       - name: Format, analyze and test
@@ -71,7 +82,10 @@ workflows:
       - name: Build signed release APK
         script: |
           flutter build apk --release \
-            --dart-define=APP_ENV="$APP_ENV"
+            --dart-define=APP_ENV="$APP_ENV" \
+            --dart-define=MAYDAN_ENABLE_CLOUD="$MAYDAN_ENABLE_CLOUD" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
 
@@ -94,6 +108,14 @@ workflows:
           test -n "${CM_KEYSTORE_PASSWORD:-}"
           test -n "${CM_KEY_ALIAS:-}"
           test -n "${CM_KEY_PASSWORD:-}"
+      - name: Verify Maydan production Supabase configuration
+        script: |
+          test "$MAYDAN_ENABLE_CLOUD" = "true"
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          case "$SUPABASE_URL" in https://*.supabase.co) ;; *) exit 1 ;; esac
+          test "$SUPABASE_URL" != "https://culfutvnfyouaibyphtu.supabase.co"
+          case "$SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) exit 1 ;; esac
       - name: Resolve dependencies
         script: flutter pub get
       - name: Format, analyze and test
@@ -104,7 +126,10 @@ workflows:
       - name: Build signed release AAB
         script: |
           flutter build appbundle --release \
-            --dart-define=APP_ENV="$APP_ENV"
+            --dart-define=APP_ENV="$APP_ENV" \
+            --dart-define=MAYDAN_ENABLE_CLOUD="$MAYDAN_ENABLE_CLOUD" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
     artifacts:
       - build/app/outputs/bundle/release/*.aab
 
@@ -114,9 +139,20 @@ workflows:
     instance_type: linux_x2
     environment:
       flutter: stable
+      groups:
+        - MAYDAN_SUPABASE_PROD
       vars:
         APP_ENV: production
+        MAYDAN_ENABLE_CLOUD: "true"
     scripts:
+      - name: Verify Maydan production Supabase configuration
+        script: |
+          test "$MAYDAN_ENABLE_CLOUD" = "true"
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_PUBLISHABLE_KEY"
+          case "$SUPABASE_URL" in https://*.supabase.co) ;; *) exit 1 ;; esac
+          test "$SUPABASE_URL" != "https://culfutvnfyouaibyphtu.supabase.co"
+          case "$SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) exit 1 ;; esac
       - name: Resolve dependencies
         script: flutter pub get
       - name: Format, analyze and test
@@ -124,9 +160,12 @@ workflows:
           dart format .
           flutter analyze --fatal-warnings --no-fatal-infos
           flutter test --reporter expanded
-      - name: Build Web offline preview
+      - name: Build Web release
         script: |
           flutter build web --release \
-            --dart-define=APP_ENV="$APP_ENV"
+            --dart-define=APP_ENV="$APP_ENV" \
+            --dart-define=MAYDAN_ENABLE_CLOUD="$MAYDAN_ENABLE_CLOUD" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
     artifacts:
       - build/web/**

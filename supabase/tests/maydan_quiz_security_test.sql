@@ -167,6 +167,21 @@ begin
     raise exception 'Anonymous users can call an authenticated quiz RPC';
   end if;
 
+  if not has_function_privilege('authenticated','public.join_quiz_tournament(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.start_quiz_tournament(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.admin_create_quiz_tournament(text,text,text,smallint,timestamptz,timestamptz,integer,character)','EXECUTE')
+     or not has_function_privilege('anon','public.list_quiz_tournaments(integer)','EXECUTE')
+     or not has_function_privilege('anon','public.get_quiz_tournament_leaderboard(uuid,integer)','EXECUTE') then
+    raise exception 'Tournament RPC grants are incomplete';
+  end if;
+  if has_function_privilege('anon','public.join_quiz_tournament(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.start_quiz_tournament(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.admin_create_quiz_tournament(text,text,text,smallint,timestamptz,timestamptz,integer,character)','EXECUTE')
+     or has_table_privilege('authenticated','public.quiz_tournament_entries','INSERT')
+     or has_table_privilege('authenticated','public.quiz_tournament_entries','UPDATE') then
+    raise exception 'Tournament participants can bypass protected tournament RPCs';
+  end if;
+
   if has_function_privilege('anon','maydan_private.start_solo_quiz(text,integer,uuid)','EXECUTE')
      or has_function_privilege('authenticated','maydan_private.start_solo_quiz(text,integer,uuid)','EXECUTE')
      or has_function_privilege('anon','maydan_private.submit_solo_quiz_answer(uuid,uuid,text,integer,uuid)','EXECUTE')

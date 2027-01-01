@@ -48,11 +48,13 @@ class QuizRunConfig {
     required this.categoryId,
     this.questionCount = 5,
     this.dailyChallenge = false,
+    this.tournamentId,
   });
 
   final String categoryId;
   final int questionCount;
   final bool dailyChallenge;
+  final String? tournamentId;
 }
 
 class QuizAnswerRecord {
@@ -80,6 +82,7 @@ class QuizRunSummary {
     this.serverVerified = false,
     this.bonusXp = 0,
     this.isDailyChallenge = false,
+    this.isTournament = false,
   });
 
   final String categoryId;
@@ -89,6 +92,7 @@ class QuizRunSummary {
   final bool serverVerified;
   final int bonusXp;
   final bool isDailyChallenge;
+  final bool isTournament;
 
   int get correctCount => answers.where((item) => item.isCorrect).length;
   int get totalCount => answers.length;

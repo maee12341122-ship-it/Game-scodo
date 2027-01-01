@@ -83,11 +83,13 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       _startIdempotencyKey ??= repository.createIdempotencyKey();
       final session = widget.config.dailyChallenge
           ? await repository.startDaily()
-          : await repository.start(
-              categoryId: widget.config.categoryId,
-              questionCount: widget.config.questionCount,
-              idempotencyKey: _startIdempotencyKey!,
-            );
+          : widget.config.tournamentId != null
+              ? await repository.startTournament(widget.config.tournamentId!)
+              : await repository.start(
+                  categoryId: widget.config.categoryId,
+                  questionCount: widget.config.questionCount,
+                  idempotencyKey: _startIdempotencyKey!,
+                );
       if (!mounted) return;
       _serverSession = session;
       if (session.serverNow != null) {
@@ -126,6 +128,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           elapsedSeconds: 0,
           serverVerified: true,
           bonusXp: session.rewardXp,
+          isDailyChallenge: widget.config.dailyChallenge,
+          isTournament: widget.config.tournamentId != null,
         );
         context.go('/quiz/result', extra: summary);
         return;
@@ -414,6 +418,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         elapsedSeconds: elapsed,
         serverVerified: _serverMode,
         bonusXp: _serverMode ? _serverBonusXp : 0,
+        isDailyChallenge: widget.config.dailyChallenge,
+        isTournament: widget.config.tournamentId != null,
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);

@@ -60,6 +60,8 @@ class QuizHomePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 28),
                   _PartyBanner(onTap: () => context.go('/arena')),
+                  const SizedBox(height: 12),
+                  _TournamentBanner(onTap: () => context.push('/tournaments')),
                   const SizedBox(height: 24),
                   const _DailyNote(),
                 ]),
@@ -493,4 +495,66 @@ class _ArenaPatternPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+class _TournamentBanner extends StatelessWidget {
+  const _TournamentBanner({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFE8EAF8),
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(17, 15, 17, 15),
+          child: Row(
+            children: [
+              Container(
+                width: 47,
+                height: 47,
+                decoration: BoxDecoration(
+                  color: MaydanColors.lilac,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Icon(
+                  Icons.emoji_events_rounded,
+                  color: Colors.white,
+                  size: 25,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'البطولات',
+                      style: TextStyle(
+                        color: MaydanColors.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'سجّل ونافس على مركزك بين اللاعبين',
+                      style: TextStyle(
+                        color: MaydanColors.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_back_rounded, color: MaydanColors.ink),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

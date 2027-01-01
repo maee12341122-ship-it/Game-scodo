@@ -12,12 +12,12 @@ void main() {
       );
     });
 
-    test('allows a separate HTTPS development project only when explicitly enabled', () {
+    test('allows a separate development project only when explicitly enabled', () {
       expect(
         AppConfig.isSafeCloudConfiguration(
           environment: 'development',
           explicitlyEnabled: true,
-          url: 'https://maydan-isolated-test.supabase.co',
+          url: 'https://maydan-dev.supabase.co',
           publishableKey: 'sb_publishable_test_value',
         ),
         isTrue,
@@ -26,19 +26,40 @@ void main() {
         AppConfig.isSafeCloudConfiguration(
           environment: 'development',
           explicitlyEnabled: false,
-          url: 'https://maydan-isolated-test.supabase.co',
+          url: 'https://maydan-dev.supabase.co',
           publishableKey: 'sb_publishable_test_value',
         ),
         isFalse,
       );
     });
 
-    test('rejects production mode even with valid public credentials', () {
+    test('allows production only with an explicit non-legacy project', () {
       expect(
         AppConfig.isSafeCloudConfiguration(
           environment: 'production',
           explicitlyEnabled: true,
-          url: 'https://maydan-isolated-test.supabase.co',
+          url: 'https://maydan-prod.supabase.co',
+          publishableKey: 'sb_publishable_production_value',
+        ),
+        isTrue,
+      );
+      expect(
+        AppConfig.isSafeCloudConfiguration(
+          environment: 'production',
+          explicitlyEnabled: false,
+          url: 'https://maydan-prod.supabase.co',
+          publishableKey: 'sb_publishable_production_value',
+        ),
+        isFalse,
+      );
+    });
+
+    test('rejects preview mode even with valid public credentials', () {
+      expect(
+        AppConfig.isSafeCloudConfiguration(
+          environment: 'preview',
+          explicitlyEnabled: true,
+          url: 'https://maydan-preview.supabase.co',
           publishableKey: 'sb_publishable_test_value',
         ),
         isFalse,
@@ -48,7 +69,7 @@ void main() {
     test('rejects the legacy project even if cloud is explicitly enabled', () {
       expect(
         AppConfig.isSafeCloudConfiguration(
-          environment: 'development',
+          environment: 'production',
           explicitlyEnabled: true,
           url: 'https://culfutvnfyouaibyphtu.supabase.co',
           publishableKey: 'sb_publishable_test_value',
@@ -62,7 +83,7 @@ void main() {
         AppConfig.isSafeCloudConfiguration(
           environment: 'development',
           explicitlyEnabled: true,
-          url: 'http://maydan-isolated-test.supabase.co',
+          url: 'http://maydan-dev.supabase.co',
           publishableKey: 'sb_publishable_test_value',
         ),
         isFalse,
@@ -71,7 +92,7 @@ void main() {
         AppConfig.isSafeCloudConfiguration(
           environment: 'development',
           explicitlyEnabled: true,
-          url: 'https://maydan-isolated-test.supabase.co',
+          url: 'https://maydan-dev.supabase.co',
           publishableKey: 'service_role_not_allowed',
         ),
         isFalse,

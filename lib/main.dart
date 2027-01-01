@@ -19,6 +19,7 @@ import 'quiz/quiz_play_page.dart';
 import 'quiz/quiz_result_page.dart';
 import 'quiz/quiz_settings_page.dart';
 import 'quiz/quiz_setup_page.dart';
+import 'quiz/tournaments_page.dart';
 
 
 Future<void> main() async {
@@ -103,6 +104,10 @@ final GoRouter _router = GoRouter(
         if (result is QuizRunSummary) return QuizResultPage(result: result);
         return const _MissingResultPage();
       },
+    ),
+    GoRoute(
+      path: '/tournaments',
+      builder: (context, state) => TournamentsPage(cloudReady: maydanCloudReady),
     ),
     GoRoute(
       path: '/online',

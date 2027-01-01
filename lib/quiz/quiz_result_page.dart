@@ -11,11 +11,13 @@ class QuizResultPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final category = QuizQuestionBank.categoryById(result.categoryId);
-    final runTitle = result.isDailyChallenge
-        ? result.serverVerified
-            ? 'تحدي اليوم الرسمي'
-            : 'تدريب يومي محلي'
-        : category.title;
+    final runTitle = result.isTournament
+        ? 'بطولة مِيدان'
+        : result.isDailyChallenge
+            ? result.serverVerified
+                ? 'تحدي اليوم الرسمي'
+                : 'تدريب يومي محلي'
+            : category.title;
     final perfect = result.accuracy == 100;
     return Scaffold(
       body: SafeArea(
@@ -25,9 +27,11 @@ class QuizResultPage extends StatelessWidget {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
-                onPressed: () => context.go('/'),
+                onPressed: () => context.go(
+                  result.isTournament ? '/tournaments' : '/',
+                ),
                 icon: const Icon(Icons.arrow_forward_rounded),
-                label: const Text('الرئيسية'),
+                label: Text(result.isTournament ? 'البطولات' : 'الرئيسية'),
               ),
             ),
             const SizedBox(height: 16),
