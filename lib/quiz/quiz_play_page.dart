@@ -992,3 +992,4 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
     }
     if (mounted) context.go('/');
   }
+}
