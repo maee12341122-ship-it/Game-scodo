@@ -20,14 +20,46 @@ class ServerQuizQuestion {
   final DateTime? activatedAt;
 }
 
+class ServerQuizPreviousAnswer {
+  const ServerQuizPreviousAnswer({
+    required this.position,
+    required this.selectedOptionKey,
+    required this.correctOptionKey,
+    required this.isCorrect,
+    required this.pointsEarned,
+    required this.elapsedMilliseconds,
+    required this.explanation,
+  });
+
+  final int position;
+  final String selectedOptionKey;
+  final String correctOptionKey;
+  final bool isCorrect;
+  final int pointsEarned;
+  final int elapsedMilliseconds;
+  final String explanation;
+}
+
 class ServerQuizSession {
   const ServerQuizSession({
     required this.id,
     required this.questions,
+    this.currentQuestionNumber = 1,
+    this.score = 0,
+    this.correctCount = 0,
+    this.isCompleted = false,
+    this.rewardXp = 0,
+    this.previousAnswers = const <ServerQuizPreviousAnswer>[],
   });
 
   final String id;
   final List<ServerQuizQuestion> questions;
+  final int currentQuestionNumber;
+  final int score;
+  final int correctCount;
+  final bool isCompleted;
+  final int rewardXp;
+  final List<ServerQuizPreviousAnswer> previousAnswers;
 }
 
 class ServerQuizAnswer {
@@ -74,7 +106,26 @@ class QuizSessionRepository {
         'p_idempotency_key': idempotencyKey,
       },
     );
+    return _parseSession(
+      response,
+      expectedQuestionCount: questionCount,
+    );
+  }
 
+  Future<ServerQuizSession> startDaily() async {
+    final response = await _client.rpc<Map<String, dynamic>>(
+      'start_daily_quiz',
+    );
+    return _parseSession(
+      response,
+      expectedQuestionCount: (response['question_count'] as num?)?.toInt(),
+    );
+  }
+
+  ServerQuizSession _parseSession(
+    Map<String, dynamic> response, {
+    int? expectedQuestionCount,
+  }) {
     final sessionId = response['session_id']?.toString();
     final rawQuestions = response['questions'];
     if (sessionId == null || sessionId.isEmpty || rawQuestions is! List) {
@@ -128,15 +179,55 @@ class QuizSessionRepository {
       );
     }
 
-    if (questions.length != questionCount) {
+    if (questions.isEmpty) {
+      throw const FormatException('A server quiz must contain at least one question.');
+    }
+    if (expectedQuestionCount != null &&
+        questions.length != expectedQuestionCount) {
       throw FormatException(
-        'Expected $questionCount questions, received ${questions.length}.',
+        'Expected $expectedQuestionCount questions, received ${questions.length}.',
       );
     }
 
+    final previousAnswers = <ServerQuizPreviousAnswer>[];
+    final rawAnswers = response['answers'];
+    if (rawAnswers is List) {
+      for (final raw in rawAnswers) {
+        if (raw is! Map) continue;
+        final answer = raw.map((key, value) => MapEntry(key.toString(), value));
+        final selectedKey = answer['selected_option_key']?.toString() ?? '';
+        final correctKey = answer['correct_option_key']?.toString() ?? '';
+        final isCorrect = answer['is_correct'];
+        if (selectedKey.isEmpty || correctKey.isEmpty || isCorrect is! bool) {
+          continue;
+        }
+        previousAnswers.add(
+          ServerQuizPreviousAnswer(
+            position: (answer['position'] as num?)?.toInt() ?? 0,
+            selectedOptionKey: selectedKey,
+            correctOptionKey: correctKey,
+            isCorrect: isCorrect,
+            pointsEarned: (answer['points_earned'] as num?)?.toInt() ?? 0,
+            elapsedMilliseconds: (answer['elapsed_ms'] as num?)?.toInt() ?? 0,
+            explanation: answer['explanation_ar']?.toString() ?? '',
+          ),
+        );
+      }
+    }
+
+    final sessionStatus = response['session_status']?.toString() ?? 'in_progress';
     return ServerQuizSession(
       id: sessionId,
       questions: List<ServerQuizQuestion>.unmodifiable(questions),
+      currentQuestionNumber:
+          (response['current_question_number'] as num?)?.toInt() ?? 1,
+      score: (response['score'] as num?)?.toInt() ?? 0,
+      correctCount: (response['correct_count'] as num?)?.toInt() ?? 0,
+      isCompleted:
+          response['is_completed'] == true || sessionStatus == 'completed',
+      rewardXp: (response['reward_xp'] as num?)?.toInt() ?? 0,
+      previousAnswers:
+          List<ServerQuizPreviousAnswer>.unmodifiable(previousAnswers),
     );
   }
 

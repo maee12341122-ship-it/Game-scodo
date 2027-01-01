@@ -47,10 +47,12 @@ class QuizRunConfig {
   const QuizRunConfig({
     required this.categoryId,
     this.questionCount = 5,
+    this.dailyChallenge = false,
   });
 
   final String categoryId;
   final int questionCount;
+  final bool dailyChallenge;
 }
 
 class QuizAnswerRecord {
@@ -76,6 +78,7 @@ class QuizRunSummary {
     required this.score,
     required this.elapsedSeconds,
     this.serverVerified = false,
+    this.bonusXp = 0,
   });
 
   final String categoryId;
@@ -83,14 +86,16 @@ class QuizRunSummary {
   final int score;
   final int elapsedSeconds;
   final bool serverVerified;
+  final int bonusXp;
 
   int get correctCount => answers.where((item) => item.isCorrect).length;
   int get totalCount => answers.length;
   int get accuracy => totalCount == 0
       ? 0
       : ((correctCount / totalCount) * 100).round();
-  int get xpEarned =>
-      serverVerified ? score : correctCount * 12 + (accuracy == 100 ? 20 : 0);
+  int get xpEarned => serverVerified
+      ? score + bonusXp
+      : correctCount * 12 + (accuracy == 100 ? 20 : 0);
 }
 
 class PlayerStats {

@@ -17,6 +17,7 @@ class LeaderboardPage extends StatefulWidget {
 
 class _LeaderboardPageState extends State<LeaderboardPage> {
   late Future<List<Map<String, dynamic>>> _future;
+  bool _dailyMode = false;
 
   @override
   void initState() {
@@ -26,14 +27,21 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
 
   Future<List<Map<String, dynamic>>> _loadLeaderboard() async {
     if (!widget.cloudReady) return <Map<String, dynamic>>[];
-    final response = await Supabase.instance.client.rpc<List<dynamic>>(
-      'get_quiz_leaderboard',
-      params: {'p_limit': 50, 'p_country_code': null},
-    );
+    final response = _dailyMode
+        ? await Supabase.instance.client.rpc<List<dynamic>>(
+            'get_daily_challenge_leaderboard',
+            params: {
+              'p_challenge_date': null,
+              'p_limit': 50,
+            },
+          )
+        : await Supabase.instance.client.rpc<List<dynamic>>(
+            'get_quiz_leaderboard',
+            params: {'p_limit': 50, 'p_country_code': null},
+          );
     return response
-        .whereType<Map>()
-        .map((row) => row.map((key, value) => MapEntry(key.toString(), value))
-            .cast<String, dynamic>())
+        .whereType<Map<String, dynamic>>()
+        .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
   }
 
@@ -63,7 +71,27 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                       color: MaydanColors.muted,
                     ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: _modeButton(
+                      label: 'الترتيب العام',
+                      selected: !_dailyMode,
+                      onPressed: () => _changeMode(false),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _modeButton(
+                      label: 'تحدي اليوم',
+                      selected: _dailyMode,
+                      onPressed: () => _changeMode(true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
               FutureBuilder<List<Map<String, dynamic>>>(
                 future: _future,
                 builder: (context, snapshot) {
@@ -83,7 +111,10 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _TopThree(rows: rows.take(3).toList()),
+                      _TopThree(
+                        rows: rows.take(3).toList(),
+                        dailyMode: _dailyMode,
+                      ),
                       const SizedBox(height: 24),
                       Text(
                         'أفضل اللاعبين',
@@ -121,6 +152,30 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         ),
       ),
     );
+  }
+
+  void _changeMode(bool daily) {
+    if (_dailyMode == daily) return;
+    setState(() {
+      _dailyMode = daily;
+      _future = _loadLeaderboard();
+    });
+  }
+
+  Widget _modeButton({
+    required String label,
+    required bool selected,
+    required VoidCallback onPressed,
+  }) {
+    return selected
+        ? FilledButton(
+            onPressed: onPressed,
+            child: Text(label),
+          )
+        : OutlinedButton(
+            onPressed: onPressed,
+            child: Text(label),
+          );
   }
 
   Widget _offlineCard() {
@@ -205,8 +260,11 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     final rank = (row['rank_position'] as num?)?.toInt() ?? 0;
     final name = row['display_name']?.toString() ?? 'لاعب ميدان';
     final username = row['username']?.toString() ?? '';
-    final xp = (row['total_xp'] as num?)?.toInt() ?? 0;
+    final xp = ((row[_dailyMode ? 'score' : 'total_xp'] as num?)?.toInt() ?? 0);
     final quizzes = (row['total_quizzes'] as num?)?.toInt() ?? 0;
+    final detail = _dailyMode
+        ? ((row['correct_count'] as num?)?.toInt() ?? 0).toString() + ' إجابات صحيحة'
+        : quizzes.toString() + ' مسابقات';
     final country = row['country_code']?.toString().trim() ?? '';
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
@@ -250,7 +308,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$quizzes مسابقات',
+                  detail,
                   style: const TextStyle(color: MaydanColors.muted, fontSize: 10),
                 ),
               ],
@@ -267,9 +325,9 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   fontWeight: FontWeight.w900,
                 ),
               ),
-              const Text(
-                'XP',
-                style: TextStyle(
+              Text(
+                _dailyMode ? 'نقطة' : 'XP',
+                style: const TextStyle(
                   color: MaydanColors.coral,
                   fontSize: 9,
                   fontWeight: FontWeight.w900,
@@ -284,14 +342,29 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
 }
 
 class _TopThree extends StatelessWidget {
-  const _TopThree({required this.rows});
+  const _TopThree({
+    required this.rows,
+    required this.dailyMode,
+  });
   final List<Map<String, dynamic>> rows;
+  final bool dailyMode;
+
+  int _points(Map<String, dynamic> row) =>
+      (row[dailyMode ? 'score' : 'total_xp'] as num?)?.toInt() ?? 0;
 
   @override
   Widget build(BuildContext context) {
     if (rows.length < 3) {
       return Column(
-        children: rows.map((row) => _PodiumCompactRow(row: row)).toList(),
+        children: rows
+            .map(
+              (row) => _PodiumCompactRow(
+                row: row,
+                points: _points(row),
+                dailyMode: dailyMode,
+              ),
+            )
+            .toList(),
       );
     }
     final podium = [rows[1], rows[0], rows[2]];
@@ -309,7 +382,7 @@ class _TopThree extends StatelessWidget {
           final row = podium[index];
           final rank = (row['rank_position'] as num?)?.toInt() ?? 0;
           final name = row['display_name']?.toString() ?? 'لاعب';
-          final xp = (row['total_xp'] as num?)?.toInt() ?? 0;
+          final xp = _points(row);
           final color = colors[index];
           return Expanded(
             child: Padding(
@@ -334,7 +407,7 @@ class _TopThree extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    xp.toString() + ' XP',
+                    xp.toString() + (dailyMode ? ' نقطة' : ' XP'),
                     style: const TextStyle(color: Color(0xFFD5DCE7), fontSize: 10),
                   ),
                   const SizedBox(height: 8),
@@ -366,14 +439,20 @@ class _TopThree extends StatelessWidget {
 }
 
 class _PodiumCompactRow extends StatelessWidget {
-  const _PodiumCompactRow({required this.row});
+  const _PodiumCompactRow({
+    required this.row,
+    required this.points,
+    required this.dailyMode,
+  });
   final Map<String, dynamic> row;
+  final int points;
+  final bool dailyMode;
 
   @override
   Widget build(BuildContext context) {
     final rank = (row['rank_position'] as num?)?.toInt() ?? 0;
     final name = row['display_name']?.toString() ?? 'لاعب ميدان';
-    final xp = (row['total_xp'] as num?)?.toInt() ?? 0;
+    final xp = points;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
@@ -401,7 +480,7 @@ class _PodiumCompactRow extends StatelessWidget {
             ),
           ),
           Text(
-            '$xp XP',
+            '$xp ${dailyMode ? 'نقطة' : 'XP'}',
             style: const TextStyle(
               color: Color(0xFFD5DCE7),
               fontWeight: FontWeight.w800,

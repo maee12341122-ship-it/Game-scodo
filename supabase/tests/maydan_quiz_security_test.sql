@@ -91,6 +91,22 @@ begin
     raise exception 'Maydan Auth provisioning trigger is not SECURITY DEFINER';
   end if;
 
+  if to_regclass('maydan_private.quiz_daily_question_assignments') is null then
+    raise exception 'Private fixed daily-question assignment table is missing';
+  end if;
+  if has_table_privilege('anon','maydan_private.quiz_daily_question_assignments','SELECT')
+     or has_table_privilege('authenticated','maydan_private.quiz_daily_question_assignments','SELECT') then
+    raise exception 'An API role can directly read the shared daily question assignment table';
+  end if;
+  if not has_function_privilege('authenticated','public.start_daily_quiz()','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_daily_challenge_leaderboard(date,integer)','EXECUTE')
+     or not has_function_privilege('anon','public.get_daily_challenge_leaderboard(date,integer)','EXECUTE') then
+    raise exception 'Daily challenge RPC grants are incomplete';
+  end if;
+  if has_function_privilege('anon','public.start_daily_quiz()','EXECUTE') then
+    raise exception 'Anonymous users can start official daily challenge attempts';
+  end if;
+
   if not has_function_privilege('authenticated','public.get_quiz_room_state(uuid)','EXECUTE')
      or not has_function_privilege('authenticated','public.start_quiz_room(uuid,integer)','EXECUTE')
      or not has_function_privilege('authenticated','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE')

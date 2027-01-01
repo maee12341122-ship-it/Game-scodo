@@ -40,6 +40,27 @@ void main() {
       expect(summary.xpEarned, 12);
     });
 
+    test('daily server XP includes the server-issued reward bonus', () {
+      const summary = QuizRunSummary(
+        categoryId: 'mixed',
+        answers: [
+          QuizAnswerRecord(
+            question: question,
+            selectedIndex: 0,
+            isCorrect: true,
+            points: 100,
+            elapsedSeconds: 4,
+          ),
+        ],
+        score: 100,
+        elapsedSeconds: 20,
+        serverVerified: true,
+        bonusXp: 50,
+      );
+
+      expect(summary.xpEarned, 150);
+    });
+
     test('server-verified XP uses the authoritative score', () {
       const summary = QuizRunSummary(
         categoryId: 'culture',

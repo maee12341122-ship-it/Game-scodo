@@ -28,6 +28,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   int _index = 0;
   int _secondsLeft = _secondsPerQuestion;
   int _score = 0;
+  int _serverBonusXp = 0;
   int? _selectedIndex;
   bool _locked = false;
   bool _loading = true;
@@ -76,15 +77,15 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     if (repository == null) return;
     try {
       _startIdempotencyKey ??= repository.createIdempotencyKey();
-      final session = await repository.start(
-        categoryId: widget.config.categoryId,
-        questionCount: widget.config.questionCount,
-        idempotencyKey: _startIdempotencyKey!,
-      );
+      final session = widget.config.dailyChallenge
+          ? await repository.startDaily()
+          : await repository.start(
+              categoryId: widget.config.categoryId,
+              questionCount: widget.config.questionCount,
+              idempotencyKey: _startIdempotencyKey!,
+            );
       if (!mounted) return;
       _serverSession = session;
-      _currentServerQuestionActivatedAt =
-          session.questions.isEmpty ? null : session.questions.first.activatedAt;
       _questions = session.questions.map((question) {
         return QuizQuestion(
           id: question.id,
@@ -93,9 +94,35 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           options: question.optionLabels,
           correctIndex: -1,
           explanation: '',
-          sourceLabel: 'محتوى ميدان',
+          sourceLabel: widget.config.dailyChallenge
+              ? 'تحدي اليوم'
+              : 'محتوى ميدان',
         );
       }).toList(growable: false);
+      _index = (session.currentQuestionNumber - 1)
+          .clamp(0, _questions.length - 1)
+          .toInt();
+      _score = session.score;
+      _serverBonusXp = session.rewardXp;
+      _records
+        ..clear()
+        ..addAll(_restorePreviousAnswers(session));
+      _currentServerQuestionActivatedAt =
+          _questions.isEmpty ? null : session.questions[_index].activatedAt;
+
+      if (session.isCompleted) {
+        final summary = QuizRunSummary(
+          categoryId: widget.config.categoryId,
+          answers: List<QuizAnswerRecord>.unmodifiable(_records),
+          score: session.score,
+          elapsedSeconds: 0,
+          serverVerified: true,
+          bonusXp: session.rewardXp,
+        );
+        context.go('/quiz/result', extra: summary);
+        return;
+      }
+
       setState(() {
         _loading = false;
         _loadError = null;
@@ -114,6 +141,44 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         _loadError = 'تعذر تحميل أسئلة المسابقة. تحقق من الاتصال وحاول مجددًا.';
       });
     }
+  }
+
+  List<QuizAnswerRecord> _restorePreviousAnswers(ServerQuizSession session) {
+    final records = <QuizAnswerRecord>[];
+    for (final answer in session.previousAnswers) {
+      final questionIndex = answer.position - 1;
+      if (questionIndex < 0 || questionIndex >= session.questions.length) {
+        continue;
+      }
+      final serverQuestion = session.questions[questionIndex];
+      final selectedIndex =
+          serverQuestion.optionKeys.indexOf(answer.selectedOptionKey);
+      final correctIndex =
+          serverQuestion.optionKeys.indexOf(answer.correctOptionKey);
+      if (correctIndex < 0) continue;
+
+      final question = QuizQuestion(
+        id: serverQuestion.id,
+        categoryId: widget.config.categoryId,
+        prompt: serverQuestion.prompt,
+        options: serverQuestion.optionLabels,
+        correctIndex: correctIndex,
+        explanation: answer.explanation,
+        sourceLabel: widget.config.dailyChallenge
+            ? 'تحدي اليوم'
+            : 'محتوى ميدان',
+      );
+      records.add(
+        QuizAnswerRecord(
+          question: question,
+          selectedIndex: selectedIndex,
+          isCorrect: answer.isCorrect,
+          points: answer.pointsEarned,
+          elapsedSeconds: (answer.elapsedMilliseconds / 1000).round(),
+        ),
+      );
+    }
+    return records;
   }
 
   String _friendlySessionError(String message) {
@@ -139,6 +204,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       _records.clear();
       _index = 0;
       _score = 0;
+      _serverBonusXp = 0;
       _selectedIndex = null;
       _locked = false;
       _serverFeedback = null;
@@ -336,6 +402,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         score: _score,
         elapsedSeconds: elapsed,
         serverVerified: _serverMode,
+        bonusXp: _serverMode ? _serverBonusXp : 0,
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);
@@ -438,7 +505,9 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          title: Text(category.title),
+          title: Text(
+            widget.config.dailyChallenge ? 'تحدي اليوم' : category.title,
+          ),
           actions: [
             TextButton(
               onPressed: () => _confirmExit(),
@@ -520,7 +589,11 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
                     ),
                     const Spacer(),
                     Text(
-                      '20 ثانية لكل سؤال',
+                      widget.config.dailyChallenge && !_serverMode
+                          ? 'تدريب محلي — لا يدخل ترتيب اليوم'
+                          : widget.config.dailyChallenge
+                              ? 'التحدي اليومي الرسمي'
+                              : '20 ثانية لكل سؤال',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
