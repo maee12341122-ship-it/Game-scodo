@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -15,7 +16,9 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _displayName = TextEditingController();
   bool _createAccount = false;
+  bool _confirmationPending = false;
   bool _busy = false;
   bool _obscure = true;
   String? _message;
@@ -25,6 +28,7 @@ class _AuthPageState extends State<AuthPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _displayName.dispose();
     super.dispose();
   }
 
@@ -58,12 +62,17 @@ class _AuthPageState extends State<AuthPage> {
         final response = await client.auth.signUp(
           email: email,
           password: password,
+          data: {
+            if (_displayName.text.trim().isNotEmpty)
+              'display_name': _displayName.text.trim(),
+          },
         );
         if (response.session == null) {
           if (!mounted) return;
           setState(() {
             _error = false;
-            _message = 'تم إنشاء الطلب. تحقق من بريدك لتأكيد الحساب، ثم سجّل الدخول.';
+            _confirmationPending = true;
+            _message = 'تم إنشاء الحساب. افتح رسالة التأكيد في بريدك، ثم سجّل الدخول.';
           });
           return;
         }
@@ -83,6 +92,85 @@ class _AuthPageState extends State<AuthPage> {
       setState(() {
         _error = true;
         _message = 'تعذر إكمال العملية. تحقق من الاتصال وحاول مجددًا.';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String get _recoveryRedirect => kIsWeb
+      ? Uri.base.resolve('/account/recovery').toString()
+      : 'maydan://auth';
+
+  Future<void> _resendConfirmation() async {
+    final email = _email.text.trim();
+    if (!widget.cloudReady || email.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await Supabase.instance.client.auth.resend(
+        type: OtpType.signup,
+        email: email,
+      );
+      if (!mounted) return;
+      setState(() {
+        _error = false;
+        _confirmationPending = true;
+        _message = 'أُرسل رابط تأكيد جديد إن كان الطلب متاحًا. تحقق من بريدك.';
+      });
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = true;
+        _message = _friendlyError(error.message);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = true;
+        _message = 'تعذر إعادة إرسال الرابط. تحقق من الاتصال وحاول مجددًا.';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestPasswordReset() async {
+    final email = _email.text.trim();
+    if (!widget.cloudReady || !email.contains('@') || _busy) {
+      setState(() {
+        _error = true;
+        _message = 'أدخل بريدك الإلكتروني أولًا.';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await Supabase.instance.client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: _recoveryRedirect,
+      );
+      if (!mounted) return;
+      setState(() {
+        _error = false;
+        _message = 'إن كان البريد مسجلًا، فسيصلك رابط لإعادة تعيين كلمة المرور.';
+      });
+    } on AuthException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = true;
+        _message = _friendlyError(error.message);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = true;
+        _message = 'تعذر إرسال طلب الاستعادة. تحقق من الاتصال وحاول مجددًا.';
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -138,6 +226,18 @@ class _AuthPageState extends State<AuthPage> {
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: MaydanColors.muted),
             ),
             const SizedBox(height: 25),
+            if (_createAccount) ...[
+              TextField(
+                controller: _displayName,
+                textCapitalization: TextCapitalization.words,
+                maxLength: 24,
+                decoration: const InputDecoration(
+                  labelText: 'الاسم المعروض (اختياري)',
+                  prefixIcon: Icon(Icons.badge_outlined),
+                ),
+              ),
+              const SizedBox(height: 9),
+            ],
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
@@ -162,6 +262,23 @@ class _AuthPageState extends State<AuthPage> {
               ),
             ),
             const SizedBox(height: 17),
+            if (!_createAccount)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: _busy ? null : _requestPasswordReset,
+                  child: const Text('نسيت كلمة المرور؟'),
+                ),
+              ),
+            if (_createAccount && _confirmationPending)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _resendConfirmation,
+                  icon: const Icon(Icons.mark_email_unread_outlined),
+                  label: const Text('إعادة إرسال رسالة التأكيد'),
+                ),
+              ),
             if (_message != null)
               Container(
                 padding: const EdgeInsets.all(13),
@@ -193,6 +310,7 @@ class _AuthPageState extends State<AuthPage> {
                   ? null
                   : () => setState(() {
                         _createAccount = !_createAccount;
+                        _confirmationPending = false;
                         _message = null;
                       }),
               child: Text(
