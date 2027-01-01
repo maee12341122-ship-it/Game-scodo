@@ -18,6 +18,7 @@ void main() {
 
     expect(find.text('مِيدان'), findsOneWidget);
     expect(find.text('160'), findsOneWidget);
+    expect(find.text('سؤال تدريبي'), findsOneWidget);
     final homeScroll = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text('اختر ميدانك'),
