@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mind_orbit/features/games/presentation/game_text.dart';
 
@@ -14,6 +14,7 @@ void main() {
             Locale('ar'),
             Locale('en'),
           ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: Builder(
             builder: (context) => Scaffold(
               body: Text(gameText(context, 'مرحبا', 'Hello')),
