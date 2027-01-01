@@ -129,11 +129,10 @@ void main() {
     expect(await store.loadDraftSession('culture'), isNull);
   });
 
-  test('removes a malformed draft without blocking future local sessions', () async {
-    await store.saveDraftSession('science', {'not': 'a valid session'});
-    final result = await store.loadDraftSession('science');
-    expect(result, isNotNull);
-    await store.clearDraftSession('science');
+  test('removes a corrupted draft without blocking future local sessions', () async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString('maydan.player.draft.v1.science', '{broken-json');
     expect(await store.loadDraftSession('science'), isNull);
+    expect(preferences.getString('maydan.player.draft.v1.science'), isNull);
   });
 }
