@@ -227,6 +227,21 @@ begin
         raise exception 'Identical answer replay did not preserve the next activation: %',v_replay;
       end if;
 
+      v_replay := public.submit_solo_quiz_answer(
+        v_session_id,
+        v_question,
+        'A',
+        5000,
+        gen_random_uuid()
+      );
+      if coalesce((v_replay ->> 'idempotent_replay')::boolean,false) is not true
+         or coalesce((v_replay ->> 'is_correct')::boolean,false) is not true
+         or (v_replay ->> 'points_earned')::integer <> 100
+         or (v_replay ->> 'timed_out')::boolean is not false then
+        raise exception 'A second request id did not preserve the already accepted answer: %',
+          v_replay;
+      end if;
+
       begin
         perform public.submit_solo_quiz_answer(
           v_session_id,
@@ -291,6 +306,28 @@ begin
   v_timeout_session_id := (v_timeout_payload ->> 'session_id')::uuid;
   select question_id into v_timeout_question_id
   from maydan_private.quiz_session_questions
+  where session_id=v_timeout_session_id and position=1;
+
+  update maydan_private.quiz_session_questions
+  set activated_at=null
+  where session_id=v_timeout_session_id and position=1;
+
+  begin
+    perform public.submit_solo_quiz_answer(
+      v_timeout_session_id,
+      v_timeout_question_id,
+      'A',
+      1000,
+      gen_random_uuid()
+    );
+    raise exception 'An answer was accepted before the question activation timestamp existed';
+  exception
+    when sqlstate '55000' then
+      null;
+  end;
+
+  update maydan_private.quiz_session_questions
+  set activated_at=clock_timestamp()
   where session_id=v_timeout_session_id and position=1;
 
   begin

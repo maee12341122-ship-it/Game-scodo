@@ -62,10 +62,6 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     if (_serverMode) {
       _repository = QuizSessionRepository(Supabase.instance.client);
       unawaited(_loadServerSession());
-    } else if (widget.config.tournamentId != null) {
-      _loading = false;
-      _loadError = 'البطولات تتطلب اتصالًا بحساب مِيدان. أعد تسجيل الدخول ثم حاول مجددًا.';
-      _questions = <QuizQuestion>[];
     } else {
       _loadLocalSession();
     }
@@ -87,13 +83,11 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
       _startIdempotencyKey ??= repository.createIdempotencyKey();
       final session = widget.config.dailyChallenge
           ? await repository.startDaily()
-          : widget.config.tournamentId != null
-              ? await repository.startTournament(widget.config.tournamentId!)
-              : await repository.start(
-                  categoryId: widget.config.categoryId,
-                  questionCount: widget.config.questionCount,
-                  idempotencyKey: _startIdempotencyKey!,
-                );
+          : await repository.start(
+              categoryId: widget.config.categoryId,
+              questionCount: widget.config.questionCount,
+              idempotencyKey: _startIdempotencyKey!,
+            );
       if (!mounted) return;
       _serverSession = session;
       if (session.serverNow != null) {
@@ -132,8 +126,6 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
           elapsedSeconds: 0,
           serverVerified: true,
           bonusXp: session.rewardXp,
-          isDailyChallenge: widget.config.dailyChallenge,
-          isTournament: widget.config.tournamentId != null,
         );
         context.go('/quiz/result', extra: summary);
         return;
@@ -422,8 +414,6 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         elapsedSeconds: elapsed,
         serverVerified: _serverMode,
         bonusXp: _serverMode ? _serverBonusXp : 0,
-        isDailyChallenge: widget.config.dailyChallenge,
-        isTournament: widget.config.tournamentId != null,
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);

@@ -9,8 +9,11 @@ class AppConfig {
   static const bool cloudExplicitlyEnabled =
       bool.fromEnvironment('MAYDAN_ENABLE_CLOUD', defaultValue: false);
 
-  static bool isLegacyProductionProject(String url) =>
-      Uri.tryParse(url)?.host.startsWith('culfutvnfyouaibyphtu.') ?? false;
+  static bool isLegacyProductionProject(String url) {
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        uri.host.toLowerCase().startsWith('culfutvnfyouaibyphtu.');
+  }
 
   static bool isSafeCloudConfiguration({
     required String environment,
@@ -18,11 +21,14 @@ class AppConfig {
     required String url,
     required String publishableKey,
   }) {
+    final uri = Uri.tryParse(url);
     final allowedEnvironment =
         environment == 'development' || environment == 'production';
     return allowedEnvironment &&
         explicitlyEnabled &&
-        url.startsWith('https://') &&
+        uri != null &&
+        uri.scheme == 'https' &&
+        uri.host.isNotEmpty &&
         publishableKey.startsWith('sb_publishable_') &&
         !isLegacyProductionProject(url);
   }

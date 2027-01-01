@@ -306,6 +306,7 @@ begin
       where q.question_id=v_existing.question_id;
 
       v_server_now := clock_timestamp();
+      v_server_now := clock_timestamp();
       return jsonb_build_object(
         'is_correct',v_existing.is_correct,
         'correct_option_key',v_existing.correct_option_key,
@@ -314,6 +315,8 @@ begin
         'correct_count',v_session.correct_count,
         'session_status',v_session.status,
         'explanation_ar',v_replay_explanation,
+        'timed_out',v_existing.elapsed_ms >= 20000
+          or v_existing.selected_option_key='__timeout__',
         'next_question_activated_at',(
           select next_question.activated_at
           from maydan_private.quiz_session_questions next_question
@@ -330,6 +333,10 @@ begin
   select sq.activated_at into v_question_activated_at
   from maydan_private.quiz_session_questions sq
   where sq.session_id=p_session_id and sq.question_id=p_question_id;
+
+  if v_question_activated_at is null then
+    raise exception 'question_not_activated' using errcode='55000';
+  end if;
 
   v_elapsed_authoritative := greatest(
     0,

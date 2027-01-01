@@ -126,17 +126,6 @@ class QuizSessionRepository {
     );
   }
 
-  Future<ServerQuizSession> startTournament(String tournamentId) async {
-    final response = await _client.rpc<Map<String, dynamic>>(
-      'start_quiz_tournament',
-      params: {'p_tournament_id': tournamentId},
-    );
-    return _parseSession(
-      response,
-      expectedQuestionCount: (response['question_count'] as num?)?.toInt(),
-    );
-  }
-
   ServerQuizSession _parseSession(
     Map<String, dynamic> response, {
     int? expectedQuestionCount,
