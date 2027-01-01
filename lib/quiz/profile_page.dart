@@ -629,7 +629,7 @@ class _AchievementsSection extends StatelessWidget {
       ),
       _AchievementData(
         title: 'إتقان كامل',
-        subtitle: 'أجب عن 5 أسئلة صحيحة متتالية في سجل النتائج',
+        subtitle: 'حافظ على دقة 100% في خمس إجابات أو أكثر',
         icon: Icons.workspace_premium_rounded,
         unlocked: stats.totalQuestions >= 5 &&
             stats.totalCorrect >= 5 &&
