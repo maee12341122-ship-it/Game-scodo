@@ -92,4 +92,48 @@ void main() {
     expect(await store.loadRecentResults(), hasLength(30));
     expect((await store.loadStats()).totalQuizzes, 35);
   });
+  test('persists, restores and clears a resumable guest round draft', () async {
+    final draft = <String, Object?>{
+      'questionCount': 5,
+      'trainingDifficulty': 1,
+      'questionIds': ['cu-001', 'cu-006', 'cu-007', 'cu-014', 'cu-002'],
+      'currentIndex': 2,
+      'score': 245,
+      'secondsLeft': 13,
+      'selectedIndex': null,
+      'locked': false,
+      'startedAt': '2027-01-01T06:00:00.000Z',
+      'answers': [
+        {
+          'questionId': 'cu-001',
+          'selectedIndex': 1,
+          'isCorrect': true,
+          'points': 115,
+          'elapsedSeconds': 5,
+        },
+        {
+          'questionId': 'cu-006',
+          'selectedIndex': 0,
+          'isCorrect': true,
+          'points': 130,
+          'elapsedSeconds': 4,
+        },
+      ],
+    };
+
+    await store.saveDraftSession('culture', draft);
+    expect(await store.loadDraftSession('culture'), equals(draft));
+    expect(await store.loadDraftSession('sports'), isNull);
+
+    await store.clearDraftSession('culture');
+    expect(await store.loadDraftSession('culture'), isNull);
+  });
+
+  test('removes a malformed draft without blocking future local sessions', () async {
+    await store.saveDraftSession('science', {'not': 'a valid session'});
+    final result = await store.loadDraftSession('science');
+    expect(result, isNotNull);
+    await store.clearDraftSession('science');
+    expect(await store.loadDraftSession('science'), isNull);
+  });
 }
