@@ -66,7 +66,7 @@ class _TournamentsPageState extends State<TournamentsPage> {
       params: {'p_limit': 60},
     );
     return result
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
   }
@@ -136,7 +136,7 @@ class _TournamentsPageState extends State<TournamentsPage> {
   Future<void> _showLeaderboard(Map<String, dynamic> tournament) async {
     final id = tournament['tournament_id']?.toString();
     if (id == null) return;
-    showModalBottomSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -702,7 +702,7 @@ class _TournamentLeaderboardState extends State<_TournamentLeaderboard> {
       params: {'p_tournament_id': widget.tournamentId, 'p_limit': 50},
     );
     return result
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
   }
