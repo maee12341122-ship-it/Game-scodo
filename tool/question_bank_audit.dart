@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import '../lib/quiz/question_bank.dart';
+import 'package:maydan_quiz/quiz/question_bank.dart';
 
 void main() {
   final errors = <String>[];

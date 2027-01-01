@@ -271,7 +271,7 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
     );
     if (_used.length == _boardCategories.length * _values.length) {
       await Future<void>.delayed(const Duration(milliseconds: 350));
-      if (mounted) _showWinner();
+      if (mounted) await _showWinner();
     }
   }
 

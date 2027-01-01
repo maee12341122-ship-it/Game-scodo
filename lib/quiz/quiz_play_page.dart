@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../core/maydan_theme.dart';
 import 'question_bank.dart';
-import 'quiz_models.dart';
 import 'quiz_local_store.dart';
+import 'quiz_models.dart';
 
 class QuizPlayPage extends StatefulWidget {
   const QuizPlayPage({required this.config, super.key});
@@ -63,7 +63,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     _timer?.cancel();
     final correct = index == _current.correctIndex;
     final elapsed = _secondsPerQuestion - _secondsLeft;
-    final points = correct ? 100 + max(0, _secondsLeft * 3) : 0;
+    final points = correct ? 100 + (_secondsLeft * 3) : 0;
     setState(() {
       _locked = true;
       _selectedIndex = index;
@@ -78,7 +78,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
         ),
       );
     });
-    Future<void>.delayed(const Duration(milliseconds: 1050), _nextQuestion);
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 1050), _nextQuestion));
   }
 
   Future<void> _nextQuestion() async {
@@ -119,7 +119,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _confirmExit(context);
+        if (!didPop) _confirmExit();
       },
       child: Scaffold(
         appBar: AppBar(
@@ -335,7 +335,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
     );
   }
 
-  Future<void> _confirmExit(BuildContext context) async {
+  Future<void> _confirmExit() async {
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(

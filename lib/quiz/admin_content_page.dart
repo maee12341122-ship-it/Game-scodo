@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/maydan_theme.dart';
@@ -29,7 +30,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -145,7 +146,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: categoryId,
+                    initialValue: categoryId,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'الفئة'),
                     items: _categories.map((item) {
@@ -199,7 +200,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int>(
-                    value: difficulty,
+                    initialValue: difficulty,
                     decoration: const InputDecoration(labelText: 'مستوى الصعوبة'),
                     items: const [
                       DropdownMenuItem(value: 1, child: Text('سهل')),
@@ -259,7 +260,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
                 }
 
                 try {
-                  await Supabase.instance.client.rpc(
+                  await Supabase.instance.client.rpc<dynamic>(
                     'admin_create_quiz_question',
                     params: {
                       'p_question_code': code.text.trim(),

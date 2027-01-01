@@ -19,7 +19,6 @@ import 'quiz/quiz_result_page.dart';
 import 'quiz/quiz_settings_page.dart';
 import 'quiz/quiz_setup_page.dart';
 
-late final QuizLocalStore appLocalStore;
 bool maydanCloudReady = false;
 
 Future<void> main() async {
