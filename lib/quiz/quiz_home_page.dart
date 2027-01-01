@@ -23,7 +23,9 @@ class QuizHomePage extends StatelessWidget {
                   _Header(onProfile: () => context.go('/profile')),
                   const SizedBox(height: 25),
                   const _Greeting(),
-                  const SizedBox(height: 19),
+                  const SizedBox(height: 13),
+                  const _CollectionStrip(),
+                  const SizedBox(height: 18),
                   _FeaturedArena(
                     onTap: () => context.push(
                       '/quiz/play',
@@ -69,6 +71,73 @@ class QuizHomePage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CollectionStrip extends StatelessWidget {
+  const _CollectionStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    final values = [
+      (QuizQuestionBank.questions.length.toString(), 'سؤال تدريبي', Icons.quiz_rounded),
+      (QuizQuestionBank.categories.length.toString(), 'ميادين', Icons.grid_view_rounded),
+      ('5', 'مستويات', Icons.stacked_bar_chart_rounded),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: MaydanColors.line),
+      ),
+      child: Row(
+        children: [
+          for (var index = 0; index < values.length; index++) ...[
+            if (index > 0)
+              Container(
+                width: 1,
+                height: 34,
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                color: MaydanColors.line,
+              ),
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(values[index].$3, color: MaydanColors.blue, size: 19),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          values[index].$1,
+                          style: const TextStyle(
+                            color: MaydanColors.ink,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17,
+                          ),
+                        ),
+                        Text(
+                          values[index].$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: MaydanColors.muted,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
