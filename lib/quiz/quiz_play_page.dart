@@ -544,7 +544,13 @@ class _QuizPlayPageState extends State<QuizPlayPage> {
   Future<void> _nextQuestion() async {
     if (!mounted) return;
     if (_index + 1 >= _questions.length) {
-      final elapsed = DateTime.now().difference(_startedAt!).inSeconds;
+      final elapsed = _serverMode
+          ? DateTime.now().difference(_startedAt!).inSeconds
+          : _records.fold<int>(
+                0,
+                (total, answer) => total + answer.elapsedSeconds,
+              ) +
+              (_secondsPerQuestion - _secondsLeft).clamp(0, _secondsPerQuestion);
       final result = QuizRunSummary(
         categoryId: widget.config.categoryId,
         answers: List<QuizAnswerRecord>.unmodifiable(_records),
