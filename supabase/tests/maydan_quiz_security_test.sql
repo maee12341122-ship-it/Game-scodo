@@ -69,6 +69,25 @@ begin
     raise exception 'Quiz room tables are not published for Realtime';
   end if;
 
+  if not has_function_privilege('authenticated','public.get_quiz_room_state(uuid)','EXECUTE')
+     or not has_function_privilege('authenticated','public.start_quiz_room(uuid,integer)','EXECUTE')
+     or not has_function_privilege('authenticated','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE') then
+    raise exception 'Authenticated users are missing online-match RPC execute grants';
+  end if;
+
+  if has_function_privilege('anon','public.get_quiz_room_state(uuid)','EXECUTE')
+     or has_function_privilege('anon','public.start_quiz_room(uuid,integer)','EXECUTE')
+     or has_function_privilege('anon','public.submit_quiz_room_answer(uuid,text,integer,uuid)','EXECUTE') then
+    raise exception 'Anonymous users can call protected online-match RPCs';
+  end if;
+
+  if not has_table_privilege('authenticated','public.quiz_room_answers','SELECT')
+     or has_table_privilege('authenticated','public.quiz_room_answers','INSERT')
+     or has_table_privilege('authenticated','public.quiz_room_answers','UPDATE')
+     or has_table_privilege('authenticated','public.quiz_room_members','UPDATE') then
+    raise exception 'Room clients have unexpected direct-write or missing read permissions';
+  end if;
+
   if not has_function_privilege('authenticated','public.leave_quiz_room(uuid)','EXECUTE') then
     raise exception 'Authenticated users cannot leave a waiting quiz room';
   end if;
