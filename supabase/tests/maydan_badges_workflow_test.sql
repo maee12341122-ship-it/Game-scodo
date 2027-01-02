@@ -40,7 +40,7 @@ begin
       user_id,category_id,mode,status,question_count,current_question_number,
       score,correct_count,idempotency_key,started_at,completed_at
     ) values (
-      v_user,v_categories[i],'solo','completed',5,6,500,5,
+      v_user,v_categories[i],'solo','completed',20,21,2000,20,
       gen_random_uuid(),now()-interval '5 minutes',now()
     );
   end loop;
