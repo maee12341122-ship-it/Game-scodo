@@ -105,7 +105,8 @@ begin
   );
 
   select invite_code into v_invite
-  from public.quiz_tournaments where tournament_id=v_tournament;
+  from maydan_private.quiz_tournament_invite_codes
+  where tournament_id=v_tournament;
   if v_invite is null or length(v_invite) <> 10 then
     raise exception 'Tournament invite code was not generated safely';
   end if;
@@ -129,6 +130,18 @@ begin
   if has_table_privilege('anon','public.quiz_season_entries','SELECT')
      or has_table_privilege('authenticated','public.quiz_season_entries','INSERT') then
     raise exception 'Season score ledger must not be directly readable or writable by clients';
+  end if;
+  if has_table_privilege('anon','maydan_private.quiz_tournament_invite_codes','SELECT')
+     or has_table_privilege('authenticated','maydan_private.quiz_tournament_invite_codes','SELECT')
+     or has_table_privilege('authenticated','maydan_private.quiz_tournament_invite_codes','INSERT') then
+    raise exception 'Tournament invite codes must remain inaccessible through direct table access';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='quiz_tournaments'
+      and column_name='invite_code'
+  ) then
+    raise exception 'Invite code must not be stored on the public tournament row';
   end if;
 end;
 $$;
