@@ -59,7 +59,7 @@ begin
   set total_xp=1200,
       total_quizzes=5,
       total_answers=100,
-      correct_answers=100,
+      correct_answers=100
   where user_id=v_user;
 
   select count(*) into v_badges
