@@ -286,7 +286,7 @@ create trigger quiz_badges_after_session_completed
 
 drop trigger if exists quiz_badges_after_player_stats_changed on public.quiz_player_stats;
 create trigger quiz_badges_after_player_stats_changed
-  after insert or update of total_xp,correct_answers,solo_wins,team_wins
+  after insert or update of total_xp,correct_answers,team_wins
   on public.quiz_player_stats
   for each row execute function private.evaluate_quiz_badges_from_player_stats();
 
