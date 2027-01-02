@@ -10,6 +10,7 @@ import '../core/maydan_cloud.dart';
 import 'question_bank.dart';
 import 'quiz_local_store.dart';
 import 'quiz_offline_database.dart';
+import 'local_hint_action.dart';
 import 'quiz_models.dart';
 import 'quiz_session_repository.dart';
 
@@ -31,6 +32,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
   int _score = 0;
   int _serverBonusXp = 0;
   int? _selectedIndex;
+  int _localHintStage = 0;
+  final Set<int> _eliminatedOptionIndexes = <int>{};
   bool _locked = false;
   bool _loading = true;
   bool _submitting = false;
@@ -162,6 +165,20 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
               .toInt();
           _selectedIndex = (draft['selectedIndex'] as num?)?.toInt();
           _locked = draft['locked'] == true;
+          _localHintStage = ((draft['localHintStage'] as num?)?.toInt() ?? 0)
+              .clamp(0, 1)
+              .toInt();
+          _eliminatedOptionIndexes
+            ..clear()
+            ..addAll(
+              (draft['eliminatedOptionIndexes'] as List? ?? const [])
+                  .whereType<num>()
+                  .map((value) => value.toInt())
+                  .where((index) => index >= 0 &&
+                      index < _questions[_index].options.length &&
+                      index != _questions[_index].correctIndex),
+            );
+          if (_localHintStage == 0) _eliminatedOptionIndexes.clear();
           _startedAt = DateTime.tryParse(
                 draft['startedAt']?.toString() ?? '',
               ) ??
@@ -178,6 +195,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       _score = 0;
       _secondsLeft = _secondsPerQuestion;
       _selectedIndex = null;
+      _localHintStage = 0;
+      _eliminatedOptionIndexes.clear();
       _locked = false;
       _startedAt = DateTime.now();
     }
@@ -216,6 +235,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       'score': _score,
       'secondsLeft': _secondsLeft,
       'selectedIndex': _selectedIndex,
+      'localHintStage': _localHintStage,
+      'eliminatedOptionIndexes': _eliminatedOptionIndexes.toList()..sort(),
       'locked': _locked,
       'startedAt': _startedAt!.toUtc().toIso8601String(),
       'answers': _records
@@ -239,6 +260,24 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
     } else {
       await appLocalStore.saveDraftSession(widget.config.categoryId, draft);
     }
+  }
+
+
+  void _applyLocalHint() {
+    if (_serverMode || _locked || _submitting || _localHintStage > 0) return;
+    final next = LocalHintAction.eliminateOneWrongOption(
+      optionCount: _current.options.length,
+      correctIndex: _current.correctIndex,
+      alreadyEliminated: _eliminatedOptionIndexes,
+    );
+    if (next.length == _eliminatedOptionIndexes.length) return;
+    setState(() {
+      _eliminatedOptionIndexes
+        ..clear()
+        ..addAll(next);
+      _localHintStage = 1;
+    });
+    unawaited(_persistLocalDraft());
   }
 
   Future<void> _loadServerSession() async {
@@ -386,6 +425,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       _score = 0;
       _serverBonusXp = 0;
       _selectedIndex = null;
+      _localHintStage = 0;
+      _eliminatedOptionIndexes.clear();
       _locked = false;
       _serverFeedback = null;
       _currentServerQuestionActivatedAt = null;
@@ -441,7 +482,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
 
     final correct = index == _current.correctIndex;
     final elapsed = _secondsPerQuestion - _secondsLeft;
-    final points = correct ? 100 + (_secondsLeft * 3) : 0;
+    final basePoints = 100 + (_secondsLeft * 3);
+    final points = correct
+        ? max(30, basePoints - (_localHintStage > 0 ? 20 : 0))
+        : 0;
     setState(() {
       _locked = true;
       _selectedIndex = index;
@@ -453,6 +497,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
           isCorrect: correct,
           points: points,
           elapsedSeconds: elapsed,
+          hintUsed: _localHintStage > 0,
         ),
       );
     });
@@ -828,8 +873,31 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
                                 height: 1.35,
                               ),
                         ),
-                        const SizedBox(height: 24),
-                        ...List.generate(_current.options.length, (index) {
+                        const SizedBox(height: 18),
+                        if (!_serverMode && !_locked && _localHintStage == 0)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: OutlinedButton.icon(
+                              onPressed: _submitting ? null : _applyLocalHint,
+                              icon: const Icon(Icons.filter_alt_off_rounded),
+                              label: const Text('استبعاد خيار خاطئ'),
+                            ),
+                          ),
+                        if (!_serverMode && !_locked && _localHintStage > 0)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              children: [
+                                Icon(Icons.auto_awesome_rounded, color: MaydanColors.blue, size: 17),
+                                SizedBox(width: 7),
+                                Text('تم استبعاد خيار واحد من اللوحة', style: TextStyle(color: MaydanColors.blue, fontWeight: FontWeight.w800, fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        ...List.generate(_current.options.length, (index) => index)
+                            .where((index) => !_eliminatedOptionIndexes.contains(index))
+                            .map((index) {
                           final isCorrect = _serverMode
                               ? _serverFeedback?.correctOptionKey ==
                                   (_serverSession?.questions[_index].optionKeys[index])
