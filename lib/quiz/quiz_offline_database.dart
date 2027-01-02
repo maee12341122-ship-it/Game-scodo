@@ -23,7 +23,7 @@ class QuizOfflineDatabase {
     final root = await getDatabasesPath();
     final database = await openDatabase(
       '$root/maydan_offline.db',
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE offline_questions (
@@ -34,6 +34,7 @@ class QuizOfflineDatabase {
             correct_index INTEGER NOT NULL,
             explanation TEXT NOT NULL,
             source_label TEXT NOT NULL,
+            source_url TEXT,
             difficulty INTEGER NOT NULL CHECK (difficulty BETWEEN 1 AND 5),
             content_status TEXT NOT NULL DEFAULT 'local_unreviewed',
             updated_at TEXT NOT NULL
@@ -52,6 +53,11 @@ class QuizOfflineDatabase {
             updated_at TEXT NOT NULL
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE offline_questions ADD COLUMN source_url TEXT');
+        }
       },
     );
     _database = database;
@@ -79,6 +85,7 @@ class QuizOfflineDatabase {
             'correct_index': question.correctIndex,
             'explanation': question.explanation,
             'source_label': question.sourceLabel,
+            'source_url': question.sourceUrl,
             'difficulty': question.difficulty.clamp(1, 5),
             'content_status': 'local_unreviewed',
             'updated_at': now,
@@ -168,6 +175,7 @@ class QuizOfflineDatabase {
       correctIndex: row['correct_index']! as int,
       explanation: row['explanation']! as String,
       sourceLabel: row['source_label']! as String,
+      sourceUrl: row['source_url'] as String?,
       difficulty: row['difficulty']! as int,
     );
   }

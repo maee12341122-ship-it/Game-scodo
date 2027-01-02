@@ -30,6 +30,7 @@ class QuizQuestion {
     required this.explanation,
     required this.sourceLabel,
     this.difficulty = 1,
+    this.sourceUrl,
   });
 
   final String id;
@@ -40,6 +41,7 @@ class QuizQuestion {
   final String explanation;
   final String sourceLabel;
   final int difficulty;
+  final String? sourceUrl;
 
   bool get hasValidAnswer =>
       options.length >= 2 && correctIndex >= 0 && correctIndex < options.length;
@@ -72,6 +74,7 @@ class QuizAnswerRecord {
     required this.isCorrect,
     required this.points,
     required this.elapsedSeconds,
+    this.hintUsed = false,
   });
 
   final QuizQuestion question;
@@ -79,6 +82,7 @@ class QuizAnswerRecord {
   final bool isCorrect;
   final int points;
   final int elapsedSeconds;
+  final bool hintUsed;
 }
 
 class QuizRunSummary {

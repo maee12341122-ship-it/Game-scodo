@@ -17,12 +17,24 @@ class LeaderboardPage extends StatefulWidget {
 
 class _LeaderboardPageState extends State<LeaderboardPage> {
   late Future<List<Map<String, dynamic>>> _future;
+  late Future<Map<String, dynamic>> _seasonFuture;
   bool _dailyMode = false;
 
   @override
   void initState() {
     super.initState();
     _future = _loadLeaderboard();
+    _seasonFuture = _loadSeason();
+  }
+
+  Future<Map<String, dynamic>> _loadSeason() async {
+    if (!widget.cloudReady) return <String, dynamic>{};
+    final raw = await Supabase.instance.client.rpc<dynamic>(
+      'get_current_quiz_season_secure',
+      params: {'p_limit': 5},
+    );
+    if (raw is! Map) return <String, dynamic>{};
+    return Map<String, dynamic>.from(raw);
   }
 
   Future<List<Map<String, dynamic>>> _loadLeaderboard() async {
@@ -46,8 +58,133 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   }
 
   Future<void> _refresh() async {
-    setState(() => _future = _loadLeaderboard());
-    await _future;
+    setState(() {
+      _future = _loadLeaderboard();
+      _seasonFuture = _loadSeason();
+    });
+    await Future.wait([_future, _seasonFuture]);
+  }
+
+  Widget _seasonCard(Map<String, dynamic> data) {
+    final season = Map<String, dynamic>.from(data['season'] as Map<String, dynamic>? ?? <String, dynamic>{});
+    final player = Map<String, dynamic>.from(data['player'] as Map<String, dynamic>? ?? <String, dynamic>{});
+    final rows = List<Map<String, dynamic>>.from(
+      (data['leaderboard'] as List? ?? [])
+          .whereType<Map<String, dynamic>>()
+          .map((row) => Map<String, dynamic>.from(row)),
+    );
+    final points = (player['points'] as num?)?.toInt() ?? 0;
+    final rank = (player['rank_position'] as num?)?.toInt();
+    final next = (player['next_league_points'] as num?)?.toInt() ?? 0;
+    final league = player['league']?.toString() ?? 'bronze';
+    final leagueTitle = switch (league) {
+      'silver' => 'الفضي',
+      'gold' => 'الذهبي',
+      'platinum' => 'البلاتيني',
+      'diamond' => 'الماسي',
+      _ => 'البرونزي',
+    };
+    final floor = switch (league) {
+      'silver' => 1000,
+      'gold' => 5000,
+      'platinum' => 10000,
+      'diamond' => 20000,
+      _ => 0,
+    };
+    final ratio = next <= 0
+        ? 1.0
+        : ((points - floor) / (next - floor)).clamp(0.0, 1.0).toDouble();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: MaydanColors.ink,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.workspace_premium_rounded, color: MaydanColors.yellow, size: 28),
+            const SizedBox(width: 9),
+            Expanded(child: Text(
+              season['title_ar']?.toString() ?? 'الموسم الحالي',
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+            )),
+            Text('الدوري $leagueTitle',
+              style: const TextStyle(color: MaydanColors.yellow, fontWeight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: Text('$points نقطة موسمية',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+            Text(rank == null ? 'لم تدخل الترتيب بعد' : 'مركزك #$rank',
+              style: const TextStyle(color: Color(0xFFD2D8E4), fontSize: 12)),
+          ]),
+          if (next > 0) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 8,
+                backgroundColor: Colors.white24,
+                color: MaydanColors.yellow,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text('باقي ${next - points} نقطة للوصول إلى الدوري التالي',
+              style: const TextStyle(color: Color(0xFFD2D8E4), fontSize: 11)),
+          ] else
+            const Padding(
+              padding: EdgeInsets.only(top: 7),
+              child: Text('أنت في أعلى دوري لهذا الموسم.',
+                style: TextStyle(color: MaydanColors.yellow, fontWeight: FontWeight.w800)),
+            ),
+          if (rows.isNotEmpty) ...[
+            const Divider(height: 22, color: Colors.white24),
+            const Text('مقدمة الترتيب الموسمي',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            ...rows.take(3).map((row) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                SizedBox(width: 30, child: Text('#${row['rank_position'] ?? '—'}',
+                  style: const TextStyle(color: MaydanColors.yellow, fontWeight: FontWeight.w900))),
+                Expanded(child: Text(row['display_name']?.toString() ?? 'لاعب',
+                  style: const TextStyle(color: Colors.white))),
+                Text('${row['points'] ?? 0}',
+                  style: const TextStyle(color: Color(0xFFD2D8E4), fontWeight: FontWeight.w800)),
+              ]),
+            )),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _seasonSection() {
+    if (!widget.cloudReady) return const SizedBox.shrink();
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _seasonFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+          return const Padding(
+            padding: EdgeInsets.only(bottom: 16),
+            child: LinearProgressIndicator(minHeight: 3),
+          );
+        }
+        if (snapshot.hasError) {
+          return const Card(child: ListTile(
+            leading: Icon(Icons.cloud_off_rounded),
+            title: Text('تعذر تحميل الموسم'),
+            subtitle: Text('أعد تحديث الصفحة لعرض نقاط الدوري الموسمي.'),
+          ));
+        }
+        return _seasonCard(snapshot.data ?? <String, dynamic>{});
+      },
+    );
   }
 
   @override
@@ -72,6 +209,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                     ),
               ),
               const SizedBox(height: 18),
+              _seasonSection(),
               Row(
                 children: [
                   Expanded(

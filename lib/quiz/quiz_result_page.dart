@@ -170,6 +170,23 @@ class QuizResultPage extends StatelessWidget {
                           Text(item.question.prompt, style: Theme.of(context).textTheme.titleMedium),
                           const SizedBox(height: 5),
                           Text(item.question.explanation, style: Theme.of(context).textTheme.bodySmall),
+                          if (item.hintUsed) ...[
+                            const SizedBox(height: 6),
+                            const Row(
+                              children: [
+                                Icon(Icons.auto_awesome_rounded, color: MaydanColors.blue, size: 14),
+                                SizedBox(width: 5),
+                                Text(
+                                  'استخدمت مساعدة تفاعلية — خُصم أثرها من نقاط التدريب',
+                                  style: TextStyle(
+                                    color: MaydanColors.blue,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 5),
                           Text(
                             'المصدر: ' + item.question.sourceLabel,
