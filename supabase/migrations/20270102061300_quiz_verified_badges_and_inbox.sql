@@ -187,10 +187,13 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.status='completed' and new.completed_at is not null
-     and (tg_op='INSERT' or old.status is distinct from new.status) then
-    perform private.evaluate_quiz_badges(new.user_id);
+  if new.status <> 'completed' or new.completed_at is null then
+    return new;
   end if;
+  if tg_op = 'UPDATE' and old.status is not distinct from new.status then
+    return new;
+  end if;
+  perform private.evaluate_quiz_badges(new.user_id);
   return new;
 end;
 $$;
