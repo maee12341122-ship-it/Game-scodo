@@ -128,7 +128,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $season$
 declare
   v_user uuid := (select auth.uid());
   v_now timestamptz := clock_timestamp();
@@ -243,7 +243,7 @@ begin
     'leaderboard',v_rows
   );
 end;
-$$;
+$season$;
 
 revoke all on function public.get_current_quiz_season_secure(integer)
   from public,anon;
