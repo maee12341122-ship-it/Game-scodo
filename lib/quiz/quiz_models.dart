@@ -52,6 +52,7 @@ class QuizRunConfig {
     this.dailyChallenge = false,
     this.tournamentId,
     this.trainingDifficulty = 0,
+    this.offline = false,
   });
 
   final String categoryId;
@@ -60,6 +61,8 @@ class QuizRunConfig {
   final String? tournamentId;
   /// Local training preset: 0 mixed, 1 beginner, 2 advanced, 3 expert.
   final int trainingDifficulty;
+  /// Forces local play even when the player is signed in and cloud is ready.
+  final bool offline;
 }
 
 class QuizAnswerRecord {
