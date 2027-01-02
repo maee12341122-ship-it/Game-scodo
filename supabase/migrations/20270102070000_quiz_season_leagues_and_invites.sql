@@ -204,8 +204,6 @@ begin
       row_number() over(
         order by e.points desc,e.last_completed_at asc,e.user_id
       ) as rank_position,
-      e.user_id,
-      p.username,
       p.display_name,
       e.points,
       e.completed_sessions,
