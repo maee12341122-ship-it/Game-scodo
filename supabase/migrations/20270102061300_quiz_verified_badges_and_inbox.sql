@@ -300,11 +300,6 @@ create trigger quiz_badges_after_tournament_entry_changed
   after insert or update of rank_position,completed_at on public.quiz_tournament_entries
   for each row execute function private.evaluate_quiz_badges_from_tournament_entry();
 
-drop trigger if exists quiz_badges_after_team_room_completed on public.quiz_rooms;
-create trigger quiz_badges_after_team_room_completed
-  after update of status on public.quiz_rooms
-  for each row execute function private.award_maydan_team_win();
-
 drop trigger if exists quiz_badge_notification_after_award on public.quiz_player_badges;
 create trigger quiz_badge_notification_after_award
   after insert on public.quiz_player_badges
@@ -369,6 +364,11 @@ $;
 
 revoke all on function private.award_maydan_team_win()
   from public,anon,authenticated;
+
+drop trigger if exists quiz_badges_after_team_room_completed on public.quiz_rooms;
+create trigger quiz_badges_after_team_room_completed
+  after update of status on public.quiz_rooms
+  for each row execute function private.award_maydan_team_win();
 
 create or replace function public.mark_quiz_notification_read(p_notification_id uuid)
 returns boolean
