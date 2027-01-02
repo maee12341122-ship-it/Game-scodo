@@ -66,11 +66,11 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
   }
 
   Widget _seasonCard(Map<String, dynamic> data) {
-    final season = Map<String, dynamic>.from(data['season'] as Map? ?? {});
-    final player = Map<String, dynamic>.from(data['player'] as Map? ?? {});
+    final season = Map<String, dynamic>.from(data['season'] as Map<String, dynamic>? ?? <String, dynamic>{});
+    final player = Map<String, dynamic>.from(data['player'] as Map<String, dynamic>? ?? <String, dynamic>{});
     final rows = List<Map<String, dynamic>>.from(
       (data['leaderboard'] as List? ?? [])
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((row) => Map<String, dynamic>.from(row)),
     );
     final points = (player['points'] as num?)?.toInt() ?? 0;
