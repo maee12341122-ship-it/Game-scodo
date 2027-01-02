@@ -114,10 +114,9 @@ create or replace function public.get_current_quiz_season_secure(
 )
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = ''
-as $$
+as $
 declare
   v_user uuid := (select auth.uid());
   v_now timestamptz := clock_timestamp();
