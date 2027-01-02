@@ -72,6 +72,7 @@ class QuizAnswerRecord {
     required this.isCorrect,
     required this.points,
     required this.elapsedSeconds,
+    this.hintUsed = false,
   });
 
   final QuizQuestion question;
@@ -79,6 +80,7 @@ class QuizAnswerRecord {
   final bool isCorrect;
   final int points;
   final int elapsedSeconds;
+  final bool hintUsed;
 }
 
 class QuizRunSummary {
