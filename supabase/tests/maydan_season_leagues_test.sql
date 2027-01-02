@@ -65,7 +65,7 @@ begin
 
   -- Re-saving an already completed session must not issue duplicate season points.
   update public.quiz_sessions
-  set score=900
+  set status='completed',score=900
   where session_id=v_session;
   select points,completed_sessions into v_points,v_sessions
   from public.quiz_season_entries
