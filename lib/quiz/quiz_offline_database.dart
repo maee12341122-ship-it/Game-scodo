@@ -169,6 +169,25 @@ class QuizOfflineDatabase {
     );
   }
 
+  Future<List<QuizQuestion>> loadQuestionsByIds(List<String> ids) async {
+    final database = _database;
+    if (database == null || ids.isEmpty) return const <QuizQuestion>[];
+    final placeholders = List<String>.filled(ids.length, '?').join(',');
+    final rows = await database.query(
+      'offline_questions',
+      where: 'question_id IN ($placeholders)',
+      whereArgs: ids,
+    );
+    final byId = <String, QuizQuestion>{
+      for (final row in rows)
+        (row['question_id']! as String): _questionFromRow(row),
+    };
+    return ids
+        .where(byId.containsKey)
+        .map((id) => byId[id]!)
+        .toList(growable: false);
+  }
+
   String _sessionKey(String categoryId, int difficultyMode) =>
       '$categoryId:$difficultyMode';
 
