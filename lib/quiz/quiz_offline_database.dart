@@ -108,10 +108,13 @@ class QuizOfflineDatabase {
     switch (difficultyMode) {
       case 1:
         clauses.add('difficulty <= 2');
+        break;
       case 2:
         clauses.add('difficulty BETWEEN 3 AND 4');
+        break;
       case 3:
         clauses.add('difficulty >= 4');
+        break;
     }
     if (excludedIds.isNotEmpty) {
       final placeholders = List<String>.filled(excludedIds.length, '?').join(',');
