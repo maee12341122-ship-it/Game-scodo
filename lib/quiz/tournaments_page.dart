@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -114,6 +115,103 @@ class _TournamentsPageState extends State<TournamentsPage> {
       );
     } finally {
       if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _joinByCode() async {
+    if (!widget.cloudReady || _working) return;
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('الانضمام برمز دعوة'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 12,
+          decoration: const InputDecoration(
+            labelText: 'رمز البطولة',
+            hintText: 'أدخل الرمز الذي شاركه معك المنظم أو صديقك',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              controller.text.trim().toUpperCase(),
+            ),
+            child: const Text('انضمام'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || code.isEmpty) return;
+    if (code.length < 8 || code.length > 12) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('رمز الدعوة غير مكتمل.')),
+      );
+      return;
+    }
+
+    setState(() => _working = true);
+    try {
+      final result = await Supabase.instance.client.rpc<dynamic>(
+        'join_quiz_tournament_by_code',
+        params: {'p_invite_code': code},
+      );
+      if (!mounted) return;
+      final alreadyJoined = result is Map && result['already_joined'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(
+          alreadyJoined ? 'أنت مسجل في هذه البطولة بالفعل.' : 'تم الانضمام إلى البطولة بنجاح.',
+        )),
+      );
+      await _refresh();
+    } on PostgrestException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_friendlyError(error.message))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر الانضمام بهذا الرمز. تحقق منه وحاول مجددًا.')),
+      );
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _copyInvite(Map<String, dynamic> tournament) async {
+    if (_working) return;
+    final id = tournament['tournament_id']?.toString();
+    if (id == null || id.isEmpty) return;
+    try {
+      final raw = await Supabase.instance.client.rpc<dynamic>(
+        'get_quiz_tournament_invite_code',
+        params: {'p_tournament_id': id},
+      );
+      final code = raw?.toString().trim() ?? '';
+      if (code.isEmpty) throw StateError('empty_invite');
+      final title = tournament['title_ar']?.toString() ?? 'بطولة مِيدان';
+      final invite = 'دعوة للمشاركة في $title على تطبيق مِيدان\\n'
+          'رمز الانضمام: $code\\n'
+          'افتح صفحة البطولات واختر «الانضمام برمز دعوة».';
+      await Clipboard.setData(ClipboardData(text: invite));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم نسخ دعوة البطولة. أرسلها لأصدقائك.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تظهر الدعوة بعد تسجيلك في بطولة مفتوحة أو نشطة.')),
+      );
     }
   }
 
@@ -332,6 +430,11 @@ class _TournamentsPageState extends State<TournamentsPage> {
         title: const Text('البطولات'),
         actions: [
           IconButton(
+            tooltip: 'الانضمام برمز دعوة',
+            onPressed: widget.cloudReady && !_working ? _joinByCode : null,
+            icon: const Icon(Icons.vpn_key_rounded),
+          ),
+          IconButton(
             tooltip: 'تحديث البطولات',
             onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
@@ -426,6 +529,7 @@ class _TournamentsPageState extends State<TournamentsPage> {
                                 onJoin: () => _join(item),
                                 onStart: () => _start(item),
                                 onLeaderboard: () => _showLeaderboard(item),
+                                onShare: () => _copyInvite(item),
                               ),
                             ),
                           )
@@ -510,6 +614,7 @@ class _TournamentCard extends StatelessWidget {
     required this.onJoin,
     required this.onStart,
     required this.onLeaderboard,
+    required this.onShare,
   });
 
   final Map<String, dynamic> tournament;
@@ -517,6 +622,7 @@ class _TournamentCard extends StatelessWidget {
   final VoidCallback onJoin;
   final VoidCallback onStart;
   final VoidCallback onLeaderboard;
+  final VoidCallback onShare;
 
   DateTime? _date(String field) {
     final raw = tournament[field]?.toString();
@@ -662,6 +768,17 @@ class _TournamentCard extends StatelessWidget {
             const _TournamentNote(text: 'انتهى التسجيل. يمكنك متابعة ترتيب المشاركين.')
           else
             const _TournamentNote(text: 'اكتملت البطولة وحُفظ ترتيب أصحاب النتائج المعتمدة.'),
+          if (joined && (isRegistration || isActive)) ...[
+            const SizedBox(height: 5),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : onShare,
+                icon: const Icon(Icons.share_rounded),
+                label: const Text('مشاركة دعوة البطولة'),
+              ),
+            ),
+          ],
           if (isActive || isCompleted) ...[
             const SizedBox(height: 7),
             SizedBox(
