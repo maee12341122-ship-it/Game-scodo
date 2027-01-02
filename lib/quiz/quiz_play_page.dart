@@ -599,6 +599,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);
+        await appOfflineDatabase.clearDraftSession(
+          widget.config.categoryId,
+          widget.config.trainingDifficulty,
+        );
         await appLocalStore.clearDraftSession(widget.config.categoryId);
       }
       if (!mounted) return;
@@ -1021,6 +1025,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       if (exitAction == 'save') {
         await _persistLocalDraft();
       } else if (exitAction == 'discard') {
+        await appOfflineDatabase.clearDraftSession(
+          widget.config.categoryId,
+          widget.config.trainingDifficulty,
+        );
         await appLocalStore.clearDraftSession(widget.config.categoryId);
       }
     }
