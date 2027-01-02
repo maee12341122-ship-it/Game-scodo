@@ -169,7 +169,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _markNotificationRead(String id) async {
     try {
-      await Supabase.instance.client.rpc(
+      await Supabase.instance.client.rpc<dynamic>(
         'mark_quiz_notification_read',
         params: <String, dynamic>{'p_notification_id': id},
       );
