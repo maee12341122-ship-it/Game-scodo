@@ -33,6 +33,18 @@ create table if not exists public.quiz_season_session_awards (
 create index if not exists quiz_season_entries_rank_idx
   on public.quiz_season_entries(season_id,points desc,last_completed_at asc);
 
+-- Seed the current UTC month immediately so completed sessions count even
+-- before the first player opens the leaderboard page.
+insert into public.quiz_seasons(season_key,title_ar,starts_at,ends_at,status)
+values(
+  to_char(timezone('UTC',now()),'YYYY-MM'),
+  'موسم ' || to_char(timezone('UTC',now()),'MM/YYYY'),
+  date_trunc('month',timezone('UTC',now())) at time zone 'UTC',
+  (date_trunc('month',timezone('UTC',now())) + interval '1 month') at time zone 'UTC',
+  'active'
+)
+on conflict(season_key) do nothing;
+
 alter table public.quiz_seasons enable row level security;
 alter table public.quiz_season_entries enable row level security;
 alter table public.quiz_season_session_awards enable row level security;
