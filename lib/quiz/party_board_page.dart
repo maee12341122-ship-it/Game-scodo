@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../core/maydan_theme.dart';
 import 'question_bank.dart';
 import 'quiz_models.dart';
+import 'quiz_offline_database.dart';
 
 class PartyBoardPage extends StatefulWidget {
   const PartyBoardPage({super.key});
@@ -259,11 +260,16 @@ class _PartyBoardPageState extends State<PartyBoardPage> {
     int points,
     String key,
   ) async {
-    final question = QuizQuestionBank.partyQuestion(
-      category.id,
-      points,
+    final question = await appOfflineDatabase.drawPartyQuestion(
+      categoryId: category.id,
+      points: points,
       excludedIds: _usedQuestionIds,
-    );
+    ) ??
+        QuizQuestionBank.partyQuestion(
+          category.id,
+          points,
+          excludedIds: _usedQuestionIds,
+        );
     if (question == null) return;
     final correct = await showDialog<bool>(
       context: context,

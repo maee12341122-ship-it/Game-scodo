@@ -17,9 +17,11 @@ import 'quiz/profile_page.dart';
 import 'quiz/password_recovery_page.dart';
 import 'quiz/quiz_home_page.dart';
 import 'quiz/quiz_local_store.dart';
+import 'quiz/quiz_offline_database.dart';
 import 'quiz/quiz_models.dart';
 import 'quiz/quiz_play_page.dart';
 import 'quiz/quiz_result_page.dart';
+import 'quiz/question_bank.dart';
 import 'quiz/quiz_settings_page.dart';
 import 'quiz/quiz_setup_page.dart';
 import 'quiz/tournaments_page.dart';
@@ -29,6 +31,16 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
   appLocalStore = QuizLocalStore(preferences);
+  appOfflineDatabase = QuizOfflineDatabase();
+  try {
+    await appOfflineDatabase.initialize(QuizQuestionBank.questions);
+    debugPrint(
+      'Maydan local SQLite question cache: ${await appOfflineDatabase.questionCount()} questions',
+    );
+  } catch (error, stackTrace) {
+    debugPrint('Maydan local SQLite is unavailable; using preference fallback: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
 
   if (AppConfig.hasSupabaseConfiguration) {
     try {

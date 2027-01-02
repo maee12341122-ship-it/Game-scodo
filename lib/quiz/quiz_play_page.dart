@@ -9,6 +9,7 @@ import '../core/maydan_theme.dart';
 import '../core/maydan_cloud.dart';
 import 'question_bank.dart';
 import 'quiz_local_store.dart';
+import 'quiz_offline_database.dart';
 import 'quiz_models.dart';
 import 'quiz_session_repository.dart';
 
@@ -58,7 +59,8 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startedAt = DateTime.now();
-    _serverMode = maydanCloudReady &&
+    _serverMode = !widget.config.offline &&
+        maydanCloudReady &&
         Supabase.instance.client.auth.currentUser != null;
     if (_serverMode) {
       _repository = QuizSessionRepository(Supabase.instance.client);
@@ -69,17 +71,33 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
   }
 
   Future<void> _loadLocalSession({bool forceNew = false}) async {
-    final pool = QuizQuestionBank.forTraining(
-      widget.config.categoryId,
+    final cachedPool = await appOfflineDatabase.drawQuestions(
+      categoryId: widget.config.categoryId,
       difficultyMode: widget.config.trainingDifficulty,
-    ).toList()
-      ..shuffle(Random());
+      limit: 10000,
+    );
+    final pool = (cachedPool.isNotEmpty
+            ? cachedPool
+            : QuizQuestionBank.forTraining(
+                widget.config.categoryId,
+                difficultyMode: widget.config.trainingDifficulty,
+              ))
+        .toList();
+    if (cachedPool.isEmpty) pool.shuffle(Random());
     final count = widget.config.questionCount.clamp(1, pool.length).toInt();
 
     Map<String, Object?>? draft;
     if (!forceNew) {
-      draft = await appLocalStore.loadDraftSession(widget.config.categoryId);
+      draft = await appOfflineDatabase.loadDraftSession(
+        widget.config.categoryId,
+        widget.config.trainingDifficulty,
+      );
+      draft ??= await appLocalStore.loadDraftSession(widget.config.categoryId);
     } else {
+      await appOfflineDatabase.clearDraftSession(
+        widget.config.categoryId,
+        widget.config.trainingDifficulty,
+      );
       await appLocalStore.clearDraftSession(widget.config.categoryId);
     }
 
@@ -93,10 +111,16 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       final ids = (draft['questionIds'] as List)
           .map((value) => value.toString())
           .toList(growable: false);
-      restoredQuestions = ids
-          .map(QuizQuestionBank.questionById)
-          .whereType<QuizQuestion>()
-          .toList(growable: false);
+      restoredQuestions = await appOfflineDatabase.loadQuestionsByIds(ids);
+      if (restoredQuestions.length != ids.length) {
+        restoredQuestions = ids
+            .map(QuizQuestionBank.questionById)
+            .whereType<QuizQuestion>()
+            .toList(growable: false);
+      }
+      final restoredById = <String, QuizQuestion>{
+        for (final question in restoredQuestions) question.id: question,
+      };
       final savedIndex = (draft['currentIndex'] as num?)?.toInt() ?? -1;
       if (restoredQuestions.length == count &&
           savedIndex >= 0 &&
@@ -107,7 +131,9 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
           final answer = raw.map(
             (key, value) => MapEntry(key.toString(), value),
           );
-          final question = QuizQuestionBank.questionById(
+          final question = restoredById[
+            answer['questionId']?.toString() ?? ''
+          ] ?? QuizQuestionBank.questionById(
             answer['questionId']?.toString() ?? '',
           );
           if (question == null) continue;
@@ -204,7 +230,15 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
           )
           .toList(),
     };
-    await appLocalStore.saveDraftSession(widget.config.categoryId, draft);
+    if (appOfflineDatabase.isAvailable) {
+      await appOfflineDatabase.saveDraftSession(
+        widget.config.categoryId,
+        widget.config.trainingDifficulty,
+        draft,
+      );
+    } else {
+      await appLocalStore.saveDraftSession(widget.config.categoryId, draft);
+    }
   }
 
   Future<void> _loadServerSession() async {
@@ -565,6 +599,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       );
       if (!_serverMode) {
         await appLocalStore.recordResult(result);
+        await appOfflineDatabase.clearDraftSession(
+          widget.config.categoryId,
+          widget.config.trainingDifficulty,
+        );
         await appLocalStore.clearDraftSession(widget.config.categoryId);
       }
       if (!mounted) return;
@@ -987,6 +1025,10 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       if (exitAction == 'save') {
         await _persistLocalDraft();
       } else if (exitAction == 'discard') {
+        await appOfflineDatabase.clearDraftSession(
+          widget.config.categoryId,
+          widget.config.trainingDifficulty,
+        );
         await appLocalStore.clearDraftSession(widget.config.categoryId);
       }
     }

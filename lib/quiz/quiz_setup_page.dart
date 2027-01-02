@@ -18,9 +18,12 @@ class QuizSetupPage extends StatefulWidget {
 class _QuizSetupPageState extends State<QuizSetupPage> {
   int _questionCount = 5;
   int _difficultyMode = 0;
+  bool _offlineMode = true;
 
-  bool get _serverMode =>
+  bool get _hasSignedInCloud =>
       maydanCloudReady && Supabase.instance.client.auth.currentUser != null;
+
+  bool get _serverMode => _hasSignedInCloud && !_offlineMode;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +101,39 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
               ),
             ),
             const SizedBox(height: 23),
+            if (_hasSignedInCloud) ...[
+              Text(
+                'طريقة اللعب الفردي',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 9,
+                runSpacing: 9,
+                children: [
+                  ChoiceChip(
+                    avatar: const Icon(Icons.wifi_off_rounded, size: 18),
+                    label: const Text('بدون إنترنت'),
+                    selected: _offlineMode,
+                    onSelected: (_) => setState(() => _offlineMode = true),
+                  ),
+                  ChoiceChip(
+                    avatar: const Icon(Icons.cloud_outlined, size: 18),
+                    label: const Text('متصل بالإنترنت'),
+                    selected: !_offlineMode,
+                    onSelected: (_) => setState(() => _offlineMode = false),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              Text(
+                _offlineMode
+                    ? 'اللعب المحلي لا يرسل إجاباتك إلى الخادم، ويحفظ الجولة على هذا الجهاز.'
+                    : 'الجولة المتصلة تُصحّح على الخادم وتتطلب اتصالًا وبنك أسئلة منشورًا.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 22),
+            ],
             if (!_serverMode) ...[
               Text(
                 'مستوى التحدي',
@@ -265,6 +301,7 @@ class _QuizSetupPageState extends State<QuizSetupPage> {
                             categoryId: category.id,
                             questionCount: selectedCount,
                             trainingDifficulty: difficultyMode,
+                            offline: !_serverMode,
                           ),
                         ),
                 icon: const Icon(Icons.play_arrow_rounded),
