@@ -18,6 +18,7 @@ class QuizLocalStore {
   static const _historyKey = 'maydan.player.history.v1';
   static const _draftPrefix = 'maydan.player.draft.v1.';
   static const _badgesKey = 'maydan.player.badges.local.v1';
+  static const _playedCategoriesKey = 'maydan.player.categories.local.v1';
 
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final completer = Completer<T>();
@@ -85,17 +86,14 @@ class QuizLocalStore {
 
         // Only local training results award device-scoped badges. Online
         // competitive awards remain server-authoritative.
-        final playedCategories = <String>{result.categoryId};
-        for (final raw in history) {
-          try {
-            final value = jsonDecode(raw);
-            if (value is Map && value['categoryId'] is String) {
-              playedCategories.add(value['categoryId'] as String);
-            }
-          } on FormatException {
-            // Ignore a damaged history row without losing other progress.
-          }
-        }
+        final playedCategories =
+            (_preferences.getStringList(_playedCategoriesKey) ?? <String>[])
+                .toSet()
+              ..add(result.categoryId);
+        await _preferences.setStringList(
+          _playedCategoriesKey,
+          playedCategories.toList()..sort(),
+        );
         final unlocked = _preferences.getStringList(_badgesKey) ??
             <String>[];
         final nextBadges = <String>{
