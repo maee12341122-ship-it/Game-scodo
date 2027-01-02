@@ -19,6 +19,8 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   late Future<PlayerStats> _statsFuture;
   late Future<List<Map<String, dynamic>>> _historyFuture;
+  late Future<List<Map<String, dynamic>>> _badgesFuture;
+  late Future<List<Map<String, dynamic>>> _notificationsFuture;
   StreamSubscription<AuthState>? _authSubscription;
 
   bool get _signedIn =>
@@ -29,12 +31,16 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     _statsFuture = _loadStats();
     _historyFuture = _loadHistory();
+    _badgesFuture = _loadOfficialBadges();
+    _notificationsFuture = _loadNotifications();
     if (widget.cloudReady) {
       _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen(
         (_) {
           if (mounted) {
             unawaited(_refreshStats());
             unawaited(_refreshHistory());
+            unawaited(_refreshBadges());
+            unawaited(_refreshNotifications());
           }
         },
       );
@@ -110,6 +116,284 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _refreshHistory() async {
     setState(() => _historyFuture = _loadHistory());
+  }
+
+
+  Future<List<Map<String, dynamic>>> _loadOfficialBadges() async {
+    final user = _signedIn ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) return const <Map<String, dynamic>>[];
+    final client = Supabase.instance.client;
+    final catalog = await client
+        .from('quiz_badge_catalog')
+        .select('badge_code,title_ar,description_ar,tier,icon_key,sort_order')
+        .eq('is_active', true)
+        .order('sort_order');
+    final unlockedRows = await client
+        .from('quiz_player_badges')
+        .select('badge_code,unlocked_at')
+        .eq('user_id', user.id);
+    final unlocked = <String, Map<String, dynamic>>{
+      for (final row in unlockedRows)
+        row['badge_code'].toString(): Map<String, dynamic>.from(row),
+    };
+    return catalog.map((row) {
+      final item = Map<String, dynamic>.from(row);
+      final award = unlocked[item['badge_code']?.toString() ?? ''];
+      item['unlocked'] = award != null;
+      item['unlocked_at'] = award?['unlocked_at'];
+      return item;
+    }).toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> _loadNotifications() async {
+    final user = _signedIn ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) return const <Map<String, dynamic>>[];
+    final rows = await Supabase.instance.client
+        .from('quiz_in_app_notifications')
+        .select('notification_id,notification_type,title_ar,body_ar,created_at,read_at')
+        .eq('user_id', user.id)
+        .order('created_at', ascending: false)
+        .limit(5);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList(growable: false);
+  }
+
+  Future<void> _refreshBadges() async {
+    if (!mounted) return;
+    setState(() => _badgesFuture = _loadOfficialBadges());
+  }
+
+  Future<void> _refreshNotifications() async {
+    if (!mounted) return;
+    setState(() => _notificationsFuture = _loadNotifications());
+  }
+
+  Future<void> _markNotificationRead(String id) async {
+    try {
+      await Supabase.instance.client.rpc(
+        'mark_quiz_notification_read',
+        params: <String, dynamic>{'p_notification_id': id},
+      );
+      await _refreshNotifications();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تحديث حالة الإشعار. حاول مرة أخرى.')),
+      );
+    }
+  }
+
+  IconData _badgeIcon(String? key) => switch (key) {
+        'flag' => Icons.flag_rounded,
+        'stars' => Icons.stars_rounded,
+        'trophy' => Icons.emoji_events_rounded,
+        'target' => Icons.track_changes_rounded,
+        'compass' => Icons.explore_rounded,
+        'calendar' => Icons.calendar_month_rounded,
+        'check-circle' => Icons.check_circle_rounded,
+        'medal' => Icons.workspace_premium_rounded,
+        'users' => Icons.groups_rounded,
+        'crown' => Icons.workspace_premium_rounded,
+        'bolt' => Icons.bolt_rounded,
+        _ => Icons.emoji_events_rounded,
+      };
+
+  String _badgeTierLabel(String? tier) => switch (tier) {
+        'bronze' => 'برونزي',
+        'silver' => 'فضي',
+        'gold' => 'ذهبي',
+        'diamond' => 'ماسي',
+        _ => 'شارة',
+      };
+
+  Widget _officialBadgesSection() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _badgesFuture,
+      builder: (context, snapshot) {
+        final badges = snapshot.data ?? const <Map<String, dynamic>>[];
+        final unlocked = badges.where((item) => item['unlocked'] == true).length;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('أوسمة الحساب المعتمدة', style: Theme.of(context).textTheme.titleLarge),
+                ),
+                IconButton(
+                  tooltip: 'تحديث الأوسمة',
+                  onPressed: _refreshBadges,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 18),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (snapshot.hasError)
+              const _HistoryMessage(
+                icon: Icons.cloud_off_rounded,
+                message: 'تعذر تحميل الأوسمة المعتمدة. لم نستبدلها بإنجازات محلية.',
+              )
+            else if (badges.isEmpty)
+              const _HistoryMessage(
+                icon: Icons.emoji_events_outlined,
+                message: 'لا توجد أوسمة منشورة حالياً.',
+              )
+            else ...[
+              Text(
+                '$unlocked من ${badges.length} أوسمة مكتسبة',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 11),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: badges.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 9,
+                  mainAxisSpacing: 9,
+                  childAspectRatio: 1.65,
+                ),
+                itemBuilder: (context, index) {
+                  final badge = badges[index];
+                  final isUnlocked = badge['unlocked'] == true;
+                  final foreground = isUnlocked ? MaydanColors.ink : MaydanColors.muted;
+                  final tier = badge['tier']?.toString();
+                  return Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isUnlocked ? Colors.white : const Color(0xFFF1F2F5),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isUnlocked ? MaydanColors.yellow : MaydanColors.line,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isUnlocked ? _badgeIcon(badge['icon_key']?.toString()) : Icons.lock_outline_rounded,
+                          color: foreground,
+                          size: 24,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                badge['title_ar']?.toString() ?? 'وسام',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: foreground, fontSize: 11, fontWeight: FontWeight.w900),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                badge['description_ar']?.toString() ?? '',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: foreground, fontSize: 9, height: 1.25),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                isUnlocked ? 'مكتسب' : _badgeTierLabel(tier),
+                                style: TextStyle(
+                                  color: isUnlocked ? MaydanColors.success : MaydanColors.muted,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _notificationSection() {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _notificationsFuture,
+      builder: (context, snapshot) {
+        final notifications = snapshot.data ?? const <Map<String, dynamic>>[];
+        if (snapshot.hasError) {
+          return const _HistoryMessage(
+            icon: Icons.notifications_off_outlined,
+            message: 'تعذر تحميل الإشعارات داخل التطبيق.',
+          );
+        }
+        if (notifications.isEmpty) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return const SizedBox.shrink();
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('آخر الإشعارات', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 9),
+            ...notifications.map((item) {
+              final id = item['notification_id']?.toString() ?? '';
+              final read = item['read_at'] != null;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: MaydanColors.line),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      read ? Icons.notifications_none_rounded : Icons.notifications_active_rounded,
+                      color: read ? MaydanColors.muted : MaydanColors.blue,
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item['title_ar']?.toString() ?? '',
+                            style: const TextStyle(color: MaydanColors.ink, fontWeight: FontWeight.w900, fontSize: 12),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            item['body_ar']?.toString() ?? '',
+                            style: const TextStyle(color: MaydanColors.muted, fontSize: 10, height: 1.35),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!read)
+                      IconButton(
+                        tooltip: 'تحديد كمقروء',
+                        onPressed: id.isEmpty ? null : () => _markNotificationRead(id),
+                        icon: const Icon(Icons.done_rounded),
+                      ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        );
+      },
+    );
   }
 
   String _historyDate(Map<String, dynamic> entry) {
@@ -251,6 +535,8 @@ class _ProfilePageState extends State<ProfilePage> {
       setState(() {
         _statsFuture = appLocalStore.loadStats();
         _historyFuture = _loadHistory();
+        _badgesFuture = _loadOfficialBadges();
+        _notificationsFuture = _loadNotifications();
       });
     } catch (_) {
       if (!mounted) return;
@@ -384,7 +670,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 22),
                 _recentHistorySection(),
                 const SizedBox(height: 20),
-                _AchievementsSection(stats: stats),
+                if (_signedIn) ...[
+                  _officialBadgesSection(),
+                  const SizedBox(height: 20),
+                  _notificationSection(),
+                ] else
+                  _AchievementsSection(stats: stats),
                 const SizedBox(height: 22),
                 Text('حسابك ومزامنتك', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 9),
@@ -652,7 +943,7 @@ class _AchievementsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('إنجازاتك', style: Theme.of(context).textTheme.titleLarge),
+        Text('إنجازات التدريب المحلي', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 5),
         Text(
           '${achievements.where((item) => item.unlocked).length} من ${achievements.length} إنجازات مفتوحة',
