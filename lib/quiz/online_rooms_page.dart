@@ -246,7 +246,7 @@ class _OnlineRoomsPageState extends State<OnlineRoomsPage> {
                   SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      'إنشاء الغرف والانضمام إليها وقائمة المشاركين هي المرحلة الحالية. بدء جولات الأسئلة المتزامنة سيُفعّل بعد اكتمال محرك المباراة المتصلة.',
+                      'الغرف والدعوات والتزامن ومحرك الجولات جاهزة تقنيًا. لا يمكن بدء مباراة حتى يُنشر عدد كافٍ من الأسئلة المعتمدة؛ بعدها يوزّع الخادم الأسئلة عشوائيًا دون تكرار داخل المباراة.',
                       style: TextStyle(color: MaydanColors.ink, fontSize: 11, height: 1.45, fontWeight: FontWeight.w600),
                     ),
                   ),
