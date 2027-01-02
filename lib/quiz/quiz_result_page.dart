@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../core/maydan_theme.dart';
 import 'question_bank.dart';
 import 'quiz_models.dart';
+import 'quiz_local_store.dart';
 
 class QuizResultPage extends StatelessWidget {
   const QuizResultPage({required this.result, super.key});
@@ -139,6 +140,36 @@ class QuizResultPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
+            FutureBuilder(
+              future: appLocalStore.loadUnlockedBadges(),
+              builder: (context, snapshot) {
+                final badges = snapshot.data ?? const [];
+                if (badges.isEmpty) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'شارات التدريب التي حصلت عليها',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: badges.map((badge) => Chip(
+                          avatar: Text(badge.icon),
+                          label: Text(badge.title),
+                          backgroundColor: MaydanColors.yellow.withValues(alpha: 0.25),
+                          side: BorderSide(color: MaydanColors.line),
+                        )).toList(growable: false),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             Text('مراجعة إجاباتك', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 11),
             ...result.answers.asMap().entries.map((entry) {

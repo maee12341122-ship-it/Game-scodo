@@ -135,4 +135,47 @@ void main() {
     expect(await store.loadDraftSession('science'), isNull);
     expect(preferences.getString('maydan.player.draft.v1.science'), isNull);
   });
+  test('unlocks local badges only from completed practice rounds and preserves them', () async {
+    QuizRunSummary resultFor(String category, {bool correct = true}) {
+      final question = QuizQuestion(
+        id: 'badge-$category',
+        categoryId: category,
+        prompt: 'سؤال تجريبي عن $category',
+        options: const ['أ', 'ب', 'ج', 'د'],
+        correctIndex: 0,
+        explanation: 'تفسير تجريبي.',
+        sourceLabel: 'Fixture',
+      );
+      return QuizRunSummary(
+        categoryId: category,
+        answers: [
+          QuizAnswerRecord(
+            question: question,
+            selectedIndex: correct ? 0 : 1,
+            isCorrect: correct,
+            points: correct ? 100 : 0,
+            elapsedSeconds: 4,
+          ),
+        ],
+        score: correct ? 100 : 0,
+        elapsedSeconds: 4,
+      );
+    }
+
+    await store.recordResult(resultFor('culture'));
+    var ids = await store.loadUnlockedBadgeIds();
+    expect(ids, containsAll({'first_round', 'perfect_round'}));
+
+    await store.recordResult(resultFor('sports', correct: false));
+    await store.recordResult(resultFor('science', correct: false));
+    await store.recordResult(resultFor('history', correct: false));
+    await store.recordResult(resultFor('technology', correct: false));
+
+    ids = await store.loadUnlockedBadgeIds();
+    expect(ids, contains('five_fields'));
+    expect(ids, contains('first_round'));
+    expect(ids, contains('perfect_round'));
+    expect((await store.loadUnlockedBadges()).map((badge) => badge.id), contains('five_fields'));
+  });
+
 }

@@ -9,6 +9,7 @@ import '../core/maydan_theme.dart';
 import '../core/maydan_cloud.dart';
 import 'question_bank.dart';
 import 'quiz_local_store.dart';
+import 'quiz_hint_actions.dart';
 import 'quiz_offline_database.dart';
 import 'quiz_models.dart';
 import 'quiz_session_repository.dart';
@@ -31,6 +32,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
   int _score = 0;
   int _serverBonusXp = 0;
   int? _selectedIndex;
+  final Set<int> _eliminatedOptionIndexes = <int>{};
   bool _locked = false;
   bool _loading = true;
   bool _submitting = false;
@@ -53,6 +55,35 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       DateTime.now().toUtc().add(_serverClockOffset);
 
   QuizQuestion get _current => _questions[_index];
+ 
+  bool get _localHintAllowed =>
+      !_serverMode &&
+      !widget.config.dailyChallenge &&
+      widget.config.tournamentId == null;
+
+  Future<void> _useLocalHint() async {
+    if (!_localHintAllowed ||
+        _locked ||
+        _submitting ||
+        _eliminatedOptionIndexes.isNotEmpty) {
+      return;
+    }
+    final optionIndex = QuizHintActions.eliminateOneWrongOption(
+      question: _current,
+      alreadyEliminated: _eliminatedOptionIndexes,
+      selectedIndex: _selectedIndex,
+      random: Random.secure(),
+    );
+    if (optionIndex == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لا يوجد خيار خاطئ إضافي يمكن إخفاؤه.')),
+      );
+      return;
+    }
+    setState(() => _eliminatedOptionIndexes.add(optionIndex));
+    await _persistLocalDraft();
+  }
+
 
   @override
   void initState() {
@@ -161,6 +192,18 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
               .clamp(0, _secondsPerQuestion)
               .toInt();
           _selectedIndex = (draft['selectedIndex'] as num?)?.toInt();
+          _eliminatedOptionIndexes
+            ..clear()
+            ..addAll(
+              (draft['eliminatedOptionIndexes'] as List? ?? const <Object?>[])
+                  .whereType<num>()
+                  .map((value) => value.toInt())
+                  .where((value) =>
+                      value >= 0 &&
+                      value < restoredQuestions[savedIndex].options.length &&
+                      value != restoredQuestions[savedIndex].correctIndex)
+                  .take(1),
+            );
           _locked = draft['locked'] == true;
           _startedAt = DateTime.tryParse(
                 draft['startedAt']?.toString() ?? '',
@@ -178,6 +221,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       _score = 0;
       _secondsLeft = _secondsPerQuestion;
       _selectedIndex = null;
+      _eliminatedOptionIndexes.clear();
       _locked = false;
       _startedAt = DateTime.now();
     }
@@ -216,6 +260,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       'score': _score,
       'secondsLeft': _secondsLeft,
       'selectedIndex': _selectedIndex,
+      'eliminatedOptionIndexes': _eliminatedOptionIndexes.toList()..sort(),
       'locked': _locked,
       'startedAt': _startedAt!.toUtc().toIso8601String(),
       'answers': _records
@@ -386,6 +431,7 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
       _score = 0;
       _serverBonusXp = 0;
       _selectedIndex = null;
+      _eliminatedOptionIndexes.clear();
       _locked = false;
       _serverFeedback = null;
       _currentServerQuestionActivatedAt = null;
@@ -829,7 +875,25 @@ class _QuizPlayPageState extends State<QuizPlayPage> with WidgetsBindingObserver
                               ),
                         ),
                         const SizedBox(height: 24),
+                        if (_localHintAllowed &&
+                            !_locked &&
+                            _eliminatedOptionIndexes.isEmpty)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 13),
+                              child: OutlinedButton.icon(
+                                key: const ValueKey('maydan-local-hint'),
+                                onPressed: _submitting ? null : _useLocalHint,
+                                icon: const Icon(Icons.visibility_off_rounded),
+                                label: const Text('حذف خيار خاطئ'),
+                              ),
+                            ),
+                          ),
                         ...List.generate(_current.options.length, (index) {
+                          if (_eliminatedOptionIndexes.contains(index)) {
+                            return const SizedBox.shrink();
+                          }
                           final isCorrect = _serverMode
                               ? _serverFeedback?.correctOptionKey ==
                                   (_serverSession?.questions[_index].optionKeys[index])
