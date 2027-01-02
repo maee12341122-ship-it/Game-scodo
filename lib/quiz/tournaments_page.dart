@@ -128,7 +128,7 @@ class _TournamentsPageState extends State<TournamentsPage> {
         content: TextField(
           controller: controller,
           textCapitalization: TextCapitalization.characters,
-          maxLength: 12,
+          maxLength: 10,
           decoration: const InputDecoration(
             labelText: 'رمز البطولة',
             hintText: 'أدخل الرمز الذي شاركه معك المنظم أو صديقك',
@@ -151,9 +151,9 @@ class _TournamentsPageState extends State<TournamentsPage> {
     );
     controller.dispose();
     if (code == null || code.isEmpty) return;
-    if (code.length < 8 || code.length > 12) {
+    if (code.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('رمز الدعوة غير مكتمل.')),
+        const SnackBar(content: Text('رمز الدعوة يجب أن يتكون من 10 أحرف أو أرقام.')),
       );
       return;
     }
