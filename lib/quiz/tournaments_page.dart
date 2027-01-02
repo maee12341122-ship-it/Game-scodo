@@ -199,8 +199,8 @@ class _TournamentsPageState extends State<TournamentsPage> {
       final code = raw?.toString().trim() ?? '';
       if (code.isEmpty) throw StateError('empty_invite');
       final title = tournament['title_ar']?.toString() ?? 'بطولة مِيدان';
-      final invite = 'دعوة للمشاركة في $title على تطبيق مِيدان\\n'
-          'رمز الانضمام: $code\\n'
+      final invite = 'دعوة للمشاركة في $title على تطبيق مِيدان\n'
+          'رمز الانضمام: $code\n'
           'افتح صفحة البطولات واختر «الانضمام برمز دعوة».';
       await Clipboard.setData(ClipboardData(text: invite));
       if (!mounted) return;
