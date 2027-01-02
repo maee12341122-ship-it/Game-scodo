@@ -250,20 +250,49 @@ revoke all on function public.get_current_quiz_season_secure(integer)
 grant execute on function public.get_current_quiz_season_secure(integer)
   to authenticated;
 
--- Tournament invite codes are random, short, and never expose user or row UUIDs.
-alter table public.quiz_tournaments
-  add column if not exists invite_code text;
+-- Tournament invite codes are held in the private schema. The public
+-- tournament table is readable, so never store an invite secret on that row.
+create table if not exists maydan_private.quiz_tournament_invite_codes (
+  tournament_id uuid primary key
+    references public.quiz_tournaments(tournament_id) on delete cascade,
+  invite_code text not null unique
+    check (invite_code ~ '^[A-F0-9]{10}$'),
+  created_at timestamptz not null default now()
+);
+revoke all on maydan_private.quiz_tournament_invite_codes
+  from public,anon,authenticated;
 
-update public.quiz_tournaments
-set invite_code=upper(substr(replace(gen_random_uuid()::text,'-',''),1,10))
-where invite_code is null or invite_code='';
+insert into maydan_private.quiz_tournament_invite_codes(tournament_id,invite_code)
+select t.tournament_id,
+       upper(substr(replace(gen_random_uuid()::text,'-',''),1,10))
+from public.quiz_tournaments t
+on conflict(tournament_id) do nothing;
 
-alter table public.quiz_tournaments
-  alter column invite_code set default upper(substr(replace(gen_random_uuid()::text,'-',''),1,10)),
-  alter column invite_code set not null;
+create or replace function maydan_private.create_quiz_tournament_invite_code()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into maydan_private.quiz_tournament_invite_codes(
+    tournament_id,invite_code
+  ) values (
+    new.tournament_id,
+    upper(substr(replace(gen_random_uuid()::text,'-',''),1,10))
+  )
+  on conflict(tournament_id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function maydan_private.create_quiz_tournament_invite_code()
+  from public,anon,authenticated;
 
-create unique index if not exists quiz_tournaments_invite_code_uidx
-  on public.quiz_tournaments(invite_code);
+drop trigger if exists quiz_tournament_invite_code_after_insert
+  on public.quiz_tournaments;
+create trigger quiz_tournament_invite_code_after_insert
+after insert on public.quiz_tournaments
+for each row execute function maydan_private.create_quiz_tournament_invite_code();
 
 create or replace function public.get_quiz_tournament_invite_code(
   p_tournament_id uuid
@@ -281,10 +310,11 @@ begin
   if v_user is null then
     raise exception 'authentication_required' using errcode='28000';
   end if;
-  select t.invite_code into v_code
-  from public.quiz_tournaments t
+  select c.invite_code into v_code
+  from maydan_private.quiz_tournament_invite_codes c
   join public.quiz_tournament_entries e
-    on e.tournament_id=t.tournament_id and e.user_id=v_user
+    on e.tournament_id=c.tournament_id and e.user_id=v_user
+  join public.quiz_tournaments t on t.tournament_id=c.tournament_id
   where t.tournament_id=p_tournament_id
     and t.status in ('registration','active');
   if v_code is null then
@@ -309,13 +339,15 @@ begin
   if v_user is null then
     raise exception 'authentication_required' using errcode='28000';
   end if;
-  if p_invite_code is null or length(trim(p_invite_code)) not between 8 and 12 then
+  if p_invite_code is null or length(trim(p_invite_code)) <> 10
+     or trim(p_invite_code) !~ '^[A-Fa-f0-9]{10}$' then
     raise exception 'invalid_tournament_invite' using errcode='22023';
   end if;
 
   select t.tournament_id into v_tournament_id
-  from public.quiz_tournaments t
-  where t.invite_code=upper(trim(p_invite_code))
+  from maydan_private.quiz_tournament_invite_codes c
+  join public.quiz_tournaments t on t.tournament_id=c.tournament_id
+  where c.invite_code=upper(trim(p_invite_code))
     and t.status='registration'
   limit 1;
   if v_tournament_id is null then
