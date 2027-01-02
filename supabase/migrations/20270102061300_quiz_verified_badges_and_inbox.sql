@@ -82,7 +82,6 @@ values
   ('category_explorer','مستكشف الميادين','أكمل مسابقات في خمسة تصنيفات مختلفة.','silver','compass',50),
   ('daily_regular','مواظب المعرفة','أكمل تحديات اليوم في خمسة أيام مختلفة.','silver','calendar',60),
   ('hundred_correct','مئة إجابة صحيحة','اجمع مئة إجابة صحيحة في جولات مكتملة.','gold','check-circle',70),
-  ('solo_victory','فائز منفرد','حقق أول فوز فردي معتمد.','gold','medal',80),
   ('team_victory','بطل الفريق','حقق أول فوز فريق معتمد.','gold','users',90),
   ('tournament_champion','بطل البطولة','أنه بطولة ميدان في المركز الأول.','diamond','crown',100),
   ('xp_1000','جامع الخبرة','اجمع ألف نقطة خبرة من جولات الخادم.','gold','bolt',110)
@@ -106,7 +105,6 @@ declare
   v_daily_days integer := 0;
   v_correct integer := 0;
   v_xp bigint := 0;
-  v_solo_wins integer := 0;
   v_team_wins integer := 0;
   v_tournament_winner boolean := false;
 begin
@@ -135,8 +133,8 @@ begin
     and status='completed'
     and completed_at is not null;
 
-  select coalesce(total_xp,0),coalesce(solo_wins,0),coalesce(team_wins,0)
-  into v_xp,v_solo_wins,v_team_wins
+  select coalesce(total_xp,0),coalesce(team_wins,0)
+  into v_xp,v_team_wins
   from public.quiz_player_stats
   where user_id=p_user_id;
 
@@ -163,7 +161,6 @@ begin
     ('category_explorer', v_categories >= 5, jsonb_build_object('distinct_categories',v_categories)),
     ('daily_regular', v_daily_days >= 5, jsonb_build_object('daily_days',v_daily_days)),
     ('hundred_correct', v_correct >= 100, jsonb_build_object('correct_answers',v_correct)),
-    ('solo_victory', v_solo_wins >= 1, jsonb_build_object('solo_wins',v_solo_wins)),
     ('team_victory', v_team_wins >= 1, jsonb_build_object('team_wins',v_team_wins)),
     ('tournament_champion', v_tournament_winner, jsonb_build_object('rank_position',1)),
     ('xp_1000', v_xp >= 1000, jsonb_build_object('total_xp',v_xp))
@@ -190,8 +187,10 @@ begin
   if new.status <> 'completed' or new.completed_at is null then
     return new;
   end if;
-  if tg_op = 'UPDATE' and old.status is not distinct from new.status then
-    return new;
+  if tg_op = 'UPDATE' then
+    if old.status is not distinct from new.status then
+      return new;
+    end if;
   end if;
   perform private.evaluate_quiz_badges(new.user_id);
   return new;
@@ -301,10 +300,75 @@ create trigger quiz_badges_after_tournament_entry_changed
   after insert or update of rank_position,completed_at on public.quiz_tournament_entries
   for each row execute function private.evaluate_quiz_badges_from_tournament_entry();
 
+drop trigger if exists quiz_badges_after_team_room_completed on public.quiz_rooms;
+create trigger quiz_badges_after_team_room_completed
+  after update of status on public.quiz_rooms
+  for each row execute function private.award_maydan_team_win();
+
 drop trigger if exists quiz_badge_notification_after_award on public.quiz_player_badges;
 create trigger quiz_badge_notification_after_award
   after insert on public.quiz_player_badges
   for each row execute function private.notify_quiz_badge_awarded();
+
+create or replace function private.award_maydan_team_win()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_team_one_score bigint := 0;
+  v_team_two_score bigint := 0;
+  v_team_one_members integer := 0;
+  v_team_two_members integer := 0;
+  v_winner smallint;
+  v_member record;
+begin
+  if new.status <> 'completed' or new.mode <> 'teams' then
+    return new;
+  end if;
+  if old.status is not distinct from new.status then
+    return new;
+  end if;
+
+  select
+    count(*) filter (where m.team_number=1)::integer,
+    count(*) filter (where m.team_number=2)::integer,
+    coalesce(sum(m.score) filter (where m.team_number=1),0),
+    coalesce(sum(m.score) filter (where m.team_number=2),0)
+  into
+    v_team_one_members,v_team_two_members,
+    v_team_one_score,v_team_two_score
+  from public.quiz_room_members m
+  where m.room_id=new.room_id;
+
+  -- No official win for incomplete teams or ties.
+  if v_team_one_members=0 or v_team_two_members=0
+     or v_team_one_score=v_team_two_score then
+    return new;
+  end if;
+
+  v_winner := case when v_team_one_score > v_team_two_score then 1 else 2 end;
+
+  for v_member in
+    select m.user_id
+    from public.quiz_room_members m
+    where m.room_id=new.room_id
+      and m.team_number=v_winner
+  loop
+    insert into public.quiz_player_stats(user_id,team_wins)
+    values(v_member.user_id,1)
+    on conflict(user_id) do update
+      set team_wins=public.quiz_player_stats.team_wins+1,
+          updated_at=now();
+  end loop;
+
+  return new;
+end;
+$;
+
+revoke all on function private.award_maydan_team_win()
+  from public,anon,authenticated;
 
 create or replace function public.mark_quiz_notification_read(p_notification_id uuid)
 returns boolean
