@@ -310,7 +310,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $team$
 declare
   v_team_one_score bigint := 0;
   v_team_two_score bigint := 0;
@@ -360,7 +360,7 @@ begin
 
   return new;
 end;
-$;
+$team$;
 
 revoke all on function private.award_maydan_team_win()
   from public,anon,authenticated;
