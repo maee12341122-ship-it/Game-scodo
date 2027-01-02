@@ -5,7 +5,12 @@ begin;
 do $$
 declare
   v_user uuid := gen_random_uuid();
+  v_other_user uuid := gen_random_uuid();
   v_email text := 'maydan-badges-' || gen_random_uuid()::text || '@example.invalid';
+  v_other_email text := 'maydan-badges-other-' || gen_random_uuid()::text || '@example.invalid';
+  v_team_room uuid := gen_random_uuid();
+  v_tie_room uuid := gen_random_uuid();
+  v_team_wins integer;
   v_categories text[] := array['arab_world','culture','geography','history','islamic'];
   v_badges integer;
   v_notifications integer;
@@ -45,15 +50,14 @@ begin
       total_quizzes=5,
       total_answers=100,
       correct_answers=100,
-      solo_wins=1
   where user_id=v_user;
 
   select count(*) into v_badges
   from public.quiz_player_badges
   where user_id=v_user;
 
-  if v_badges <> 7 then
-    raise exception 'Expected seven verified badges after five perfect category sessions and aggregates, got %',v_badges;
+  if v_badges <> 6 then
+    raise exception 'Expected six verified badges before a team win, got %',v_badges;
   end if;
 
   if not exists (select 1 from public.quiz_player_badges where user_id=v_user and badge_code='first_quiz')
@@ -61,7 +65,6 @@ begin
      or not exists (select 1 from public.quiz_player_badges where user_id=v_user and badge_code='perfect_quiz')
      or not exists (select 1 from public.quiz_player_badges where user_id=v_user and badge_code='category_explorer')
      or not exists (select 1 from public.quiz_player_badges where user_id=v_user and badge_code='hundred_correct')
-     or not exists (select 1 from public.quiz_player_badges where user_id=v_user and badge_code='solo_victory')
      or not exists (select 1 from public.quiz_player_badges where user_id=v_user and badge_code='xp_1000') then
     raise exception 'One or more expected verified badges were not awarded';
   end if;
@@ -81,9 +84,71 @@ begin
       v_badges,v_notifications;
   end if;
 
+  -- A completed, non-tied server teams room awards only its winning team.
+  insert into public.quiz_rooms(
+    room_id,room_code,host_user_id,title,mode,status,max_players,started_at
+  ) values (
+    v_team_room,'TEAM01',v_user,'اختبار وسام الفريق','teams','in_progress',4,now()-interval '2 minutes'
+  );
+  insert into public.quiz_room_members(room_id,user_id,display_name,team_number,score,is_host)
+  values
+    (v_team_room,v_user,'فريق الاختبار الأول',1,700,true),
+    (v_team_room,v_other_user,'فريق الاختبار الثاني',2,400,false);
+  update public.quiz_rooms
+  set status='completed',completed_at=now()
+  where room_id=v_team_room;
+
+  if not exists (
+    select 1 from public.quiz_player_badges
+    where user_id=v_user and badge_code='team_victory'
+  ) then
+    raise exception 'A verified winning team member did not receive team_victory';
+  end if;
+  if exists (
+    select 1 from public.quiz_player_badges
+    where user_id=v_other_user and badge_code='team_victory'
+  ) then
+    raise exception 'The losing team received a team victory badge';
+  end if;
+  select team_wins into v_team_wins
+  from public.quiz_player_stats where user_id=v_user;
+  if v_team_wins <> 1 then
+    raise exception 'Expected one server-recorded team win, got %',v_team_wins;
+  end if;
+
+  select count(*) into v_badges
+  from public.quiz_player_badges where user_id=v_user;
+  select count(*) into v_notifications
+  from public.quiz_in_app_notifications
+  where user_id=v_user and notification_type='badge_unlocked';
+  if v_badges <> 7 or v_notifications <> 7 then
+    raise exception 'The winning team badge and its notification were not recorded once: %, %',v_badges,v_notifications;
+  end if;
+
+  -- A tied team room must not award an official win or duplicate a badge.
+  insert into public.quiz_rooms(
+    room_id,room_code,host_user_id,title,mode,status,max_players,started_at
+  ) values (
+    v_tie_room,'TIE001',v_user,'اختبار تعادل الفريقين','teams','in_progress',4,now()-interval '2 minutes'
+  );
+  insert into public.quiz_room_members(room_id,user_id,display_name,team_number,score,is_host)
+  values
+    (v_tie_room,v_user,'فريق التعادل الأول',1,500,true),
+    (v_tie_room,v_other_user,'فريق التعادل الثاني',2,500,false);
+  update public.quiz_rooms
+  set status='completed',completed_at=now()
+  where room_id=v_tie_room;
+
+  select team_wins into v_team_wins
+  from public.quiz_player_stats where user_id=v_user;
+  if v_team_wins <> 1
+     or (select count(*) from public.quiz_player_badges where user_id=v_user and badge_code='team_victory') <> 1 then
+    raise exception 'A tied room incorrectly awarded a team win or duplicate badge';
+  end if;
+
   -- Re-evaluating the same aggregates must not duplicate badge rows or inbox events.
   update public.quiz_player_stats
-  set total_xp=1200,total_quizzes=5,total_answers=100,correct_answers=100,solo_wins=1
+  set total_xp=1200,total_quizzes=5,total_answers=100,correct_answers=100
   where user_id=v_user;
 
   if (select count(*) from public.quiz_player_badges where user_id=v_user) <> v_badges
@@ -112,6 +177,16 @@ begin
   where user_id=v_user
   order by created_at
   limit 1;
+  insert into auth.users(
+    id,aud,role,email,encrypted_password,email_confirmed_at,
+    raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+  ) values (
+    v_other_user,'authenticated','authenticated',v_other_email,'test-only',now(),
+    jsonb_build_object('provider','email','providers',jsonb_build_array('email')),
+    jsonb_build_object('display_name','Maydan Badge Test Other'),
+    now(),now()
+  );
+
   perform set_config('request.jwt.claim.sub',v_user::text,true);
   if public.mark_quiz_notification_read(v_notification_id) is not true then
     raise exception 'Player could not mark their own badge notification as read';
