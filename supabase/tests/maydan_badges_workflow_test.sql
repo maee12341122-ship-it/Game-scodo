@@ -27,6 +27,16 @@ begin
     now(),now()
   );
 
+  insert into auth.users(
+    id,aud,role,email,encrypted_password,email_confirmed_at,
+    raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+  ) values (
+    v_other_user,'authenticated','authenticated',v_other_email,'test-only',now(),
+    jsonb_build_object('provider','email','providers',jsonb_build_array('email')),
+    jsonb_build_object('display_name','Maydan Badge Test Other'),
+    now(),now()
+  );
+
   if not exists (
     select 1 from public.quiz_player_profiles where user_id=v_user
   ) or not exists (
@@ -177,16 +187,6 @@ begin
   where user_id=v_user
   order by created_at
   limit 1;
-  insert into auth.users(
-    id,aud,role,email,encrypted_password,email_confirmed_at,
-    raw_app_meta_data,raw_user_meta_data,created_at,updated_at
-  ) values (
-    v_other_user,'authenticated','authenticated',v_other_email,'test-only',now(),
-    jsonb_build_object('provider','email','providers',jsonb_build_array('email')),
-    jsonb_build_object('display_name','Maydan Badge Test Other'),
-    now(),now()
-  );
-
   perform set_config('request.jwt.claim.sub',v_user::text,true);
   if public.mark_quiz_notification_read(v_notification_id) is not true then
     raise exception 'Player could not mark their own badge notification as read';
