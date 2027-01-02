@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'quiz_models.dart';
+import 'quiz_badges.dart';
 
 late final QuizLocalStore appLocalStore;
 
@@ -16,6 +17,7 @@ class QuizLocalStore {
   static const _statsKey = 'maydan.player.stats.v1';
   static const _historyKey = 'maydan.player.history.v1';
   static const _draftPrefix = 'maydan.player.draft.v1.';
+  static const _badgesKey = 'maydan.player.badges.local.v1';
 
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final completer = Completer<T>();
@@ -80,7 +82,44 @@ class QuizLocalStore {
           history.removeRange(30, history.length);
         }
         await _preferences.setStringList(_historyKey, history);
+
+        // Only local training results award device-scoped badges. Online
+        // competitive awards remain server-authoritative.
+        final playedCategories = <String>{result.categoryId};
+        for (final raw in history) {
+          try {
+            final value = jsonDecode(raw);
+            if (value is Map && value['categoryId'] is String) {
+              playedCategories.add(value['categoryId'] as String);
+            }
+          } on FormatException {
+            // Ignore a damaged history row without losing other progress.
+          }
+        }
+        final unlocked = _preferences.getStringList(_badgesKey) ??
+            <String>[];
+        final nextBadges = <String>{
+          ...unlocked,
+          ...QuizBadgeCatalog.unlocked(
+            totalQuizzes: next.totalQuizzes,
+            totalQuestions: next.totalQuestions,
+            accuracy: result.accuracy,
+            playedCategories: playedCategories,
+          ),
+        }.toList()..sort();
+        await _preferences.setStringList(_badgesKey, nextBadges);
       });
+
+  Future<Set<String>> loadUnlockedBadgeIds() async {
+    return (_preferences.getStringList(_badgesKey) ?? <String>[]).toSet();
+  }
+
+  Future<List<QuizBadgeDefinition>> loadUnlockedBadges() async {
+    final unlocked = await loadUnlockedBadgeIds();
+    return QuizBadgeCatalog.badges
+        .where((badge) => unlocked.contains(badge.id))
+        .toList(growable: false);
+  }
 
   Future<List<Map<String, Object?>>> loadRecentResults() async {
     final history = _preferences.getStringList(_historyKey) ?? <String>[];
